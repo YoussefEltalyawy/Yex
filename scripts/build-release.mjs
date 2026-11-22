@@ -9,3 +9,4 @@ run("cargo build --release -p yex-mcp");
 mkdirSync("src-tauri/binaries", { recursive: true });
 copyFileSync("target/release/yex-mcp.exe", `src-tauri/binaries/yex-mcp-${triple}.exe`);
 run("npx tauri build --bundles nsis");
+if (!process.argv.includes("--no-install")) run("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-local.ps1");

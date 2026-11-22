@@ -31,6 +31,9 @@ Rust/Node are portable installs on G: — run `source /g/dev/env.sh` first in ba
 - `npm run app:build` — release: builds yex-mcp, stages it in `src-tauri/binaries/`, builds the NSIS installer into `target/release/bundle/nsis/`.
 - Debugging the real webview: build with `TAURI_CONFIG` merging `"additionalBrowserArgs": "--remote-debugging-port=9333"` into the main window, then `chromium.connectOverCDP("http://127.0.0.1:9333")` (see `.shots/tauri-test.mjs` pattern). Use `YEX_DB` to point at a test database — never test against the real DB.
 
+## Standing rule: keep the installed app updated
+After every change/version, run `npm run app:build` — it builds the installer and then runs `scripts/install-local.ps1`, which silently reinstalls into the existing install location (currently `G:Yex AppYEX`, read from the registry) and relaunches YEX. The user's data is untouched. Use `--no-install` only when explicitly asked.
+
 ## Data model rules
 - Entities are declared once in `crates/yex-core/src/schema.rs`. Tables/columns/indexes are created automatically on startup (add a field → it appears; no migration files). Regenerate the frontend copy with `target/debug/yex-mcp.exe --print-schema > src/lib/schema.json` (used by the mock backend).
 - Every row: `id` (UUIDv7), `created_at`, `updated_at`, `deleted_at` (soft delete; `restore` undoes, including cascaded children). Designed for future sync with the iPhone app.
