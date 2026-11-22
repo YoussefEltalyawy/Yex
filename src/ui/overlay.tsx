@@ -109,7 +109,7 @@ export function Popover({ open, onClose, anchor, children, align = "start", side
   return createPortal(
     <div
       ref={ref}
-      className={cn("anim-pop fixed z-50 rounded-[14px] bg-surface p-1.5 shadow-pop", !pos && "invisible", className)}
+      className={cn("anim-pop fixed z-50 rounded-xl bg-surface p-1 shadow-pop", !pos && "invisible", className)}
       style={pos ?? { top: 0, left: 0 }}
     >
       {children}
@@ -167,7 +167,7 @@ export function MenuList({ items, onClose, className }: { items: MenuItem[]; onC
               onClose();
             }}
             className={cn(
-              "flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-base transition-colors disabled:opacity-40",
+              "flex h-8 w-full items-center gap-2.5 rounded-lg px-2 text-left text-base transition-colors disabled:opacity-40",
               active === i && "bg-hover",
               it.danger ? "text-danger" : "text-fg",
             )}
@@ -292,7 +292,7 @@ export function Dialog({ open, onClose, children, className, title }: { open: bo
 
 export function Segmented<T extends string>({ value, options, onChange, className, size = "md" }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; className?: string; size?: "sm" | "md" }) {
   return (
-    <div className={cn("inline-flex rounded-full bg-press p-[3px]", className)} role="tablist">
+    <div className={cn("inline-flex gap-0.5 rounded-[11px] bg-surface p-[3px] shadow-raised", className)} role="tablist">
       {options.map((o) => (
         <button
           key={o.value}
@@ -300,9 +300,9 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
           aria-selected={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "rounded-full px-3 font-medium transition-all duration-200",
-            size === "sm" ? "h-6 text-xs" : "h-7 text-sm",
-            o.value === value ? "bg-surface text-fg shadow-raised" : "text-fg-3 hover:text-fg",
+            "rounded-lg px-2.5 font-medium transition-colors duration-150",
+            size === "sm" ? "h-6 text-xs" : "h-[26px] text-sm",
+            o.value === value ? "bg-selected text-fg" : "text-fg-3 hover:bg-hover hover:text-fg",
           )}
         >
           {o.label}
@@ -315,10 +315,10 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
 /* ---------------- Check (round, Craft-like) ---------------- */
 
 const PRIORITY_RING: Record<string, string> = {
-  high: "shadow-[inset_0_0_0_1.5px_var(--rose-fg)] bg-[color-mix(in_srgb,var(--rose)_25%,transparent)] dark:bg-[color-mix(in_srgb,var(--rose)_10%,transparent)]",
-  medium: "shadow-[inset_0_0_0_1.5px_var(--butter-fg)] bg-[color-mix(in_srgb,var(--butter)_25%,transparent)] dark:bg-[color-mix(in_srgb,var(--butter)_8%,transparent)]",
-  low: "shadow-[inset_0_0_0_1.5px_var(--sky-fg)]",
-  none: "shadow-[inset_0_0_0_1.5px_var(--color-fg-4)]",
+  high: "shadow-[inset_0_0_0_1.5px_rgb(var(--rose-rgb)/0.85)]",
+  medium: "shadow-[inset_0_0_0_1.5px_rgb(var(--butter-rgb)/0.75)]",
+  low: "shadow-[inset_0_0_0_1.5px_rgb(var(--fg-rgb)/0.28)]",
+  none: "shadow-[inset_0_0_0_1.5px_rgb(var(--fg-rgb)/0.28)]",
 };
 
 export function Check({ checked, onChange, priority = "none", size = 18, className }: { checked: boolean; onChange: (v: boolean) => void; priority?: string; size?: number; className?: string }) {
@@ -331,7 +331,7 @@ export function Check({ checked, onChange, priority = "none", size = 18, classNa
         onChange(!checked);
       }}
       className={cn(
-        "group/check grid shrink-0 place-items-center rounded-full transition-all duration-200",
+        "group/check grid shrink-0 place-items-center rounded-[5px] transition-all duration-200",
         checked ? "bg-accent shadow-none" : PRIORITY_RING[priority] ?? PRIORITY_RING.none,
         !checked && "hover:brightness-95",
         className,

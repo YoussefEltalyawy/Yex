@@ -43,7 +43,7 @@ export function CountdownPill({ date, className }: { date: string; className?: s
     <span
       className={cn(
         "inline-flex h-5 shrink-0 items-center rounded-md px-1.5 text-xs font-medium tabular",
-        n <= 1 ? "bg-danger-soft text-danger" : n <= 3 ? "bg-[color-mix(in_srgb,var(--butter)_45%,transparent)] text-[var(--butter-fg)]" : "text-fg-3",
+        n <= 1 ? "bg-danger-soft text-danger" : n <= 3 ? "bg-[color-mix(in_srgb,var(--butter)_14%,transparent)] text-[var(--butter-fg)]" : "text-fg-3",
         className,
       )}
     >

@@ -10,22 +10,22 @@ import { PHASE_LABEL, timer } from "@/modules/focus/timer";
 import { navItems } from "@/modules/registry";
 import { SubjectDialog } from "@/modules/study/SubjectDialog";
 import { Icon, IconButton, type IconType, Kbd } from "@/ui/core";
-import { SubjectBadge, subjectIcon } from "@/ui/icons";
+import { subjectIcon } from "@/ui/icons";
 import { Menu, useContextMenu } from "@/ui/overlay";
 
-function NavRow({ active, icon, label, badge, onClick, collapsed, shortcut, tint }: { active: boolean; icon: IconType; label: string; badge?: number | null; onClick: () => void; collapsed: boolean; shortcut?: string; tint: string }) {
+function NavRow({ active, icon, label, badge, onClick, collapsed, shortcut }: { active: boolean; icon: IconType; label: string; badge?: number | null; onClick: () => void; collapsed: boolean; shortcut?: string; tint?: string }) {
   return (
     <button
       onClick={onClick}
       title={collapsed ? label : shortcut ? `${label} (${shortcut})` : undefined}
       className={cn(
-        "group flex h-[34px] w-full items-center gap-2.5 rounded-[10px] px-1.5 text-base transition-all duration-150",
-        active ? "bg-surface font-semibold text-fg shadow-raised" : "text-fg-2 hover:bg-hover hover:text-fg",
+        "group flex h-8 w-full items-center gap-2.5 rounded-lg px-2 text-base transition-colors duration-150",
+        active ? "bg-selected text-fg" : "text-fg/85 hover:bg-hover hover:text-fg",
         collapsed && "justify-center px-0",
       )}
     >
-      <span className={cn("grid size-[22px] shrink-0 place-items-center rounded-[7px] tint-bg tint-text transition-transform group-active:scale-95", `tint-${tint}`)}>
-        <Icon icon={icon} size={14} strokeWidth={2} />
+      <span className={cn("grid w-[18px] shrink-0 place-items-center", active ? "text-fg/85" : "text-fg-2")}>
+        <Icon icon={icon} size={17} strokeWidth={1.6} />
       </span>
       {!collapsed && <span className="flex-1 truncate text-left">{label}</span>}
       {!collapsed && !!badge && <span className="min-w-5 rounded-md px-1 text-center text-xs font-medium text-fg-3 tabular">{badge}</span>}
@@ -44,7 +44,7 @@ function LessonNode({ lesson: l, route }: { lesson: Lesson; route: R }) {
       <button
         onClick={() => navigate("lesson", { id: l.id })}
         onContextMenu={ctx.onContextMenu}
-        className={cn("flex h-7 w-full items-center gap-2 rounded-md pl-5 pr-2 text-left text-sm transition-colors", on ? "bg-surface font-medium text-fg shadow-raised" : "text-fg-3 hover:bg-hover hover:text-fg")}
+        className={cn("flex h-7 w-full items-center gap-2 rounded-md pl-5 pr-2 text-left text-sm transition-colors", on ? "bg-selected text-fg" : "text-fg-2 hover:bg-hover hover:text-fg")}
       >
         <span className={cn("size-1.5 shrink-0 rounded-full", l.status === "done" ? "bg-[var(--mint-fg)]" : l.status === "revised" ? "bg-[var(--sky-fg)]" : l.status === "in_progress" ? "bg-[var(--butter-fg)]" : "bg-fg-4")} />
         <span className="truncate" dir="auto">
@@ -112,13 +112,13 @@ function SubjectTree({ subject, chapters, lessons, route }: { subject: Subject; 
     <div>
       <div
         onContextMenu={ctx.onContextMenu}
-        className={cn("group flex h-8 items-center rounded-lg pr-1 transition-colors", active ? "bg-surface shadow-raised" : "hover:bg-hover")}
+        className={cn("group flex h-8 items-center rounded-lg pr-1 transition-colors", active ? "bg-selected" : "hover:bg-hover")}
       >
         <button onClick={() => toggle(subject.id)} className="grid h-8 w-6 shrink-0 place-items-center text-fg-4 hover:text-fg-2" aria-label={open ? "Collapse" : "Expand"}>
           <Icon icon={ArrowRight01Icon} size={12} className={cn("transition-transform duration-150", open && "rotate-90")} />
         </button>
         <button onClick={() => navigate("subject", { id: subject.id })} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-          <SubjectBadge icon={subject.icon} color={subject.color} size={20} />
+          <Icon icon={subjectIcon(subject.icon)} size={17} strokeWidth={1.7} className={cn("tint-text", `tint-${subject.color}`)} />
           <span className={cn("truncate text-base", active ? "font-medium text-fg" : "text-fg-2 group-hover:text-fg")} dir="auto">
             {subject.name}
           </span>
@@ -241,7 +241,7 @@ export function Sidebar() {
         {!collapsed ? (
           <>
             <div className="group flex h-7 items-center justify-between pl-2 pr-1">
-              <span className="text-xs font-medium text-fg-3">Subjects</span>
+              <span className="text-xs font-semibold text-fg">Subjects</span>
               <IconButton icon={Add01Icon} label="New subject" size="xs" className="opacity-0 group-hover:opacity-100" onClick={() => setAdding(true)} />
             </div>
             {subjects.length === 0 && (

@@ -53,7 +53,7 @@ function NextUp({ exam, subject, defaultMax, onOpen }: { exam: Exam; subject?: S
           <span className="size-1.5 rounded-full tint-solid" />
           Next up · {EXAM_KINDS[exam.kind]}
         </div>
-        <h2 className="mt-1.5 truncate font-display text-[28px] font-bold leading-tight tracking-tight" dir="auto">
+        <h2 className="mt-1.5 truncate font-quote text-[26px] font-semibold leading-tight tracking-[-0.02em]" dir="auto">
           {exam.title}
         </h2>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-fg-2">
@@ -239,7 +239,7 @@ export default function ExamsPage({ params }: PageProps) {
             <div className="min-w-0 flex-1">
               <div className="anim-rise mb-7">
                 <div className="mb-1.5 text-sm font-medium text-fg-3">{fmtFullDate()}</div>
-                <h1 className="font-display text-[32px] font-bold leading-tight tracking-tight">Quizzes & trials</h1>
+                <h1 className="font-quote text-[28px] font-semibold leading-tight tracking-[-0.02em]">Quizzes & trials</h1>
                 <p className="mt-1 text-md text-fg-2">{summary.join(" · ")}</p>
               </div>
 

@@ -55,6 +55,8 @@ export const subjectIcon = (key: string | null | undefined) => SUBJECT_ICONS[key
 
 /** Tinted rounded tile with the subject's icon — Craft-style. */
 export function SubjectBadge({ icon, color, size = 20, className }: { icon: string | null | undefined; color: string; size?: number; className?: string }) {
+  // Small sizes: a colored glyph (like Craft folder icons). Large: a soft tinted tile.
+  if (size < 28) return <Icon icon={subjectIcon(icon)} size={Math.round(size * 0.85)} strokeWidth={1.7} className={cn("tint-text", `tint-${color}`, className)} />;
   return (
     <span className={cn("grid shrink-0 place-items-center tint-bg tint-text", `tint-${color}`, className)} style={{ width: size, height: size, borderRadius: Math.round(size * 0.3) }}>
       <Icon icon={subjectIcon(icon)} size={Math.round(size * 0.62)} strokeWidth={1.8} />

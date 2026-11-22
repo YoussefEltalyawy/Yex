@@ -15,13 +15,11 @@ import { TaskRow } from "@/modules/tasks/TaskRow";
 import { Button, Card, Icon, Progress } from "@/ui/core";
 import { quoteOfTheDay } from "./quotes";
 
-function CardHeader({ title, icon, action, sub, tint = "sky" }: { title: string; icon?: typeof Tick02Icon; action?: React.ReactNode; sub?: React.ReactNode; tint?: string }) {
+function CardHeader({ title, icon, action, sub }: { title: string; icon?: typeof Tick02Icon; action?: React.ReactNode; sub?: React.ReactNode; tint?: string }) {
   return (
     <div className="flex h-12 items-center gap-2.5 px-4">
       {icon && (
-        <span className={cn("grid size-6 place-items-center rounded-[8px] tint-bg tint-text", `tint-${tint}`)}>
-          <Icon icon={icon} size={14} strokeWidth={2} />
-        </span>
+        <Icon icon={icon} size={16} className="text-fg-2" />
       )}
       <span className="text-base font-semibold">{title}</span>
       {sub && <span className="text-sm text-fg-3">{sub}</span>}
@@ -88,20 +86,18 @@ function ExamItem({ exam, subject }: { exam: Exam; subject?: Subject }) {
           {exam.scope && ` · ${exam.scope}`}
         </div>
       </div>
-      <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium", n <= 1 ? "bg-danger-soft text-danger" : n <= 3 ? "bg-[color-mix(in_srgb,var(--butter)_45%,transparent)] text-[var(--butter-fg)]" : "text-fg-3")}>
+      <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium", n <= 1 ? "bg-danger-soft text-danger" : n <= 3 ? "bg-[color-mix(in_srgb,var(--butter)_14%,transparent)] text-[var(--butter-fg)]" : "text-fg-3")}>
         {countdown(exam.date)}
       </span>
     </button>
   );
 }
 
-function Stat({ label, value, sub, icon, delay, tint }: { label: string; value: React.ReactNode; sub?: React.ReactNode; icon: typeof Tick02Icon; delay: number; tint: string }) {
+function Stat({ label, value, sub, icon, delay }: { label: string; value: React.ReactNode; sub?: React.ReactNode; icon: typeof Tick02Icon; delay: number; tint?: string }) {
   return (
     <Card className="anim-rise p-4" style={{ animationDelay: `${delay}ms` }}>
       <div className="flex items-center gap-2 text-sm font-medium text-fg-2">
-        <span className={cn("grid size-6 place-items-center rounded-[8px] tint-bg tint-text", `tint-${tint}`)}>
-          <Icon icon={icon} size={13} strokeWidth={2} />
-        </span>
+        <Icon icon={icon} size={15} className="text-fg-3" />
         {label}
       </div>
       <div className="mt-2 font-display text-[28px] font-bold leading-none tracking-tight tabular">{value}</div>
@@ -157,7 +153,7 @@ export default function HomePage(_: PageProps) {
           <section className="anim-rise mb-8 flex items-end justify-between gap-6">
             <div className="min-w-0">
               <div className="mb-2 text-sm font-medium text-fg-3">{fmtFullDate()}</div>
-              <h1 className="font-display text-[40px] font-bold leading-[1.1] tracking-tight">
+              <h1 className="font-quote text-[38px] font-semibold leading-[1.1] tracking-tight">
                 {greeting()}
                 {name ? `, ${name}` : ""}.
               </h1>

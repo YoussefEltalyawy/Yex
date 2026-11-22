@@ -44,7 +44,7 @@ function LessonRow({ lesson, mistakes }: { lesson: Lesson; mistakes: Mistake[] }
               e.stopPropagation();
               navigate("lesson", { id: lesson.id, tab: "mistakes" });
             }}
-            className={cn("flex h-5 items-center gap-1 rounded-md px-1.5 text-xs font-medium tabular", open ? "bg-[color-mix(in_srgb,var(--rose)_35%,transparent)] text-[var(--rose-fg)]" : "text-fg-4")}
+            className={cn("flex h-5 items-center gap-1 rounded-md px-1.5 text-xs font-medium tabular", open ? "bg-[color-mix(in_srgb,var(--rose)_12%,transparent)] text-[var(--rose-fg)]" : "text-fg-4")}
           >
             <Icon icon={AlertCircleIcon} size={11} />
             {open || mistakes.length}
@@ -203,7 +203,7 @@ export default function SubjectPage({ params }: PageProps) {
               <Icon icon={subjectIcon(subject.icon)} size={36} strokeWidth={1.6} />
             </button>
             <div className="min-w-0 flex-1">
-              <h1 className="font-display text-[36px] font-bold leading-tight tracking-tight" dir="auto">
+              <h1 className="font-quote text-[32px] font-bold leading-tight tracking-[-0.02em]" dir="auto">
                 {subject.name}
               </h1>
               <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-base text-fg-3">

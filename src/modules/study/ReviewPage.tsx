@@ -303,7 +303,7 @@ export default function ReviewPage({ params }: PageProps) {
               <div className="mx-auto mb-4 grid size-16 place-items-center rounded-2xl tint-butter tint-bg tint-text">
                 <Icon icon={Award01Icon} size={30} strokeWidth={1.6} />
               </div>
-              <h2 className="font-display text-[30px] font-bold">Session complete</h2>
+              <h2 className="font-quote text-[28px] font-semibold">Session complete</h2>
               <p className="mt-1 text-base text-fg-3">You reviewed {plural(reviewed, "card")}. They'll come back right when you need them.</p>
               <div className="mx-auto mt-6 grid max-w-[420px] grid-cols-4 gap-2">
                 {GRADES.map(({ g, label, cls }) => (

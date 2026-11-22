@@ -65,7 +65,7 @@ export function PageTitle({ children, sub, lead, action }: { children: ReactNode
     <div className="anim-rise mb-6 flex items-end justify-between gap-4">
       <div className="min-w-0">
         {lead && <div className="mb-3">{lead}</div>}
-        <h1 className="font-display text-[30px] font-bold leading-tight tracking-tight" dir="auto">
+        <h1 className="font-quote text-[28px] font-semibold leading-tight tracking-[-0.02em]" dir="auto">
           {children}
         </h1>
         {sub && <div className="mt-1 text-base text-fg-3">{sub}</div>}

@@ -12,8 +12,8 @@ type Variant = "solid" | "accent" | "ghost" | "subtle" | "outline" | "danger";
 type Size = "xs" | "sm" | "md" | "lg";
 
 const variants: Record<Variant, string> = {
-  solid: "bg-accent text-accent-fg hover:brightness-[1.06] active:brightness-95 shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_1px_2px_rgb(0_0_0/0.14),0_2px_8px_-2px_color-mix(in_srgb,var(--accent)_45%,transparent)]",
-  accent: "bg-accent text-accent-fg hover:brightness-[1.06] active:brightness-95 shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_1px_2px_rgb(0_0_0/0.14),0_2px_8px_-2px_color-mix(in_srgb,var(--accent)_45%,transparent)]",
+  solid: "bg-fg text-canvas hover:opacity-90 active:opacity-80 shadow-[0_1px_2px_rgb(0_0_0/0.16)]",
+  accent: "bg-accent text-accent-fg hover:brightness-[1.06] active:brightness-95 shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_1px_2px_rgb(0_0_0/0.14)]",
   ghost: "text-fg-2 hover:bg-hover hover:text-fg active:bg-press",
   subtle: "bg-hover text-fg hover:bg-press",
   outline: "bg-surface text-fg shadow-raised hover:bg-surface-2 active:bg-press",
@@ -71,7 +71,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
       ref={ref}
       dir="auto"
       className={cn(
-        "h-9 w-full rounded-[10px] bg-surface px-3 text-base text-fg shadow-[inset_0_0_0_1px_var(--color-stroke-strong)] outline-none transition-shadow placeholder:text-fg-4 focus:shadow-[inset_0_0_0_1px_var(--color-accent),0_0_0_3px_var(--color-accent-soft)]",
+        "h-8 w-full rounded-[10px] bg-surface px-3 text-base text-fg shadow-[inset_0_0_0_1px_var(--color-stroke-strong)] outline-none transition-shadow placeholder:text-fg-4 focus:shadow-[inset_0_0_0_1px_var(--color-accent),0_0_0_3px_var(--color-accent-soft)]",
         className,
       )}
       {...rest}
@@ -113,7 +113,7 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
 
 export function Pill({ children, className, tint }: { children: ReactNode; className?: string; tint?: string }) {
   return (
-    <span className={cn("inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs font-medium", tint ? `tint-${tint} tint-bg tint-text` : "bg-hover text-fg-2", className)}>
+    <span className={cn("inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-xs font-medium", tint ? `tint-${tint} tint-bg tint-text` : "bg-hover text-fg-2", className)}>
       {children}
     </span>
   );

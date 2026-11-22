@@ -117,7 +117,7 @@ export default function LessonPage({ params }: PageProps) {
               onChange={(e) => setName(e.target.value)}
               onBlur={() => name.trim() && name !== lesson.name && update.mutate({ id: lesson.id, patch: { name: name.trim() } })}
               onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-              className="w-full bg-transparent font-display text-[34px] font-bold leading-tight tracking-tight outline-none"
+              className="w-full bg-transparent font-quote text-[32px] font-bold leading-tight tracking-[-0.02em] outline-none"
             />
           </div>
           <div className="mb-6 mt-4">
