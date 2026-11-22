@@ -1,4 +1,4 @@
-import { Add01Icon, ArrowRight01Icon, Calendar03Icon, Cancel01Icon, Clock01Icon, Target02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowRight01Icon, Calendar03Icon, Cancel01Icon, Clock01Icon, Leaf01Icon, Target02Icon } from "@hugeicons/core-free-icons";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { addDays, countdown, daysUntil, fmtFullDate, fmtMonthDay, parseDate, relativeDay, toDateStr, today, weekStart } from "@/lib/dates";
@@ -8,6 +8,7 @@ import type { Exam, Subject } from "@/lib/types";
 import { cn, EXAM_KINDS, pct, plural } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
 import { Button, Card, Empty, Icon } from "@/ui/core";
+import { SubjectBadge, subjectIcon } from "@/ui/icons";
 import { Segmented, Select } from "@/ui/overlay";
 import { ExamDetail } from "./ExamDetail";
 import { ExamDialog } from "./ExamDialog";
@@ -41,24 +42,24 @@ function NextUp({ exam, subject, defaultMax, onOpen }: { exam: Exam; subject?: S
     >
       <div className="relative flex w-[168px] shrink-0 flex-col items-center justify-center bg-[color-mix(in_srgb,var(--tint)_calc(var(--tint-strength)*0.75),transparent)] px-4 py-6 text-center">
         {n <= 1 ? (
-          <div className={cn("font-display font-medium leading-none tracking-tight", n === 0 ? "text-[44px]" : "text-[32px]")}>{n === 0 ? "Today" : "Tomorrow"}</div>
+          <div className={cn("font-display font-bold leading-none tracking-tight", n === 0 ? "text-[44px]" : "text-[32px]")}>{n === 0 ? "Today" : "Tomorrow"}</div>
         ) : (
-          <div className="font-display text-[72px] font-normal leading-[0.85] tracking-tight tabular">{n}</div>
+          <div className="font-display text-[72px] font-bold leading-[0.85] tracking-tight tabular">{n}</div>
         )}
-        <div className="mt-2.5 text-sm font-medium tint-text">{n === 0 ? (exam.time ? `at ${exam.time}` : "Good luck ✨") : n === 1 ? (exam.time ? `at ${exam.time}` : "Last day to revise") : "days to go"}</div>
+        <div className="mt-2.5 text-sm font-medium tint-text">{n === 0 ? (exam.time ? `at ${exam.time}` : "Good luck") : n === 1 ? (exam.time ? `at ${exam.time}` : "Last day to revise") : "days to go"}</div>
       </div>
       <div className="min-w-0 flex-1 px-6 py-5">
         <div className="flex items-center gap-2 text-2xs font-semibold uppercase tracking-[0.08em] text-fg-3">
           <span className="size-1.5 rounded-full tint-solid" />
           Next up · {EXAM_KINDS[exam.kind]}
         </div>
-        <h2 className="mt-1.5 truncate font-display text-[28px] font-medium leading-tight tracking-tight" dir="auto">
+        <h2 className="mt-1.5 truncate font-display text-[28px] font-bold leading-tight tracking-tight" dir="auto">
           {exam.title}
         </h2>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-fg-2">
           {subject && (
             <span className="flex items-center gap-1.5 tint-text">
-              <span className="text-xs">{subject.icon}</span>
+              <Icon icon={subjectIcon(subject.icon)} size={13} />
               {subject.name}
             </span>
           )}
@@ -119,7 +120,7 @@ function Stat({ label, value, sub, tint }: { label: string; value: ReactNode; su
     <div className="flex items-baseline gap-2 px-1 py-1.5">
       <span className="flex-1 text-sm text-fg-3">{label}</span>
       {sub && <span className="max-w-[110px] truncate text-xs text-fg-4">{sub}</span>}
-      <span className={cn("font-display text-lg font-medium tabular", tint && `tint-${tint} tint-text`)}>{value}</span>
+      <span className={cn("font-display text-lg font-bold tabular", tint && `tint-${tint} tint-text`)}>{value}</span>
     </div>
   );
 }
@@ -211,7 +212,7 @@ export default function ExamsPage({ params }: PageProps) {
               value={subjectFilter}
               onChange={setSubjectFilter}
               align="end"
-              options={[{ value: "all", label: "All subjects" }, ...subjectList.map((s) => ({ value: s.id, label: s.name, emoji: s.icon }))]}
+              options={[{ value: "all", label: "All subjects" }, ...subjectList.map((s) => ({ value: s.id, label: s.name, lead: <SubjectBadge icon={s.icon} color={s.color} size={16} /> }))]}
               className={cn(subjectFilter !== "all" && "bg-hover")}
             />
             <Segmented
@@ -238,14 +239,15 @@ export default function ExamsPage({ params }: PageProps) {
             <div className="min-w-0 flex-1">
               <div className="anim-rise mb-7">
                 <div className="mb-1.5 text-sm font-medium text-fg-3">{fmtFullDate()}</div>
-                <h1 className="font-display text-[32px] font-normal leading-tight tracking-tight">Quizzes & trials</h1>
+                <h1 className="font-display text-[32px] font-bold leading-tight tracking-tight">Quizzes & trials</h1>
                 <p className="mt-1 text-md text-fg-2">{summary.join(" · ")}</p>
               </div>
 
               {!isLoading && exams.length === 0 ? (
                 <Card className="anim-rise">
                   <Empty
-                    icon="🗓️"
+                    icon={Calendar03Icon}
+                    tint="lilac"
                     title="No exams yet"
                     hint="Add your quizzes, trials and exams to get countdowns, prep tasks and a score history that shows how far you've come."
                     action={
@@ -279,9 +281,9 @@ export default function ExamsPage({ params }: PageProps) {
                   ) : (
                     !day && (
                       <div className="anim-rise mb-8 flex items-center gap-4 rounded-2xl px-5 py-5 shadow-[inset_0_0_0_1px_var(--color-stroke)]">
-                        <div className="grid size-11 shrink-0 place-items-center rounded-xl text-[20px] tint-mint tint-bg">🌿</div>
+                        <div className="grid size-11 shrink-0 place-items-center rounded-xl tint-mint tint-bg tint-text"><Icon icon={Leaf01Icon} size={20} /></div>
                         <div className="min-w-0 flex-1">
-                          <div className="font-display text-lg">Nothing coming up</div>
+                          <div className="font-display font-semibold text-lg">Nothing coming up</div>
                           <div className="text-sm text-fg-3">{subjectFilter !== "all" || kind !== "all" ? "No upcoming exams match these filters." : "Enjoy the breathing room — or schedule the next quiz so it doesn't sneak up on you."}</div>
                         </div>
                         <Button variant="outline" icon={Add01Icon} onClick={() => setParams({ new: "1" })}>

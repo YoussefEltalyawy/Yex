@@ -13,7 +13,9 @@ import {
   Target02Icon,
   Timer02Icon,
 } from "@hugeicons/core-free-icons";
+import { Brain02Icon as BrainIc, ChartLineData01Icon as LineIc, PieChartIcon as PieIc, Timer02Icon as TimerIc } from "@hugeicons/core-free-icons";
 import { type ReactNode, useMemo, useState } from "react";
+import { subjectIcon } from "@/ui/icons";
 import { PageHeader, PageTitle } from "@/app/PageHeader";
 import { addDays, fmtMinutes, fmtMonthDay, parseDate, relativeDay, startOfDay, toDateStr, today, weekStart } from "@/lib/dates";
 import { useList } from "@/lib/query";
@@ -72,7 +74,7 @@ function Stat({ label, value, sub, icon, delay, className }: { label: string; va
       <div className="flex items-center gap-1.5 truncate text-xs font-medium text-fg-3">
         <Icon icon={icon} size={13} /> {label}
       </div>
-      <div className="mt-2 truncate font-display text-[26px] font-medium leading-none tracking-tight tabular">{value}</div>
+      <div className="mt-2 truncate font-display text-[26px] font-bold leading-none tracking-tight tabular">{value}</div>
       {sub && <div className="mt-1.5 truncate text-xs text-fg-3">{sub}</div>}
     </Card>
   );
@@ -81,7 +83,7 @@ function Stat({ label, value, sub, icon, delay, className }: { label: string; va
 function Metric({ value, label, color }: { value: ReactNode; label: string; color?: string }) {
   return (
     <div className="min-w-0">
-      <div className="font-display text-xl font-medium leading-tight tabular" style={color ? { color } : undefined}>
+      <div className="font-display text-xl font-bold leading-tight tabular" style={color ? { color } : undefined}>
         {value}
       </div>
       <div className="truncate text-xs text-fg-3">{label}</div>
@@ -92,8 +94,8 @@ function Metric({ value, label, color }: { value: ReactNode; label: string; colo
 const Heading = ({ children, className }: { children: ReactNode; className?: string }) => <div className={cn("mb-2.5 text-xs font-medium text-fg-3", className)}>{children}</div>;
 
 const SubjectBadge = ({ s, size = 24 }: { s?: Subject; size?: number }) => (
-  <span className={cn("grid shrink-0 place-items-center rounded-md tint-bg", `tint-${s?.color ?? "sand"}`)} style={{ width: size, height: size, fontSize: size * 0.54 }}>
-    {s?.icon ?? "📄"}
+  <span className={cn("grid shrink-0 place-items-center rounded-md tint-bg tint-text", `tint-${s?.color ?? "sand"}`)} style={{ width: size, height: size }}>
+    <Icon icon={subjectIcon(s?.icon)} size={Math.round(size * 0.6)} />
   </span>
 );
 
@@ -239,7 +241,7 @@ export default function AnalyticsPage(_: PageProps) {
           </PageTitle>
 
           <div className="grid grid-cols-6 gap-4 lg:grid-cols-5">
-            <Stat label="Focus time" icon={Timer02Icon} delay={0} value={fmtMinutes(focus.total)} sub={focus.prev ? <Delta value={percentDelta(focus.total, focus.prev)} hint="vs prev" /> : `${plural(focus.active, "active day")}`} />
+            <Stat label="Focus time" icon={TimerIc} delay={0} value={fmtMinutes(focus.total)} sub={focus.prev ? <Delta value={percentDelta(focus.total, focus.prev)} hint="vs prev" /> : `${plural(focus.active, "active day")}`} />
             <Stat label="Daily average" icon={Clock01Icon} delay={30} value={fmtMinutes(focus.total / R)} sub={focus.bestDay?.total ? `Best ${fmtMinutes(focus.bestDay.total)} · ${fmtMonthDay(focus.bestDay.date)}` : "No sessions yet"} />
             <Stat label="Sessions" icon={FireIcon} delay={60} value={focus.count} sub={focus.count ? `≈ ${fmtMinutes(focus.total / focus.count)} each` : "Start a timer"} />
             <Stat
@@ -276,24 +278,24 @@ export default function AnalyticsPage(_: PageProps) {
                   <FocusChart key={range} days={focus.days} stacked={stacked === "subject"} subjects={subjects} />
                 </div>
               ) : (
-                <Empty className="flex-1" icon="⏱️" title="No focus yet" hint={`Sessions you finish with the focus timer in ${rangeLabel} show up here.`} action={<Button variant="outline" size="sm" onClick={() => navigate("focus")}>Open focus</Button>} />
+                <Empty className="flex-1" icon={Timer02Icon} title="No focus yet" hint={`Sessions you finish with the focus timer in ${rangeLabel} show up here.`} action={<Button variant="outline" size="sm" onClick={() => navigate("focus")}>Open focus</Button>} />
               )}
             </Card>
 
             <Card className="anim-rise @container col-span-12 flex flex-col lg:col-span-4" style={{ animationDelay: "180ms" }}>
-              <CardHeader title="By subject" icon={PieChartIcon} sub={focus.slices.length ? plural(focus.slices.length, "subject") : undefined} />
+              <CardHeader title="By subject" icon={PieIc} sub={focus.slices.length ? plural(focus.slices.length, "subject") : undefined} />
               {focus.slices.length ? (
                 <div className="flex flex-1 flex-col items-center gap-3 px-3 pb-3 pt-1 @lg:flex-row @lg:gap-10 @lg:px-8">
                   <Donut key={range} slices={focus.slices} size={148} stroke={15} active={activeSlice} onActive={setActiveSlice}>
                     {slice ? (
                       <>
-                        <span className="text-[18px] leading-none">{byId[slice.key]?.icon ?? "📄"}</span>
-                        <span className="mt-1 font-display text-xl font-medium leading-tight tabular">{fmtMinutes(slice.value)}</span>
+                        <SubjectBadge s={byId[slice.key]} size={22} />
+                        <span className="mt-1 font-display text-xl font-bold leading-tight tabular">{fmtMinutes(slice.value)}</span>
                         <span className="text-2xs text-fg-3">{Math.round((slice.value / focus.total) * 100)}%</span>
                       </>
                     ) : (
                       <>
-                        <span className="font-display text-[22px] font-medium leading-tight tabular">{fmtMinutes(focus.total)}</span>
+                        <span className="font-display text-[22px] font-bold leading-tight tabular">{fmtMinutes(focus.total)}</span>
                         <span className="text-2xs text-fg-3">focused</span>
                       </>
                     )}
@@ -308,7 +310,7 @@ export default function AnalyticsPage(_: PageProps) {
                           className={cn("flex h-8 items-center gap-2.5 rounded-md px-2 text-sm transition-colors", activeSlice === s.key && "bg-hover")}
                         >
                           <span className="size-2 shrink-0 rounded-full" style={{ background: s.color }} />
-                          <span className="text-[13px] leading-none">{sub?.icon ?? "📄"}</span>
+                          <Icon icon={subjectIcon(sub?.icon)} size={14} className="text-fg-3" />
                           <span className="min-w-0 flex-1 truncate font-medium">{sub?.name ?? "No subject"}</span>
                           <span className="tabular text-fg-2">{fmtMinutes(s.value)}</span>
                           <span className="w-9 text-right text-xs tabular text-fg-4">{Math.round((s.value / focus.total) * 100)}%</span>
@@ -318,7 +320,7 @@ export default function AnalyticsPage(_: PageProps) {
                   </div>
                 </div>
               ) : (
-                <Empty className="flex-1" icon="🎨" title="Nothing to split" hint="Pick a subject when you start a timer to see where your time goes." />
+                <Empty className="flex-1" icon={PieChartIcon} tint="lilac" title="Nothing to split" hint="Pick a subject when you start a timer to see where your time goes." />
               )}
             </Card>
 
@@ -349,7 +351,7 @@ export default function AnalyticsPage(_: PageProps) {
               <CardHeader title="Tasks" icon={CheckListIcon} sub="due in range" />
               <div className="flex flex-1 flex-col px-4 pb-4 pt-1">
                 <div className="flex items-end justify-between gap-3">
-                  <div className="font-display text-[34px] font-medium leading-none tracking-tight tabular">{tasks.rate != null ? `${tasks.rate}%` : "—"}</div>
+                  <div className="font-display text-[34px] font-bold leading-none tracking-tight tabular">{tasks.rate != null ? `${tasks.rate}%` : "—"}</div>
                   <div className="pb-0.5 text-sm text-fg-3">{tasks.planned ? `${tasks.done} of ${plural(tasks.planned, "task")} done` : "Nothing was due"}</div>
                 </div>
                 <Progress value={tasks.rate ?? 0} className="mt-3" />
@@ -384,7 +386,7 @@ export default function AnalyticsPage(_: PageProps) {
               {mist.total ? (
                 <div className="flex flex-1 flex-col px-4 pb-4 pt-1">
                   <div className="flex items-baseline gap-2">
-                    <span className="font-display text-[34px] font-medium leading-none tracking-tight tabular">{Math.round((mastered / mist.total) * 100)}%</span>
+                    <span className="font-display text-[34px] font-bold leading-none tracking-tight tabular">{Math.round((mastered / mist.total) * 100)}%</span>
                     <span className="text-sm text-fg-3">mastered</span>
                   </div>
                   <StackBar className="mt-3" parts={STATUS.map((s) => ({ key: s.key, value: mist.status[s.key] ?? 0, color: s.color }))} />
@@ -414,7 +416,7 @@ export default function AnalyticsPage(_: PageProps) {
                             key={k}
                             label={
                               <>
-                                <span className="mr-1.5">{byId[k]?.icon ?? "📄"}</span>
+                                <Icon icon={subjectIcon(byId[k]?.icon)} size={13} className="mr-1.5 inline align-[-2px] text-fg-3" />
                                 {byId[k]?.name ?? "Unsorted"}
                               </>
                             }
@@ -436,13 +438,13 @@ export default function AnalyticsPage(_: PageProps) {
                   </div>
                 </div>
               ) : (
-                <Empty className="flex-1" icon="🧠" title="No mistakes logged" hint="Log wrong answers from lessons and exams — patterns show up here." />
+                <Empty className="flex-1" icon={BrainIc} tint="rose" title="No mistakes logged" hint="Log wrong answers from lessons and exams — patterns show up here." />
               )}
             </Card>
             <Card className="anim-rise col-span-12 flex flex-col lg:col-span-7" style={{ animationDelay: "300ms" }}>
               <CardHeader
                 title="Exam scores"
-                icon={ChartLineData01Icon}
+                icon={LineIc}
                 sub={exam.count ? `${plural(exam.count, "graded exam")} · all time` : undefined}
                 action={
                   <Button size="sm" variant="ghost" iconRight={ArrowRight01Icon} onClick={() => navigate("exams")}>
@@ -460,7 +462,7 @@ export default function AnalyticsPage(_: PageProps) {
                           <span className="truncate text-sm font-medium">{t.subject?.name ?? "Other"}</span>
                         </div>
                         <Sparkline points={t.points} lo={exam.lo} color={subjectFg(t.subject)} fill={subjectColor(t.subject)} />
-                        <div className="w-12 text-right font-display text-lg font-medium tabular">{t.latest}%</div>
+                        <div className="w-12 text-right font-display text-lg font-bold tabular">{t.latest}%</div>
                         <div className="flex w-16 justify-end text-xs">
                           <Delta value={t.delta} unit=" pts" />
                         </div>
@@ -493,7 +495,7 @@ export default function AnalyticsPage(_: PageProps) {
                   </div>
                 </>
               ) : (
-                <Empty className="flex-1" icon="📝" title="No scores yet" hint="Add a score to a finished quiz or trial to track how you're improving." />
+                <Empty className="flex-1" icon={ChartLineData01Icon} tint="mint" title="No scores yet" hint="Add a score to a finished quiz or trial to track how you're improving." />
               )}
             </Card>
 

@@ -8,7 +8,7 @@ import { Icon, IconButton } from "@/ui/core";
 export interface Crumb {
   label: ReactNode;
   route?: [string, Record<string, string>?];
-  emoji?: string;
+  lead?: ReactNode;
 }
 
 /** Draggable top bar of the content panel: history, breadcrumbs, page actions. */
@@ -37,7 +37,7 @@ export function PageHeader({ crumbs, actions, className, transparent }: { crumbs
                 !c.route && "pointer-events-none",
               )}
             >
-              {c.emoji && <span className="text-[13px]">{c.emoji}</span>}
+              {c.lead}
               <span className="truncate" dir="auto">
                 {c.label}
               </span>
@@ -60,12 +60,12 @@ export function PageBody({ children, className, wide }: { children: ReactNode; c
   );
 }
 
-export function PageTitle({ children, sub, emoji, action }: { children: ReactNode; sub?: ReactNode; emoji?: ReactNode; action?: ReactNode }) {
+export function PageTitle({ children, sub, lead, action }: { children: ReactNode; sub?: ReactNode; lead?: ReactNode; action?: ReactNode }) {
   return (
     <div className="anim-rise mb-6 flex items-end justify-between gap-4">
       <div className="min-w-0">
-        {emoji && <div className="mb-2 text-[34px] leading-none">{emoji}</div>}
-        <h1 className="font-display text-[30px] font-medium leading-tight tracking-tight" dir="auto">
+        {lead && <div className="mb-3">{lead}</div>}
+        <h1 className="font-display text-[30px] font-bold leading-tight tracking-tight" dir="auto">
           {children}
         </h1>
         {sub && <div className="mt-1 text-base text-fg-3">{sub}</div>}

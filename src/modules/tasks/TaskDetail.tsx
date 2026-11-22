@@ -9,6 +9,7 @@ import { timer, useTimer } from "@/modules/focus/timer";
 import { Button, Icon, IconButton } from "@/ui/core";
 import { Check, DatePicker, Select } from "@/ui/overlay";
 import { RichEditor } from "@/ui/RichEditor";
+import { SubjectBadge } from "@/ui/icons";
 
 function Field({ icon, label, children }: { icon: typeof Flag02Icon; label: string; children: React.ReactNode }) {
   return (
@@ -83,7 +84,7 @@ export function TaskDetail({ id, onClose }: { id: Id; onClose: () => void }) {
             onChange={(e) => setTitle(e.target.value)}
             onBlur={() => title.trim() && title !== task.title && patch({ title: title.trim() })}
             onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), (e.target as HTMLTextAreaElement).blur())}
-            className={cn("field-sizing-content min-h-0 w-full resize-none bg-transparent font-display text-[22px] font-medium leading-snug outline-none", task.done && "text-fg-3 line-through")}
+            className={cn("field-sizing-content min-h-0 w-full resize-none bg-transparent font-display text-[22px] font-bold leading-snug outline-none", task.done && "text-fg-3 line-through")}
           />
         </div>
 
@@ -119,7 +120,7 @@ export function TaskDetail({ id, onClose }: { id: Id; onClose: () => void }) {
             <Select
               value={task.subject_id ?? "none"}
               placeholder="None"
-              options={[{ value: "none", label: "None" }, ...subjects.map((s) => ({ value: s.id, label: s.name, emoji: s.icon }))]}
+              options={[{ value: "none", label: "None" }, ...subjects.map((s) => ({ value: s.id, label: s.name, lead: <SubjectBadge icon={s.icon} color={s.color} size={16} /> }))]}
               onChange={(v) => patch({ subject_id: v === "none" ? null : v, lesson_id: null })}
             />
           </Field>

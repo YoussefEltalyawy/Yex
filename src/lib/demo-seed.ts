@@ -39,11 +39,11 @@ export function seedDemo({ create, settings }: { create: Create; settings: Recor
   };
 
   const tree: [string, string, string, [string, string[]][]][] = [
-    ["Math", "📐", "sky", [["Calculus", ["Limits", "Derivatives", "Applications of derivatives"]], ["Algebra", ["Permutations", "Binomial theorem", "Complex numbers"]], ["Statics", ["Friction", "Moments"]]]],
-    ["Physics", "⚛️", "lilac", [["Electric current", ["Ohm's law", "Kirchhoff's laws"]], ["Electromagnetism", ["Magnetic field of a wire", "Electromagnetic induction"]], ["Modern physics", ["Photoelectric effect"]]]],
-    ["Chemistry", "🧪", "mint", [["Transition elements", ["Iron", "General properties"]], ["Chemical analysis", ["Qualitative analysis", "Quantitative analysis"]], ["Organic chemistry", ["Alkanes", "Alcohols"]]]],
-    ["Arabic", "📜", "butter", [["النحو", ["الحال", "التمييز"]], ["البلاغة", ["التشبيه", "الاستعارة"]]]],
-    ["English", "🔤", "peach", [["Grammar", ["Conditionals", "Passive voice"]], ["The novel", ["Chapters 1–5"]], ["Vocabulary", ["Unit 1", "Unit 2"]]]],
+    ["Math", "function", "sky", [["Calculus", ["Limits", "Derivatives", "Applications of derivatives"]], ["Algebra", ["Permutations", "Binomial theorem", "Complex numbers"]], ["Statics", ["Friction", "Moments"]]]],
+    ["Physics", "atom", "lilac", [["Electric current", ["Ohm's law", "Kirchhoff's laws"]], ["Electromagnetism", ["Magnetic field of a wire", "Electromagnetic induction"]], ["Modern physics", ["Photoelectric effect"]]]],
+    ["Chemistry", "flask", "mint", [["Transition elements", ["Iron", "General properties"]], ["Chemical analysis", ["Qualitative analysis", "Quantitative analysis"]], ["Organic chemistry", ["Alkanes", "Alcohols"]]]],
+    ["Arabic", "arabic", "butter", [["النحو", ["الحال", "التمييز"]], ["البلاغة", ["التشبيه", "الاستعارة"]]]],
+    ["English", "language", "peach", [["Grammar", ["Conditionals", "Passive voice"]], ["The novel", ["Chapters 1–5"]], ["Vocabulary", ["Unit 1", "Unit 2"]]]],
   ];
 
   const subjects: Record<string, string> = {};
@@ -104,15 +104,26 @@ export function seedDemo({ create, settings }: { create: Create; settings: Recor
     ["Conditionals", "Third conditional", "If I ___ (study) harder, I would have passed.", "studied", "had studied", "Past unreal → If + past perfect, would have + p.p.", "careless", -3],
     ["Passive voice", "Modal passive", "They must finish the project → The project ___", "must finished", "must be finished", "Modal + be + past participle.", "careless", 6],
   ];
+  const essays: Record<number, { key_points: string[]; marks: number; max_marks: number }> = {
+    4: { key_points: ["Choose one loop direction and keep it", "Apply ΣV = 0 around each loop", "Negative current = opposite direction"], marks: 1, max_marks: 3 },
+    6: { key_points: ["Induced current opposes the change in flux", "Receding magnet → attraction", "Consequence of conservation of energy"], marks: 2, max_marks: 4 },
+    10: { key_points: ["«مسرعًا» حال منصوبة", "علامة النصب الفتحة الظاهرة", "صاحب الحال: الفارس"], marks: 1, max_marks: 2 },
+  };
+  const distractors = ["None of these", "Cannot be determined", "Zero", "Infinity"];
   mistakes.forEach(([lesson, title, question, my, correct, explanation, kind, due], i) => {
     const l = lessons[lesson];
     const status = i % 5 === 4 ? "mastered" : i % 3 === 0 ? "open" : "reviewing";
+    const essay = essays[i];
+    const base = [correct, my, distractors[i % 4], distractors[(i + 1) % 4]];
+    const rot = i % 4;
+    const choices = [...base.slice(rot), ...base.slice(0, rot)];
     create("mistake", {
       lesson_id: l.id,
       title,
       question,
-      my_answer: my,
-      correct_answer: correct,
+      ...(essay
+        ? { format: "essay", ...essay, my_answer: my, correct_answer: correct }
+        : { format: "mcq", choices, correct_choice: choices.indexOf(correct), my_choice: choices.indexOf(my), my_answer: null, correct_answer: null }),
       explanation,
       kind,
       status,

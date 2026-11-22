@@ -186,7 +186,7 @@ export default function FocusPage(_: PageProps) {
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between p-5">
         <div className="pointer-events-auto rounded-xl px-3 py-2 text-sm text-fg-2">
-          <span className="font-display text-xl text-fg tabular">{fmtMinutes(todayMin)}</span> focused today · {sessions.length} {sessions.length === 1 ? "session" : "sessions"}
+          <span className="font-display font-semibold text-xl text-fg tabular">{fmtMinutes(todayMin)}</span> focused today · {sessions.length} {sessions.length === 1 ? "session" : "sessions"}
         </div>
         <IconButton
           icon={t.settings.sound ? VolumeHighIcon : VolumeOffIcon}

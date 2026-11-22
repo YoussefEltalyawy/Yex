@@ -5,6 +5,7 @@ import { useCreate } from "@/lib/query";
 import type { Exam, ExamKind, Subject } from "@/lib/types";
 import { cn, EXAM_KINDS } from "@/lib/utils";
 import { Button, Icon, Input, Kbd } from "@/ui/core";
+import { SubjectBadge, subjectIcon } from "@/ui/icons";
 import { DatePicker, Dialog, Segmented, Select } from "@/ui/overlay";
 import { parseTime } from "./parts";
 
@@ -67,9 +68,9 @@ export function ExamDialog({ open, onClose, onCreated, subjects, exams, defaults
         }}
       >
         <div className="flex items-center gap-3 px-5 pt-5">
-          <div className={cn("grid size-10 shrink-0 place-items-center rounded-xl text-[19px] tint-bg transition-colors", `tint-${subject?.color ?? "sand"}`)}>{subject?.icon ?? "🗓️"}</div>
+          <div className={cn("grid size-10 shrink-0 place-items-center rounded-xl text-[19px] tint-bg transition-colors", `tint-${subject?.color ?? "sand"}`, "tint-text")}><Icon icon={subject ? subjectIcon(subject.icon) : Calendar03Icon} size={20} /></div>
           <div className="min-w-0">
-            <div className="font-display text-lg leading-tight">New {EXAM_KINDS[kind].toLowerCase()}</div>
+            <div className="font-display font-semibold text-lg leading-tight">New {EXAM_KINDS[kind].toLowerCase()}</div>
             <div className="text-xs text-fg-3">{date ? `${relativeDay(date)}${parsedTime ? ` at ${parsedTime}` : ""}` : "Pick a date so it shows up in your countdowns"}</div>
           </div>
         </div>
@@ -84,7 +85,7 @@ export function ExamDialog({ open, onClose, onCreated, subjects, exams, defaults
                 onChange={setSubjectId}
                 placeholder="No subject"
                 className={box}
-                options={[{ value: "", label: "No subject" }, ...subjects.map((s) => ({ value: s.id, label: s.name, emoji: s.icon }))]}
+                options={[{ value: "", label: "No subject" }, ...subjects.map((s) => ({ value: s.id, label: s.name, lead: <SubjectBadge icon={s.icon} color={s.color} size={16} /> }))]}
               />
             </div>
             <div className="min-w-0">

@@ -39,9 +39,18 @@ export interface Lesson extends Row {
 export type MistakeKind = "concept" | "careless" | "calculation" | "misread" | "memory" | "time" | "other";
 export type MistakeStatus = "open" | "reviewing" | "mastered";
 
+export type MistakeFormat = "mcq" | "essay";
+
 export interface Mistake extends Row {
   title: string | null;
+  format: MistakeFormat;
   question: string;
+  choices: string[];
+  correct_choice: number | null;
+  my_choice: number | null;
+  key_points: string[];
+  marks: number | null;
+  max_marks: number | null;
   my_answer: string | null;
   correct_answer: string | null;
   explanation: string | null;

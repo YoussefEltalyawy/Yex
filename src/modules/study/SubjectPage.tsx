@@ -12,6 +12,7 @@ import { Menu, Select, usePopover } from "@/ui/overlay";
 import { PROGRESS_OPTIONS } from "./LessonPage";
 import { goToMistake, KIND_TINT } from "./mistakes";
 import { SubjectDialog } from "./SubjectDialog";
+import { SubjectBadge, subjectIcon } from "@/ui/icons";
 
 const NEXT_STATUS: Record<P, P> = { not_started: "in_progress", in_progress: "done", done: "revised", revised: "revised" };
 const STATUS_DOT: Record<P, string> = {
@@ -179,9 +180,11 @@ export default function SubjectPage({ params }: PageProps) {
   };
 
   return (
-    <>
+    <div className={cn("relative flex min-h-0 flex-1 flex-col", `tint-${subject.color}`)}>
+      <div className="tint-cover pointer-events-none absolute inset-x-0 top-0 h-[260px]" />
       <PageHeader
-        crumbs={[{ label: subject.name, emoji: subject.icon }]}
+        transparent
+        crumbs={[{ label: subject.name, lead: <SubjectBadge icon={subject.icon} color={subject.color} size={18} /> }]}
         actions={
           <>
             {openMistakes.length > 0 && (
@@ -193,14 +196,14 @@ export default function SubjectPage({ params }: PageProps) {
           </>
         }
       />
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[1080px] px-8 pb-24 pt-6">
           <section className="anim-rise mb-8 flex items-center gap-5">
             <button onClick={() => setEditing(true)} className={cn("grid size-[72px] shrink-0 place-items-center rounded-2xl text-[36px] tint-bg transition-transform hover:scale-105", `tint-${subject.color}`)}>
-              {subject.icon}
+              <Icon icon={subjectIcon(subject.icon)} size={36} strokeWidth={1.6} />
             </button>
             <div className="min-w-0 flex-1">
-              <h1 className="font-display text-[36px] font-medium leading-tight tracking-tight" dir="auto">
+              <h1 className="font-display text-[36px] font-bold leading-tight tracking-tight" dir="auto">
                 {subject.name}
               </h1>
               <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-base text-fg-3">
@@ -226,7 +229,7 @@ export default function SubjectPage({ params }: PageProps) {
               {chapters.map((c) => (
                 <ChapterCard key={c.id} chapter={c} lessons={lessonsBy[c.id] ?? []} mistakes={mistakesBy} highlight={params.chapter === c.id} />
               ))}
-              {chapters.length === 0 && <Empty icon={subject.icon} title="Start with your first chapter" hint="Add the chapters from your syllabus, then the lessons inside each. Every lesson gets a notes page and a mistakes log." />}
+              {chapters.length === 0 && <Empty icon={subjectIcon(subject.icon)} tint={subject.color} title="Start with your first chapter" hint="Add the chapters from your syllabus, then the lessons inside each. Every lesson gets a notes page and a mistakes log." />}
               <div className="flex h-11 items-center gap-3 rounded-xl px-4 shadow-[inset_0_0_0_1px_var(--color-stroke)] transition-colors focus-within:bg-surface focus-within:shadow-[inset_0_0_0_1px_var(--color-stroke-strong)]">
                 <Icon icon={Add01Icon} size={16} className="text-fg-3" />
                 <BareInput placeholder="New chapter…" value={newChapter} onChange={(e) => setNewChapter(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addChapter()} className="text-base" />
@@ -287,6 +290,6 @@ export default function SubjectPage({ params }: PageProps) {
         </div>
       </div>
       <SubjectDialog open={editing} onClose={() => setEditing(false)} subject={subject} />
-    </>
+    </div>
   );
 }

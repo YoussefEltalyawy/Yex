@@ -109,7 +109,7 @@ export function Popover({ open, onClose, anchor, children, align = "start", side
   return createPortal(
     <div
       ref={ref}
-      className={cn("anim-pop fixed z-50 rounded-xl bg-surface p-1 shadow-pop", !pos && "invisible", className)}
+      className={cn("anim-pop fixed z-50 rounded-[14px] bg-surface p-1.5 shadow-pop", !pos && "invisible", className)}
       style={pos ?? { top: 0, left: 0 }}
     >
       {children}
@@ -123,7 +123,7 @@ export function Popover({ open, onClose, anchor, children, align = "start", side
 export interface MenuItem {
   label: string;
   icon?: IconType;
-  emoji?: string;
+  lead?: ReactNode;
   hint?: string;
   danger?: boolean;
   checked?: boolean;
@@ -167,12 +167,12 @@ export function MenuList({ items, onClose, className }: { items: MenuItem[]; onC
               onClose();
             }}
             className={cn(
-              "flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-base transition-colors disabled:opacity-40",
+              "flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-base transition-colors disabled:opacity-40",
               active === i && "bg-hover",
               it.danger ? "text-danger" : "text-fg",
             )}
           >
-            {it.emoji ? <span className="w-4 text-center text-sm">{it.emoji}</span> : it.icon ? <Icon icon={it.icon} size={15} className={it.danger ? "" : "text-fg-2"} /> : null}
+            {it.lead ? <span className="grid w-4 place-items-center">{it.lead}</span> : it.icon ? <Icon icon={it.icon} size={15} className={it.danger ? "" : "text-fg-2"} /> : null}
             <span className="flex-1 truncate">{it.label}</span>
             {it.hint && <span className="text-xs text-fg-4">{it.hint}</span>}
             {it.checked && <Icon icon={Tick02Icon} size={14} className="text-accent" />}
@@ -213,7 +213,7 @@ export interface Option<T extends string> {
   value: T;
   label: string;
   icon?: IconType;
-  emoji?: string;
+  lead?: ReactNode;
   tint?: string;
 }
 
@@ -247,7 +247,7 @@ export function Select<T extends string>({
           render(cur)
         ) : cur ? (
           <>
-            {cur.emoji && <span>{cur.emoji}</span>}
+            {cur.lead}
             {cur.icon && <Icon icon={cur.icon} size={14} className="text-fg-2" />}
             {cur.tint && <span className={cn("size-2 rounded-full tint-solid", `tint-${cur.tint}`)} />}
             <span className="truncate">{cur.label}</span>
@@ -261,7 +261,7 @@ export function Select<T extends string>({
         onClose={p.close}
         anchor={p.ref}
         align={align}
-        items={options.map((o) => ({ label: o.label, icon: o.icon, emoji: o.emoji, checked: o.value === value, onSelect: () => onChange(o.value) }))}
+        items={options.map((o) => ({ label: o.label, icon: o.icon, lead: o.lead, checked: o.value === value, onSelect: () => onChange(o.value) }))}
       />
     </>
   );
@@ -280,7 +280,7 @@ export function Dialog({ open, onClose, children, className, title }: { open: bo
   return createPortal(
     <div className="anim-fade fixed inset-0 z-40 flex items-start justify-center bg-black/25 pt-[12vh] backdrop-blur-[2px] dark:bg-black/50" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={cn("anim-pop w-[520px] max-w-[calc(100vw-32px)] rounded-2xl bg-surface shadow-pop", className)} role="dialog">
-        {title && <div className="px-5 pt-4 font-display text-lg">{title}</div>}
+        {title && <div className="px-5 pt-4 font-display font-semibold text-lg">{title}</div>}
         {children}
       </div>
     </div>,
@@ -292,7 +292,7 @@ export function Dialog({ open, onClose, children, className, title }: { open: bo
 
 export function Segmented<T extends string>({ value, options, onChange, className, size = "md" }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; className?: string; size?: "sm" | "md" }) {
   return (
-    <div className={cn("inline-flex rounded-lg bg-hover p-0.5", className)} role="tablist">
+    <div className={cn("inline-flex rounded-full bg-press p-[3px]", className)} role="tablist">
       {options.map((o) => (
         <button
           key={o.value}
@@ -300,9 +300,9 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
           aria-selected={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "rounded-md px-2.5 font-medium transition-all duration-150",
+            "rounded-full px-3 font-medium transition-all duration-200",
             size === "sm" ? "h-6 text-xs" : "h-7 text-sm",
-            o.value === value ? "bg-surface text-fg shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_1px_var(--color-stroke)]" : "text-fg-3 hover:text-fg",
+            o.value === value ? "bg-surface text-fg shadow-raised" : "text-fg-3 hover:text-fg",
           )}
         >
           {o.label}

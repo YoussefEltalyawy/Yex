@@ -28,7 +28,7 @@ export function MonthCalendar({ exams, subjects, day, onDay }: { exams: Exam[]; 
   return (
     <div className="select-none">
       <div className="mb-2 flex items-center gap-1 pl-1">
-        <span className="font-display text-lg font-medium">{monthFmt.format(month)}</span>
+        <span className="font-display text-lg font-bold">{monthFmt.format(month)}</span>
         <span className="text-lg font-light text-fg-4 tabular">{month.getFullYear()}</span>
         <div className="flex-1" />
         {!isCurrent && (

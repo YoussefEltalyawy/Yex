@@ -5,6 +5,7 @@ import type { Id } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/ui/core";
 import { Popover, usePopover } from "@/ui/overlay";
+import { SubjectBadge } from "@/ui/icons";
 
 /** Searchable "Subject › Chapter › Lesson" picker. */
 export function LessonPicker({ value, onChange, className }: { value: Id | null; onChange: (id: Id | null) => void; className?: string }) {
@@ -32,7 +33,7 @@ export function LessonPicker({ value, onChange, className }: { value: Id | null;
         onClick={p.toggle}
         className={cn("inline-flex h-8 min-w-0 max-w-[280px] items-center gap-2 rounded-lg px-2.5 text-sm shadow-[inset_0_0_0_1px_var(--color-stroke-strong)] transition-colors hover:bg-hover", className)}
       >
-        {cur ? <span className="text-[12px]">{cur.s?.icon}</span> : <Icon icon={Note01Icon} size={14} className="text-fg-3" />}
+        {cur ? <SubjectBadge icon={cur.s?.icon} color={cur.s?.color ?? "sand"} size={18} /> : <Icon icon={Note01Icon} size={14} className="text-fg-3" />}
         <span className={cn("truncate", !cur && "text-fg-3")} dir="auto">
           {cur ? cur.l.name : "Choose lesson"}
         </span>
@@ -46,7 +47,7 @@ export function LessonPicker({ value, onChange, className }: { value: Id | null;
           </button>
           {shown.map(({ l, c, s }) => (
             <button key={l.id} onClick={() => (onChange(l.id), p.close())} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-hover">
-              <span className="w-4 text-center text-[12px]">{s?.icon}</span>
+              <SubjectBadge icon={s?.icon} color={s?.color ?? "sand"} size={22} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-base" dir="auto">{l.name}</span>
                 <span className="block truncate text-xs text-fg-3" dir="auto">{[s?.name, c?.name].filter(Boolean).join(" › ")}</span>

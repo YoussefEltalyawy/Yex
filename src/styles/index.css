@@ -12,19 +12,20 @@
  * monochrome chrome, translucent sidebar over Mica, and color-mix() strokes.
  */
 :root {
-  --fg-rgb: 18 18 17;
+  --fg-rgb: 28 27 25;
   --fg: rgb(var(--fg-rgb));
-  --canvas: #fcf9f7;
-  --chrome: #f3efea;
-  --chrome-mica: rgb(243 239 234 / 0.62);
+  --canvas: #faf9f6;
+  --chrome: #f1efeb;
+  --chrome-mica: rgb(241 239 235 / 0.66);
   --surface: #ffffff;
-  --surface-2: #f7f4f1;
-  --accent: #4f6bed;
+  --surface-2: #f6f4f0;
+  --accent: #5b6cff;
   --accent-fg: #ffffff;
-  --danger: #d93f3f;
-  --shadow-card: 0 1px 2px rgb(30 20 10 / 0.04), 0 0 0 1px rgb(var(--fg-rgb) / 0.06);
-  --shadow-pop: 0 12px 32px -8px rgb(30 20 10 / 0.18), 0 2px 6px rgb(30 20 10 / 0.06), 0 0 0 1px rgb(var(--fg-rgb) / 0.08);
-  --shadow-panel: 0 0 0 1px rgb(var(--fg-rgb) / 0.06), 0 1px 3px rgb(30 20 10 / 0.05), 0 8px 24px -12px rgb(30 20 10 / 0.08);
+  --danger: #e5484d;
+  --shadow-card: 0 0 0 0.5px rgb(40 30 20 / 0.06), 0 1px 2px rgb(40 30 20 / 0.04), 0 4px 14px -4px rgb(40 30 20 / 0.07);
+  --shadow-raised: 0 0 0 0.5px rgb(40 30 20 / 0.07), 0 1px 3px rgb(40 30 20 / 0.08);
+  --shadow-pop: 0 0 0 0.5px rgb(40 30 20 / 0.08), 0 8px 20px -6px rgb(40 30 20 / 0.12), 0 24px 56px -16px rgb(40 30 20 / 0.22);
+  --shadow-panel: 0 0 0 0.5px rgb(40 30 20 / 0.06), 0 2px 6px rgb(40 30 20 / 0.04), 0 12px 32px -16px rgb(40 30 20 / 0.1);
 
   --sky: #b8caf5;    --sky-fg: #3552a8;
   --mint: #9bd8a9;   --mint-fg: #2b7340;
@@ -34,7 +35,7 @@
   --rose: #f7c3cf;   --rose-fg: #b03558;
   --sand: #e8decd;   --sand-fg: #78603e;
   --teal: #a9dde0;   --teal-fg: #1d6f74;
-  --tint-strength: 55%;
+  --tint-strength: 48%;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
@@ -42,18 +43,19 @@
 }
 
 .dark {
-  --fg-rgb: 236 236 238;
-  --canvas: #19191b;
-  --chrome: #111113;
-  --chrome-mica: rgb(17 17 19 / 0.55);
-  --surface: #202023;
-  --surface-2: #26262a;
-  --accent: #7d93ff;
-  --accent-fg: #0d0d10;
+  --fg-rgb: 242 241 238;
+  --canvas: #1f1f21;
+  --chrome: #18181a;
+  --chrome-mica: rgb(24 24 26 / 0.6);
+  --surface: #29292c;
+  --surface-2: #303033;
+  --accent: #8090ff;
+  --accent-fg: #ffffff;
   --danger: #ff6b6b;
-  --shadow-card: 0 0 0 1px rgb(var(--fg-rgb) / 0.07);
-  --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(var(--fg-rgb) / 0.1);
-  --shadow-panel: 0 0 0 1px rgb(var(--fg-rgb) / 0.07), 0 8px 30px -10px rgb(0 0 0 / 0.5);
+  --shadow-card: 0 0 0 0.5px rgb(255 255 255 / 0.07), 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 18px -8px rgb(0 0 0 / 0.45);
+  --shadow-raised: 0 0 0 0.5px rgb(255 255 255 / 0.08), 0 1px 3px rgb(0 0 0 / 0.4);
+  --shadow-pop: 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 24px 56px -12px rgb(0 0 0 / 0.65);
+  --shadow-panel: 0 0 0 0.5px rgb(255 255 255 / 0.06), 0 12px 36px -12px rgb(0 0 0 / 0.55);
 
   --sky-fg: #b8caf5;
   --mint-fg: #9bd8a9;
@@ -63,7 +65,7 @@
   --rose-fg: #f7a9bb;
   --sand-fg: #e0d2b8;
   --teal-fg: #94d6da;
-  --tint-strength: 16%;
+  --tint-strength: 20%;
   color-scheme: dark;
 }
 
@@ -91,20 +93,21 @@
   --color-danger: var(--danger);
   --color-danger-soft: color-mix(in srgb, var(--danger) 12%, transparent);
 
-  --text-2xs: 10.5px;
-  --text-xs: 11.5px;
-  --text-sm: 12.5px;
-  --text-base: 13.5px;
-  --text-md: 14.5px;
-  --text-lg: 16px;
+  --text-2xs: 11px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 17px;
 
-  --radius-sm: 5px;
-  --radius-md: 7px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
   --radius-lg: 10px;
-  --radius-xl: 14px;
-  --radius-2xl: 18px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
 
   --shadow-card: var(--shadow-card);
+  --shadow-raised: var(--shadow-raised);
   --shadow-pop: var(--shadow-pop);
   --shadow-panel: var(--shadow-panel);
   --ease-out: var(--ease-out);
@@ -132,7 +135,6 @@
   --color-accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
   --color-danger: var(--danger);
   --color-danger-soft: color-mix(in srgb, var(--danger) 12%, transparent);
-  --shadow-card: 0 0 0 1px rgb(var(--fg-rgb) / 0.07);
   color: var(--fg);
 }
 
@@ -211,10 +213,38 @@ button {
   scrollbar-color: rgb(var(--fg-rgb) / 0.14) transparent;
 }
 
+/* Craft-style display type: tight, confident sans. */
 .font-display {
+  font-family: var(--font-sans);
+  letter-spacing: -0.024em;
+  font-feature-settings: "cv11", "ss01", "ss03", "tnum" 0;
+}
+.font-quote {
   font-family: var(--font-serif);
-  font-optical-sizing: auto;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
+}
+/* Soft colored "cover" behind page titles (uses the current tint). */
+.tint-cover {
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--tint) 55%, transparent) 0%, transparent 60%),
+    radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, var(--tint) 30%, transparent) 0%, transparent 65%);
+}
+.dark .tint-cover {
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--tint) 22%, transparent) 0%, transparent 60%),
+    radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, var(--tint) 12%, transparent) 0%, transparent 65%);
+}
+.home-cover {
+  background:
+    radial-gradient(60% 120% at 8% 0%, color-mix(in srgb, var(--peach) 50%, transparent), transparent 70%),
+    radial-gradient(50% 110% at 55% 0%, color-mix(in srgb, var(--sky) 45%, transparent), transparent 70%),
+    radial-gradient(45% 100% at 100% 0%, color-mix(in srgb, var(--mint) 40%, transparent), transparent 70%);
+}
+.dark .home-cover {
+  background:
+    radial-gradient(60% 120% at 8% 0%, color-mix(in srgb, var(--peach) 12%, transparent), transparent 70%),
+    radial-gradient(50% 110% at 55% 0%, color-mix(in srgb, var(--sky) 12%, transparent), transparent 70%),
+    radial-gradient(45% 100% at 100% 0%, color-mix(in srgb, var(--mint) 10%, transparent), transparent 70%);
 }
 
 .tabular {
@@ -263,8 +293,8 @@ button {
   overflow-wrap: anywhere;
 }
 .prose-yex > * + * { margin-top: 0.55em; }
-.prose-yex h1 { font-family: var(--font-serif); font-size: 1.75em; font-weight: 600; line-height: 1.2; margin-top: 1.1em; letter-spacing: -0.02em; }
-.prose-yex h2 { font-size: 1.3em; font-weight: 650; line-height: 1.3; margin-top: 1em; letter-spacing: -0.015em; }
+.prose-yex h1 { font-size: 1.7em; font-weight: 700; line-height: 1.2; margin-top: 1.1em; letter-spacing: -0.02em; }
+.prose-yex h2 { font-size: 1.3em; font-weight: 700; line-height: 1.3; margin-top: 1em; letter-spacing: -0.015em; }
 .prose-yex h3 { font-size: 1.08em; font-weight: 650; margin-top: 0.9em; }
 .prose-yex > :first-child { margin-top: 0; }
 .prose-yex p:empty::after { content: "\00a0"; }
@@ -279,7 +309,7 @@ button {
 .prose-yex code { font-family: var(--font-mono); font-size: 0.86em; padding: 0.12em 0.36em; border-radius: 5px; background: rgb(var(--fg-rgb) / 0.06); }
 .prose-yex pre { font-family: var(--font-mono); font-size: 0.85em; padding: 12px 14px; border-radius: 10px; background: rgb(var(--fg-rgb) / 0.05); overflow-x: auto; }
 .prose-yex pre code { background: none; padding: 0; }
-.prose-yex blockquote { border-inline-start: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); padding-inline-start: 0.9em; color: rgb(var(--fg-rgb) / 0.72); }
+.prose-yex blockquote { border-inline-start: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); padding: 0.5em 0.9em; border-radius: 0 10px 10px 0; background: color-mix(in srgb, var(--accent) 7%, transparent); color: rgb(var(--fg-rgb) / 0.8); }
 .prose-yex hr { border: none; height: 1px; background: rgb(var(--fg-rgb) / 0.1); margin: 1.2em 0; }
 .prose-yex img { max-width: 100%; border-radius: 10px; box-shadow: 0 0 0 1px rgb(var(--fg-rgb) / 0.08); }
 .prose-yex img.ProseMirror-selectednode { outline: 2px solid var(--accent); }

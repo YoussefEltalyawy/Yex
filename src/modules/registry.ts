@@ -7,13 +7,13 @@ import { timer } from "./focus/timer";
 const home: ModuleDef = {
   id: "home",
   pages: { home: lazy(() => import("./home/HomePage")) },
-  nav: [{ label: "Home", icon: Home01Icon, route: "home", order: 0, shortcut: "Ctrl+1" }],
+  nav: [{ label: "Home", icon: Home01Icon, route: "home", tint: "sky", order: 0, shortcut: "Ctrl+1" }],
 };
 
 const focus: ModuleDef = {
   id: "focus",
   pages: { focus: lazy(() => import("./focus/FocusPage")) },
-  nav: [{ label: "Focus", icon: Timer02Icon, route: "focus", order: 1, shortcut: "Ctrl+2" }],
+  nav: [{ label: "Focus", icon: Timer02Icon, route: "focus", tint: "rose", order: 1, shortcut: "Ctrl+2" }],
   commands: [
     { id: "focus.toggle", label: "Start / pause focus timer", group: "Focus", icon: Timer02Icon, hint: "Ctrl+Shift+Space", run: () => timer.toggle() },
     { id: "focus.finish", label: "Finish focus session & log time", group: "Focus", icon: Timer02Icon, run: () => timer.finish() },
@@ -23,14 +23,14 @@ const focus: ModuleDef = {
 const tasks: ModuleDef = {
   id: "tasks",
   pages: { tasks: lazy(() => import("./tasks/TasksPage")) },
-  nav: [{ label: "Tasks", icon: CheckListIcon, route: "tasks", order: 2, shortcut: "Ctrl+3" }],
+  nav: [{ label: "Tasks", icon: CheckListIcon, route: "tasks", tint: "peach", order: 2, shortcut: "Ctrl+3" }],
   commands: [{ id: "tasks.new", label: "New task", group: "Create", icon: CheckListIcon, hint: "Ctrl+N", run: () => navigate("tasks", { new: "1" }) }],
 };
 
 const exams: ModuleDef = {
   id: "exams",
   pages: { exams: lazy(() => import("./exams/ExamsPage")) },
-  nav: [{ label: "Exams", icon: Calendar03Icon, route: "exams", order: 3, shortcut: "Ctrl+4" }],
+  nav: [{ label: "Exams", icon: Calendar03Icon, route: "exams", tint: "lilac", order: 3, shortcut: "Ctrl+4" }],
   commands: [{ id: "exams.new", label: "New quiz / trial", group: "Create", icon: Calendar03Icon, run: () => navigate("exams", { new: "1" }) }],
 };
 
@@ -41,7 +41,7 @@ const study: ModuleDef = {
     lesson: lazy(() => import("./study/LessonPage")),
     review: lazy(() => import("./study/ReviewPage")),
   },
-  nav: [{ label: "Review", icon: Brain02Icon, route: "review", order: 4, shortcut: "Ctrl+5" }],
+  nav: [{ label: "Review", icon: Brain02Icon, route: "review", tint: "mint", order: 4, shortcut: "Ctrl+5" }],
   commands: [
     { id: "study.log", label: "Log a mistake", group: "Create", icon: Brain02Icon, hint: "Ctrl+Shift+M", keywords: "wrong question error", run: () => useApp.setState({ mistakeDialog: { lessonId: useApp.getState().route.name === "lesson" ? useApp.getState().route.params.id : undefined } }) },
     { id: "study.review", label: "Review due mistakes", group: "Study", icon: Brain02Icon, run: () => navigate("review") },
@@ -51,7 +51,7 @@ const study: ModuleDef = {
 const analytics: ModuleDef = {
   id: "analytics",
   pages: { analytics: lazy(() => import("./analytics/AnalyticsPage")) },
-  nav: [{ label: "Analytics", icon: Analytics01Icon, route: "analytics", order: 5, shortcut: "Ctrl+6" }],
+  nav: [{ label: "Analytics", icon: Analytics01Icon, route: "analytics", tint: "teal", order: 5, shortcut: "Ctrl+6" }],
 };
 
 const settings: ModuleDef = {

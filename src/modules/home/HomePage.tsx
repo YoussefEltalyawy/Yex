@@ -15,10 +15,14 @@ import { TaskRow } from "@/modules/tasks/TaskRow";
 import { Button, Card, Icon, Progress } from "@/ui/core";
 import { quoteOfTheDay } from "./quotes";
 
-function CardHeader({ title, icon, action, sub }: { title: string; icon?: typeof Tick02Icon; action?: React.ReactNode; sub?: React.ReactNode }) {
+function CardHeader({ title, icon, action, sub, tint = "sky" }: { title: string; icon?: typeof Tick02Icon; action?: React.ReactNode; sub?: React.ReactNode; tint?: string }) {
   return (
-    <div className="flex h-11 items-center gap-2 px-4">
-      {icon && <Icon icon={icon} size={15} className="text-fg-3" />}
+    <div className="flex h-12 items-center gap-2.5 px-4">
+      {icon && (
+        <span className={cn("grid size-6 place-items-center rounded-[8px] tint-bg tint-text", `tint-${tint}`)}>
+          <Icon icon={icon} size={14} strokeWidth={2} />
+        </span>
+      )}
       <span className="text-base font-semibold">{title}</span>
       {sub && <span className="text-sm text-fg-3">{sub}</span>}
       <div className="flex-1" />
@@ -45,7 +49,7 @@ function FocusCard() {
   return (
     <Card className="anim-rise flex items-center gap-5 p-4" style={{ animationDelay: "60ms" }}>
       <TimerRing progress={t.mode === "stopwatch" ? 0 : t.progress} size={112} stroke={5} phase={t.phase}>
-        <div className="font-display text-[26px] leading-none tabular">{fmtClock(t.mode === "stopwatch" ? t.elapsed : t.remaining)}</div>
+        <div className="font-display font-semibold text-[26px] leading-none tabular">{fmtClock(t.mode === "stopwatch" ? t.elapsed : t.remaining)}</div>
         <div className="mt-1 text-2xs font-medium uppercase tracking-wider text-fg-3">{PHASE_LABEL[t.phase]}</div>
       </TimerRing>
       <div className="min-w-0 flex-1">
@@ -72,7 +76,7 @@ function ExamItem({ exam, subject }: { exam: Exam; subject?: Subject }) {
     <button onClick={() => navigate("exams", { exam: exam.id })} className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-hover">
       <div className={cn("flex w-11 shrink-0 flex-col items-center rounded-lg py-1 tint-bg", `tint-${subject?.color ?? "sand"}`)}>
         <span className="text-2xs font-semibold uppercase tint-text">{new Date(`${exam.date}T00:00`).toLocaleDateString("en", { month: "short" })}</span>
-        <span className="font-display text-lg font-medium leading-none">{Number(exam.date.slice(8))}</span>
+        <span className="font-display text-lg font-bold leading-none">{Number(exam.date.slice(8))}</span>
       </div>
       <div className="min-w-0 flex-1">
         <div className="truncate text-base font-medium" dir="auto">
@@ -91,13 +95,16 @@ function ExamItem({ exam, subject }: { exam: Exam; subject?: Subject }) {
   );
 }
 
-function Stat({ label, value, sub, icon, delay }: { label: string; value: React.ReactNode; sub?: React.ReactNode; icon: typeof Tick02Icon; delay: number }) {
+function Stat({ label, value, sub, icon, delay, tint }: { label: string; value: React.ReactNode; sub?: React.ReactNode; icon: typeof Tick02Icon; delay: number; tint: string }) {
   return (
     <Card className="anim-rise p-4" style={{ animationDelay: `${delay}ms` }}>
-      <div className="flex items-center gap-1.5 text-xs font-medium text-fg-3">
-        <Icon icon={icon} size={13} /> {label}
+      <div className="flex items-center gap-2 text-sm font-medium text-fg-2">
+        <span className={cn("grid size-6 place-items-center rounded-[8px] tint-bg tint-text", `tint-${tint}`)}>
+          <Icon icon={icon} size={13} strokeWidth={2} />
+        </span>
+        {label}
       </div>
-      <div className="mt-2 font-display text-[28px] font-medium leading-none tracking-tight tabular">{value}</div>
+      <div className="mt-2 font-display text-[28px] font-bold leading-none tracking-tight tabular">{value}</div>
       {sub && <div className="mt-1.5 text-xs text-fg-3">{sub}</div>}
     </Card>
   );
@@ -135,21 +142,22 @@ export default function HomePage(_: PageProps) {
   const due = ov?.mistakes_due_for_review ?? [];
 
   const summary = [
-    open.length ? `${plural(open.length, "task")} left today` : tasks.length ? "All of today's tasks are done ✨" : "Nothing planned yet",
+    open.length ? `${plural(open.length, "task")} left today` : tasks.length ? "All of today's tasks are done" : "Nothing planned yet",
     nextExam && `${nextExam.title} ${relativeDay(nextExam.date).toLowerCase() === "today" ? "is today" : countdown(nextExam.date)}`,
   ].filter(Boolean);
 
   const renderTask = (t: Task) => <TaskRow key={t.id} task={t} subject={t.subject_id ? bySubject[t.subject_id] : undefined} showDate={false} onOpen={() => navigate("tasks", { task: t.id })} compact />;
 
   return (
-    <>
-      <PageHeader crumbs={[{ label: "Home" }]} />
-      <div className="min-h-0 flex-1 overflow-y-auto">
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="home-cover pointer-events-none absolute inset-x-0 top-0 h-[300px]" />
+      <PageHeader crumbs={[{ label: "Home" }]} transparent />
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[1120px] px-8 pb-16 pt-6">
           <section className="anim-rise mb-8 flex items-end justify-between gap-6">
             <div className="min-w-0">
               <div className="mb-2 text-sm font-medium text-fg-3">{fmtFullDate()}</div>
-              <h1 className="font-display text-[40px] font-normal leading-[1.1] tracking-tight">
+              <h1 className="font-display text-[40px] font-bold leading-[1.1] tracking-tight">
                 {greeting()}
                 {name ? `, ${name}` : ""}.
               </h1>
@@ -202,6 +210,7 @@ export default function HomePage(_: PageProps) {
                 <CardHeader
                   title="Coming up"
                   icon={Calendar03Icon}
+                  tint="lilac"
                   action={
                     <Button size="sm" variant="ghost" iconRight={ArrowRight01Icon} onClick={() => navigate("exams")}>
                       Exams
@@ -216,7 +225,7 @@ export default function HomePage(_: PageProps) {
                 </div>
               </Card>
               <Card className="anim-rise flex items-center gap-4 p-4" style={{ animationDelay: "120ms" }}>
-                <div className="grid size-11 shrink-0 place-items-center rounded-xl text-[20px] tint-lilac tint-bg">🧠</div>
+                <div className="grid size-11 shrink-0 place-items-center rounded-xl tint-lilac tint-bg tint-text"><Icon icon={Brain02Icon} size={22} /></div>
                 <div className="min-w-0 flex-1">
                   <div className="text-base font-semibold">{due.length ? `${plural(due.length, "mistake")} to review` : "Reviews done"}</div>
                   <div className="text-sm text-fg-3">{due.length ? "Spaced review keeps them from coming back." : "Nothing due today — nice."}</div>
@@ -228,21 +237,21 @@ export default function HomePage(_: PageProps) {
             </div>
 
             <div className="col-span-12 grid grid-cols-2 gap-4 md:grid-cols-4">
-              <Stat label="Focus today" value={fmtMinutes(ov?.focus_minutes_today ?? 0)} sub={`${sessions.filter((s) => s.started_at >= startOfDay().toISOString()).length} sessions`} icon={Timer02Icon} delay={150} />
-              <Stat label="Last 7 days" value={fmtMinutes(ov?.focus_minutes_last_7_days ?? 0)} sub={`≈ ${fmtMinutes((ov?.focus_minutes_last_7_days ?? 0) / 7)} / day`} icon={Clock01Icon} delay={180} />
-              <Stat label="Streak" value={`${streak} ${streak === 1 ? "day" : "days"}`} sub={streak ? "Keep it alive today" : "Start one with a session"} icon={FireIcon} delay={210} />
-              <Stat label="Tasks done" value={`${done.length}/${tasks.length}`} sub="today" icon={Tick02Icon} delay={240} />
+              <Stat label="Focus today" value={fmtMinutes(ov?.focus_minutes_today ?? 0)} sub={`${sessions.filter((s) => s.started_at >= startOfDay().toISOString()).length} sessions`} icon={Timer02Icon} tint="rose" delay={150} />
+              <Stat label="Last 7 days" value={fmtMinutes(ov?.focus_minutes_last_7_days ?? 0)} sub={`≈ ${fmtMinutes((ov?.focus_minutes_last_7_days ?? 0) / 7)} / day`} icon={Clock01Icon} tint="sky" delay={180} />
+              <Stat label="Streak" value={`${streak} ${streak === 1 ? "day" : "days"}`} sub={streak ? "Keep it alive today" : "Start one with a session"} icon={FireIcon} tint="peach" delay={210} />
+              <Stat label="Tasks done" value={`${done.length}/${tasks.length}`} sub="today" icon={Tick02Icon} tint="mint" delay={240} />
             </div>
           </div>
 
           <figure className="anim-rise mx-auto mt-10 max-w-[560px] text-center" style={{ animationDelay: "280ms" }}>
-            <blockquote className="font-display text-lg italic text-fg-2" dir="auto">
+            <blockquote className="font-quote text-lg italic text-fg-2" dir="auto">
               “{quote}”
             </blockquote>
             <figcaption className="mt-1 text-xs text-fg-4">{author}</figcaption>
           </figure>
         </div>
       </div>
-    </>
+    </div>
   );
 }

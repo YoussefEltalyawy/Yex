@@ -19,9 +19,51 @@
       {
         "name": "icon",
         "kind": "text",
+        "options": [
+          "function",
+          "pi",
+          "sigma",
+          "calculator",
+          "ruler",
+          "compass",
+          "triangle",
+          "atom",
+          "magnet",
+          "flash",
+          "microscope",
+          "flask",
+          "test-tube",
+          "dna",
+          "leaf",
+          "book",
+          "book-open",
+          "notebook",
+          "quill",
+          "pen",
+          "language",
+          "translate",
+          "arabic",
+          "quran",
+          "globe",
+          "landmark",
+          "pyramid",
+          "code",
+          "laptop",
+          "palette",
+          "music",
+          "dumbbell",
+          "brain",
+          "idea",
+          "target",
+          "star",
+          "fire",
+          "coins",
+          "stethoscope",
+          "graduation"
+        ],
         "required": false,
-        "default": "\"📘\"",
-        "doc": "Single emoji used as the icon"
+        "default": "\"book\"",
+        "doc": "Icon key"
       },
       {
         "name": "color",
@@ -199,22 +241,71 @@
         "doc": "Short label for the question"
       },
       {
+        "name": "format",
+        "kind": "text",
+        "options": [
+          "mcq",
+          "essay"
+        ],
+        "required": false,
+        "default": "\"mcq\"",
+        "doc": "Question format: mcq = multiple choice, essay = written/long answer"
+      },
+      {
         "name": "question",
         "kind": "long_text",
         "required": true,
         "doc": "The question (Markdown, may contain images)"
       },
       {
+        "name": "choices",
+        "kind": "json",
+        "required": false,
+        "default": "[]",
+        "doc": "MCQ: option texts in order (A, B, C, D…). Use empty strings when the options are only in the question image"
+      },
+      {
+        "name": "correct_choice",
+        "kind": "int",
+        "required": false,
+        "doc": "MCQ: 0-based index of the correct option"
+      },
+      {
+        "name": "my_choice",
+        "kind": "int",
+        "required": false,
+        "doc": "MCQ: 0-based index of the option I picked"
+      },
+      {
         "name": "my_answer",
         "kind": "long_text",
         "required": false,
-        "doc": "What I answered (wrong)"
+        "doc": "Essay: what I wrote. MCQ: why I picked my option (optional)"
       },
       {
         "name": "correct_answer",
         "kind": "long_text",
         "required": false,
-        "doc": "The correct answer"
+        "doc": "Essay: the model answer. MCQ: optional note on the correct option"
+      },
+      {
+        "name": "key_points",
+        "kind": "json",
+        "required": false,
+        "default": "[]",
+        "doc": "Essay: points a full-mark answer must include (array of strings)"
+      },
+      {
+        "name": "marks",
+        "kind": "real",
+        "required": false,
+        "doc": "Marks I got"
+      },
+      {
+        "name": "max_marks",
+        "kind": "real",
+        "required": false,
+        "doc": "Maximum marks for the question"
       },
       {
         "name": "explanation",

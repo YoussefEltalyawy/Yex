@@ -1,3 +1,4 @@
+import { Sun03Icon, TaskDone01Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useMemo, useRef } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { addDays, daysUntil, relativeDay, toDateStr, today, weekStart } from "@/lib/dates";
@@ -100,13 +101,14 @@ export default function TasksPage({ params }: PageProps) {
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto max-w-[720px] px-8 pb-20 pt-5">
             <div className="anim-rise mb-5 flex items-baseline gap-3">
-              <h1 className="font-display text-[30px] font-medium tracking-tight">{VIEWS.find((v) => v.value === view)!.label}</h1>
+              <h1 className="font-display text-[30px] font-bold tracking-tight">{VIEWS.find((v) => v.value === view)!.label}</h1>
               <span className="text-base text-fg-3">{view === "done" ? plural(visible.length, "task") : `${plural(openCount, "open task")}`}</span>
             </div>
             {view !== "done" && <QuickAdd ref={addRef} defaults={defaults} className="mb-3" placeholder={view === "today" ? "Add a task for today…" : "Add a task… (try “tomorrow 30m !high #math”)"} />}
             {!isLoading && visible.length === 0 && (
               <Empty
-                icon={view === "done" ? "🌱" : "☀️"}
+                icon={view === "done" ? TaskDone01Icon : Sun03Icon}
+                tint={view === "done" ? "mint" : "butter"}
                 title={view === "done" ? "Nothing completed yet" : view === "today" ? "Your day is clear" : "Nothing here"}
                 hint={view === "done" ? "Finished tasks will collect here." : "Type above and press Enter. Natural language works: “Solve physics sheet tomorrow 45m !high”."}
               />

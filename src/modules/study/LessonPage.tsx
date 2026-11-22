@@ -1,4 +1,4 @@
-import { Add01Icon, Brain02Icon, Delete02Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Target02Icon, Brain02Icon, Delete02Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { timeAgo } from "@/lib/dates";
@@ -10,6 +10,7 @@ import type { PageProps } from "@/modules/types";
 import { Button, Empty, IconButton } from "@/ui/core";
 import { Menu, Segmented, Select, usePopover } from "@/ui/overlay";
 import { RichEditor } from "@/ui/RichEditor";
+import { SubjectBadge } from "@/ui/icons";
 import { MistakeCard, MistakeEditor } from "./mistakes";
 
 export const PROGRESS_OPTIONS = (Object.keys(PROGRESS_LABEL) as Progress[]).map((v) => ({
@@ -54,6 +55,7 @@ export default function LessonPage({ params }: PageProps) {
   const [name, setName] = useState("");
   const [adding, setAdding] = useState(false);
   const [filter, setFilter] = useState<"all" | MistakeStatus>("all");
+  const [fmt, setFmt] = useState<"all" | "mcq" | "essay">("all");
   const [saved, setSaved] = useState(false);
   useEffect(() => {
     if (!saved) return;
@@ -67,7 +69,7 @@ export default function LessonPage({ params }: PageProps) {
     if (params.focus) setTimeout(() => document.getElementById(`m-${params.focus}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 150);
   }, [params.focus, mistakes.length]);
 
-  const shown = useMemo(() => (filter === "all" ? mistakes : mistakes.filter((m) => m.status === filter)), [mistakes, filter]);
+  const shown = useMemo(() => mistakes.filter((m) => (filter === "all" || m.status === filter) && (fmt === "all" || m.format === fmt)), [mistakes, filter, fmt]);
   const due = mistakes.filter((m) => m.status !== "mastered").length;
 
   if (!lesson) return <PageHeader crumbs={[{ label: isLoading ? "" : "Lesson not found" }]} />;
@@ -78,10 +80,12 @@ export default function LessonPage({ params }: PageProps) {
   };
 
   return (
-    <>
+    <div className={cn("relative flex min-h-0 flex-1 flex-col", `tint-${subject?.color ?? "sand"}`)}>
+      <div className="tint-cover pointer-events-none absolute inset-x-0 top-0 h-[260px]" />
       <PageHeader
+        transparent
         crumbs={[
-          ...(subject ? [{ label: subject.name, emoji: subject.icon, route: ["subject", { id: subject.id }] as [string, Record<string, string>] }] : []),
+          ...(subject ? [{ label: subject.name, lead: <SubjectBadge icon={subject.icon} color={subject.color} size={18} />, route: ["subject", { id: subject.id }] as [string, Record<string, string>] }] : []),
           ...(chapter ? [{ label: chapter.name, route: ["subject", { id: chapter.subject_id, chapter: chapter.id }] as [string, Record<string, string>] }] : []),
           { label: lesson.name },
         ]}
@@ -100,7 +104,7 @@ export default function LessonPage({ params }: PageProps) {
           </>
         }
       />
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[780px] px-10 pb-24 pt-6">
           <div className="anim-rise">
             <div className="mb-1 text-sm text-fg-3" dir="auto">
@@ -113,7 +117,7 @@ export default function LessonPage({ params }: PageProps) {
               onChange={(e) => setName(e.target.value)}
               onBlur={() => name.trim() && name !== lesson.name && update.mutate({ id: lesson.id, patch: { name: name.trim() } })}
               onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-              className="w-full bg-transparent font-display text-[34px] font-medium leading-tight tracking-tight outline-none"
+              className="w-full bg-transparent font-display text-[34px] font-bold leading-tight tracking-tight outline-none"
             />
           </div>
           <div className="mb-6 mt-4">
@@ -142,6 +146,16 @@ export default function LessonPage({ params }: PageProps) {
                     { value: "mastered", label: "Mastered" },
                   ]}
                 />
+                <Segmented
+                  size="sm"
+                  value={fmt}
+                  onChange={setFmt}
+                  options={[
+                    { value: "all", label: "Any type" },
+                    { value: "mcq", label: `MCQ ${mistakes.filter((m) => m.format === "mcq").length}` },
+                    { value: "essay", label: `Essay ${mistakes.filter((m) => m.format === "essay").length}` },
+                  ]}
+                />
                 <div className="flex-1" />
                 {due > 0 && (
                   <Button size="sm" variant="ghost" icon={Brain02Icon} onClick={() => navigate("review", { lesson: lesson.id })}>
@@ -159,7 +173,8 @@ export default function LessonPage({ params }: PageProps) {
               </div>
               {mistakes.length === 0 && (
                 <Empty
-                  icon="🎯"
+                  icon={Target02Icon}
+                  tint="rose"
                   title="No mistakes logged yet"
                   hint="Every question you get wrong is a free lesson. Log it here with the right answer and the key idea — YEX will bring it back for review."
                   action={
@@ -175,6 +190,6 @@ export default function LessonPage({ params }: PageProps) {
         </div>
       </div>
       <MistakeEditor open={adding} onClose={() => setAdding(false)} lessonId={lesson.id} />
-    </>
+    </div>
   );
 }

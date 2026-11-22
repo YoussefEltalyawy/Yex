@@ -133,6 +133,12 @@ impl Entity {
 }
 
 pub const SUBJECT_COLORS: &[&str] = &["sky", "mint", "butter", "peach", "lilac", "rose", "sand", "teal"];
+pub const SUBJECT_ICONS: &[&str] = &[
+    "function", "pi", "sigma", "calculator", "ruler", "compass", "triangle", "atom", "magnet", "flash", "microscope", "flask",
+    "test-tube", "dna", "leaf", "book", "book-open", "notebook", "quill", "pen", "language", "translate", "arabic", "quran",
+    "globe", "landmark", "pyramid", "code", "laptop", "palette", "music", "dumbbell", "brain", "idea", "target", "star",
+    "fire", "coins", "stethoscope", "graduation",
+];
 pub const PROGRESS: &[&str] = &["not_started", "in_progress", "done", "revised"];
 
 pub static ENTITIES: &[Entity] = &[
@@ -146,7 +152,7 @@ pub static ENTITIES: &[Entity] = &[
         search: &["name"],
         fields: &[
             text("name", "Display name").req(),
-            text("icon", "Single emoji used as the icon").def("\"📘\""),
+            text("icon", "Icon key").opts(SUBJECT_ICONS).def("\"book\""),
             text("color", "Pastel color key").opts(SUBJECT_COLORS).def("\"sky\""),
             real("position", "Sort order (ascending)").def("0"),
             boolean("archived", "Hidden from the sidebar").def("false"),
@@ -198,9 +204,16 @@ pub static ENTITIES: &[Entity] = &[
         search: &["title", "question", "correct_answer", "explanation", "source"],
         fields: &[
             text("title", "Short label for the question"),
+            text("format", "Question format: mcq = multiple choice, essay = written/long answer").opts(&["mcq", "essay"]).def("\"mcq\""),
             long("question", "The question (Markdown, may contain images)").req(),
-            long("my_answer", "What I answered (wrong)"),
-            long("correct_answer", "The correct answer"),
+            json("choices", "MCQ: option texts in order (A, B, C, D…). Use empty strings when the options are only in the question image").def("[]"),
+            int("correct_choice", "MCQ: 0-based index of the correct option"),
+            int("my_choice", "MCQ: 0-based index of the option I picked"),
+            long("my_answer", "Essay: what I wrote. MCQ: why I picked my option (optional)"),
+            long("correct_answer", "Essay: the model answer. MCQ: optional note on the correct option"),
+            json("key_points", "Essay: points a full-mark answer must include (array of strings)").def("[]"),
+            real("marks", "Marks I got"),
+            real("max_marks", "Maximum marks for the question"),
             long("explanation", "Why / the key idea to remember (Markdown)"),
             reference("lesson_id", "lesson", "Lesson this question belongs to").cascade(),
             reference("chapter_id", "chapter", "Chapter (derived from lesson if omitted)"),

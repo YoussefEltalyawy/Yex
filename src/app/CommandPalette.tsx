@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { commands } from "@/modules/registry";
 import type { Command } from "@/modules/types";
 import { Icon, Kbd } from "@/ui/core";
+import { SubjectBadge } from "@/ui/icons";
 
 function useEntitySearch(q: string) {
   return useQuery({
@@ -27,7 +28,7 @@ function useEntitySearch(q: string) {
         b.list("mistake", opts),
       ]);
       return [
-        ...subjects.map((s) => ({ id: s.id, label: s.name, emoji: s.icon, group: "Subjects", run: () => navigate("subject", { id: s.id }) })),
+        ...subjects.map((s) => ({ id: s.id, label: s.name, lead: <SubjectBadge icon={s.icon} color={s.color} size={18} />, group: "Subjects", run: () => navigate("subject", { id: s.id }) })),
         ...lessons.map((l) => ({ id: l.id, label: l.name, icon: Note01Icon, group: "Lessons", run: () => navigate("lesson", { id: l.id }) })),
         ...chapters.map((c) => ({ id: c.id, label: c.name, icon: Book02Icon, group: "Chapters", run: () => navigate("subject", { id: c.subject_id, chapter: c.id }) })),
         ...tasks.map((t) => ({ id: t.id, label: t.title, icon: CheckListIcon, hint: t.done ? "Done" : t.due_date ? relativeDay(t.due_date) : undefined, group: "Tasks", run: () => navigate("tasks", { task: t.id }) })),
@@ -116,7 +117,7 @@ export function CommandPalette() {
                   onClick={() => run(c)}
                   className={cn("flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-left text-base", i === active ? "bg-hover text-fg" : "text-fg-2")}
                 >
-                  <span className="grid w-5 place-items-center text-fg-3">{c.emoji ? <span className="text-[14px]">{c.emoji}</span> : c.icon ? <Icon icon={c.icon} size={16} /> : null}</span>
+                  <span className="grid w-5 place-items-center text-fg-3">{c.lead ? c.lead : c.icon ? <Icon icon={c.icon} size={16} /> : null}</span>
                   <span className="flex-1 truncate" dir="auto">
                     {c.label}
                   </span>

@@ -3,14 +3,15 @@ import { useCreate, useList, useUpdate } from "@/lib/query";
 import { navigate } from "@/lib/store";
 import { SUBJECT_COLORS, type Subject, type SubjectColor } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Button, Input } from "@/ui/core";
+import { Button, Icon, Input } from "@/ui/core";
+import { SUBJECT_ICONS, SubjectBadge } from "@/ui/icons";
 import { Dialog } from "@/ui/overlay";
 
 export const EMOJIS = ["📐", "➗", "📊", "⚛️", "🔭", "⚡", "🧲", "🧪", "⚗️", "🧬", "🌱", "📜", "✍️", "📖", "🔤", "🗣️", "🌍", "🏛️", "💻", "🎨", "🎵", "🏋️", "🧠", "💡", "📘", "📗", "📕", "📙", "🗂️", "⭐", "🔥", "🎯"];
 
 export function SubjectDialog({ open, onClose, subject }: { open: boolean; onClose: () => void; subject?: Subject }) {
   const [name, setName] = useState("");
-  const [icon, setIcon] = useState("📘");
+  const [icon, setIcon] = useState("book");
   const [color, setColor] = useState<SubjectColor>("sky");
   const create = useCreate("subject");
   const update = useUpdate("subject");
@@ -19,7 +20,7 @@ export function SubjectDialog({ open, onClose, subject }: { open: boolean; onClo
   useEffect(() => {
     if (!open) return;
     setName(subject?.name ?? "");
-    setIcon(subject?.icon ?? "📘");
+    setIcon(subject?.icon ?? "book");
     setColor(subject?.color ?? SUBJECT_COLORS[all.length % SUBJECT_COLORS.length]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, subject]);
@@ -38,7 +39,7 @@ export function SubjectDialog({ open, onClose, subject }: { open: boolean; onClo
     <Dialog open={open} onClose={onClose} title={subject ? "Edit subject" : "New subject"} className="w-[420px]">
       <div className="space-y-4 px-5 pb-5 pt-3">
         <div className="flex items-center gap-3">
-          <div className={cn("grid size-12 shrink-0 place-items-center rounded-xl text-[24px] tint-bg", `tint-${color}`)}>{icon}</div>
+          <SubjectBadge icon={icon} color={color} size={48} />
           <Input autoFocus placeholder="Subject name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} />
         </div>
         <div>
@@ -56,10 +57,10 @@ export function SubjectDialog({ open, onClose, subject }: { open: boolean; onClo
         </div>
         <div>
           <div className="mb-1.5 text-xs font-medium text-fg-3">Icon</div>
-          <div className="grid grid-cols-11 gap-1">
-            {EMOJIS.map((e) => (
-              <button key={e} onClick={() => setIcon(e)} className={cn("grid size-8 place-items-center rounded-lg text-[17px] transition-colors hover:bg-hover", e === icon && "bg-selected")}>
-                {e}
+          <div className="grid grid-cols-10 gap-1">
+            {Object.entries(SUBJECT_ICONS).map(([k, ic]) => (
+              <button key={k} title={k} onClick={() => setIcon(k)} className={cn("grid size-8 place-items-center rounded-lg text-fg-2 transition-colors hover:bg-hover", k === icon && cn("tint-bg tint-text", `tint-${color}`))}>
+                <Icon icon={ic} size={17} />
               </button>
             ))}
           </div>

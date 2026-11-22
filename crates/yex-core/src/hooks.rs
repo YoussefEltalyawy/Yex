@@ -44,6 +44,18 @@ pub fn before_write(_conn: &Connection, e: &Entity, data: &mut Map<String, Value
             }
         }
         "mistake" => {
+            let len = data
+                .get("choices")
+                .or_else(|| before.and_then(|b| b.get("choices")))
+                .and_then(Value::as_array)
+                .map_or(0, Vec::len) as i64;
+            for k in ["correct_choice", "my_choice"] {
+                if let Some(i) = data.get(k).and_then(Value::as_i64) {
+                    if i < 0 || (len > 0 && i >= len) {
+                        return invalid(format!("{k} must be a 0-based index into choices (0..{})", len.max(1) - 1));
+                    }
+                }
+            }
             if before.is_none() && !data.contains_key("next_review_at") {
                 data.insert("next_review_at".into(), json!(fmt_date(today() + Duration::days(1))));
             }

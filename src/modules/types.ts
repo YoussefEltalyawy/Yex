@@ -11,6 +11,8 @@ export interface NavItem {
   route: string;
   order: number;
   shortcut?: string;
+  /** Pastel tint of the icon tile in the sidebar. */
+  tint: string;
 }
 
 export interface Command {
@@ -18,7 +20,7 @@ export interface Command {
   label: string;
   group: string;
   icon?: IconType;
-  emoji?: string;
+  lead?: import("react").ReactNode;
   hint?: string;
   keywords?: string;
   run: () => void;

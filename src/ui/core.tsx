@@ -12,17 +12,17 @@ type Variant = "solid" | "accent" | "ghost" | "subtle" | "outline" | "danger";
 type Size = "xs" | "sm" | "md" | "lg";
 
 const variants: Record<Variant, string> = {
-  solid: "bg-fg text-canvas hover:opacity-90 active:opacity-80 shadow-[0_1px_2px_rgb(0_0_0/0.12)]",
-  accent: "bg-accent text-accent-fg hover:brightness-105 active:brightness-95 shadow-[0_1px_2px_rgb(0_0_0/0.12)]",
+  solid: "bg-accent text-accent-fg hover:brightness-[1.06] active:brightness-95 shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_1px_2px_rgb(0_0_0/0.14),0_2px_8px_-2px_color-mix(in_srgb,var(--accent)_45%,transparent)]",
+  accent: "bg-accent text-accent-fg hover:brightness-[1.06] active:brightness-95 shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_1px_2px_rgb(0_0_0/0.14),0_2px_8px_-2px_color-mix(in_srgb,var(--accent)_45%,transparent)]",
   ghost: "text-fg-2 hover:bg-hover hover:text-fg active:bg-press",
   subtle: "bg-hover text-fg hover:bg-press",
-  outline: "text-fg shadow-[inset_0_0_0_1px_var(--color-stroke-strong)] hover:bg-hover active:bg-press",
+  outline: "bg-surface text-fg shadow-raised hover:bg-surface-2 active:bg-press",
   danger: "text-danger hover:bg-danger-soft",
 };
 const sizes: Record<Size, string> = {
   xs: "h-6 px-1.5 text-xs gap-1 rounded-md",
-  sm: "h-7 px-2.5 text-sm gap-1.5 rounded-md",
-  md: "h-8 px-3 text-base gap-1.5 rounded-lg",
+  sm: "h-7 px-2.5 text-sm gap-1.5 rounded-lg",
+  md: "h-8 px-3.5 text-base gap-1.5 rounded-[10px]",
   lg: "h-10 px-4 text-md gap-2 rounded-xl",
 };
 
@@ -71,7 +71,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
       ref={ref}
       dir="auto"
       className={cn(
-        "h-8 w-full rounded-lg bg-surface px-2.5 text-base text-fg shadow-[inset_0_0_0_1px_var(--color-stroke-strong)] outline-none transition-shadow placeholder:text-fg-4 focus:shadow-[inset_0_0_0_1px_var(--color-accent),0_0_0_3px_var(--color-accent-soft)]",
+        "h-9 w-full rounded-[10px] bg-surface px-3 text-base text-fg shadow-[inset_0_0_0_1px_var(--color-stroke-strong)] outline-none transition-shadow placeholder:text-fg-4 focus:shadow-[inset_0_0_0_1px_var(--color-accent),0_0_0_3px_var(--color-accent-soft)]",
         className,
       )}
       {...rest}
@@ -113,7 +113,7 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
 
 export function Pill({ children, className, tint }: { children: ReactNode; className?: string; tint?: string }) {
   return (
-    <span className={cn("inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-xs font-medium", tint ? `tint-${tint} tint-bg tint-text` : "bg-hover text-fg-2", className)}>
+    <span className={cn("inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs font-medium", tint ? `tint-${tint} tint-bg tint-text` : "bg-hover text-fg-2", className)}>
       {children}
     </span>
   );
@@ -128,11 +128,15 @@ export function SectionLabel({ children, className, action }: { children: ReactN
   );
 }
 
-export function Empty({ icon, title, hint, action, className }: { icon?: ReactNode; title: string; hint?: ReactNode; action?: ReactNode; className?: string }) {
+export function Empty({ icon, tint = "sky", title, hint, action, className }: { icon?: IconType; tint?: string; title: string; hint?: ReactNode; action?: ReactNode; className?: string }) {
   return (
     <div className={cn("flex flex-col items-center justify-center gap-2 px-6 py-10 text-center", className)}>
-      {icon && <div className="mb-1 text-[28px] leading-none">{icon}</div>}
-      <div className="font-display text-lg text-fg">{title}</div>
+      {icon && (
+        <div className={cn("mb-2 grid size-14 place-items-center rounded-2xl tint-bg tint-text", `tint-${tint}`)}>
+          <Icon icon={icon} size={26} strokeWidth={1.6} />
+        </div>
+      )}
+      <div className="font-display font-semibold text-lg text-fg">{title}</div>
       {hint && <div className="max-w-[340px] text-sm leading-relaxed text-fg-3">{hint}</div>}
       {action && <div className="mt-2">{action}</div>}
     </div>

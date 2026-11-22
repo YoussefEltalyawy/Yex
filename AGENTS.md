@@ -43,7 +43,13 @@ Rust/Node are portable installs on G: — run `source /g/dev/env.sh` first in ba
 2. Add TS types in `src/lib/types.ts` (+ `EntityMap`), regenerate `schema.json`.
 3. Create `src/modules/gym/` pages and add a `ModuleDef` in `src/modules/registry.ts` (pages, nav item, palette commands). The MCP server exposes new entities automatically.
 
+## Mistakes (core workflow)
+- `format`: `mcq` (choices[], correct_choice, my_choice — choice text may be empty when options are in a pasted image) or `essay` (my_answer, correct_answer = model answer, key_points[], marks/max_marks).
+- Review: MCQ is answered interactively (click / A–D); essays are attempted then self-checked against key points; both suggest a grade (Enter accepts).
+
 ## UI conventions
+- Craft-inspired: warm paper canvas, white cards with soft shadows (no hard borders), colored icon tiles, raised white selection pills, soft tinted page covers (`tint-cover`, `home-cover`), bold sans titles (`font-display`), accent-colored primary buttons, pill segmented controls.
+- **Never use emoji as icons.** Icons come from Hugeicons (`@hugeicons/core-free-icons`, MIT). Subject icons are keys from `src/ui/icons.tsx` (must match `SUBJECT_ICONS` in schema.rs).
 - Tokens in `src/styles/index.css`: `text-fg/-2/-3/-4`, `bg-canvas/surface/surface-2/hover/selected`, `shadow-card/pop/panel`, `accent`, pastel tints via `tint-<color>` + `tint-bg|tint-text|tint-solid`. Serif display font via `font-display`.
 - Pages: `<PageHeader crumbs actions/>` (draggable title bar region) then a scrollable body; titles in `font-display`.
 - All text inputs use `dir="auto"`; markdown blocks get per-block direction so Arabic renders RTL.

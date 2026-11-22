@@ -21,6 +21,7 @@ import { navigate } from "@/lib/store";
 import type { Exam, ExamKind, ExamStatus, Subject } from "@/lib/types";
 import { cn, EXAM_KINDS, MISTAKE_KINDS, pct } from "@/lib/utils";
 import { Button, Icon, IconButton, type IconType } from "@/ui/core";
+import { SubjectBadge, subjectIcon } from "@/ui/icons";
 import { Check, DatePicker, Menu, Select, usePopover } from "@/ui/overlay";
 import { RichEditor } from "@/ui/RichEditor";
 import { CountdownPill, DateTile, DraftInput, fmtNum, needsScore, parseNum, parseTime, scoreTint, STATUS_LABEL, StatusBadge, Switch, usePrepare } from "./parts";
@@ -68,17 +69,17 @@ function ScoreEditor({ exam }: { exam: Exam }) {
     update.mutate({ id: exam.id, patch: { score: s, max_score: m } });
   };
   const input =
-    "h-9 w-full min-w-0 rounded-lg bg-surface text-center font-display text-[19px] tabular outline-none shadow-[inset_0_0_0_1px_var(--color-stroke-strong)] transition-shadow placeholder:font-sans placeholder:text-sm placeholder:text-fg-4 focus:shadow-[inset_0_0_0_1px_var(--color-accent),0_0_0_3px_var(--color-accent-soft)]";
+    "h-9 w-full min-w-0 rounded-lg bg-surface text-center font-display font-semibold text-[19px] tabular outline-none shadow-[inset_0_0_0_1px_var(--color-stroke-strong)] transition-shadow placeholder:font-sans placeholder:text-sm placeholder:text-fg-4 focus:shadow-[inset_0_0_0_1px_var(--color-accent),0_0_0_3px_var(--color-accent-soft)]";
   const keys = (e: React.KeyboardEvent<HTMLInputElement>) => e.key === "Enter" && e.currentTarget.blur();
   return (
     <div className="flex items-center gap-3">
       <div className="flex w-[168px] shrink-0 items-center gap-1.5">
         <input inputMode="decimal" placeholder="Score" value={score} onChange={(e) => setScore(e.target.value)} onBlur={commit} onKeyDown={keys} className={input} />
-        <span className="font-display text-lg text-fg-4">/</span>
+        <span className="font-display font-semibold text-lg text-fg-4">/</span>
         <input inputMode="decimal" placeholder="Max" value={max} onChange={(e) => setMax(e.target.value)} onBlur={commit} onKeyDown={keys} className={input} />
       </div>
       <div className="min-w-0 flex-1">
-        <div className={cn("text-right font-display text-[26px] font-medium leading-none tabular transition-colors", p == null ? "text-fg-4" : `tint-${scoreTint(p)} tint-text`)}>{p == null ? "—" : `${p}%`}</div>
+        <div className={cn("text-right font-display text-[26px] font-bold leading-none tabular transition-colors", p == null ? "text-fg-4" : `tint-${scoreTint(p)} tint-text`)}>{p == null ? "—" : `${p}%`}</div>
         <div className={cn("mt-1.5 h-1 overflow-hidden rounded-full bg-hover", p != null && `tint-${scoreTint(p)}`)}>
           <div className="h-full rounded-full tint-solid transition-[width] duration-500 ease-out" style={{ width: `${Math.min(100, p ?? 0)}%` }} />
         </div>
@@ -106,7 +107,7 @@ export function ExamDetail({ exam, subjects, onClose }: { exam: Exam; subjects: 
         <span className="flex min-w-0 items-center gap-1.5 text-sm text-fg-3">
           {subject ? (
             <span className={cn("flex items-center gap-1.5 truncate tint-text", `tint-${subject.color}`)}>
-              <span className="text-xs">{subject.icon}</span>
+              <Icon icon={subjectIcon(subject.icon)} size={13} />
               {subject.name}
             </span>
           ) : (
@@ -151,7 +152,7 @@ export function ExamDetail({ exam, subjects, onClose }: { exam: Exam; subjects: 
                 normalize={(v) => v.trim() || null}
                 onCommit={(title) => patch({ title })}
                 placeholder="Untitled"
-                className="font-display text-[22px] font-medium leading-tight tracking-tight"
+                className="font-display text-[22px] font-bold leading-tight tracking-tight"
               />
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 {exam.status === "upcoming" && !needsScore(exam) && <CountdownPill date={exam.date} className="-ml-1.5" />}
@@ -177,7 +178,7 @@ export function ExamDetail({ exam, subjects, onClose }: { exam: Exam; subjects: 
                 onChange={(v) => patch({ subject_id: v || null, chapter_id: null })}
                 className="prop-btn"
                 placeholder="No subject"
-                options={[{ value: "", label: "No subject" }, ...subjects.map((s) => ({ value: s.id, label: s.name, emoji: s.icon }))]}
+                options={[{ value: "", label: "No subject" }, ...subjects.map((s) => ({ value: s.id, label: s.name, lead: <SubjectBadge icon={s.icon} color={s.color} size={16} /> }))]}
               />
             </Prop>
             <Prop icon={Task01Icon} label="Chapter">

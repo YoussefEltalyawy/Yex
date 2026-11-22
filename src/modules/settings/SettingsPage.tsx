@@ -112,7 +112,7 @@ export default function SettingsPage({ params }: PageProps) {
       <PageHeader crumbs={[{ label: "Settings" }]} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[720px] space-y-9 px-8 pb-24 pt-6">
-          <h1 className="anim-rise font-display text-[30px] font-medium tracking-tight">Settings</h1>
+          <h1 className="anim-rise font-display text-[30px] font-bold tracking-tight">Settings</h1>
 
           <Section id="profile" icon={UserIcon} title="Profile">
             <Row label="Your name" hint="Used in the greeting on Home">

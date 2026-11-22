@@ -144,3 +144,15 @@ fn auto_migration_adds_columns() {
     let t = crud::create(&c, "task", obj(json!({"title": "x"}))).unwrap();
     assert_eq!(t["priority"], "none");
 }
+
+#[test]
+fn mcq_and_essay_mistakes() {
+    let c = setup();
+    let m = crud::create(&c, "mistake", obj(json!({"question": "Colour of Fe2O3?", "choices": ["Black", "Reddish-brown", "Green", "White"], "correct_choice": 1, "my_choice": 0}))).unwrap();
+    assert_eq!(m["format"], "mcq");
+    assert_eq!(m["choices"].as_array().unwrap().len(), 4);
+    assert!(crud::create(&c, "mistake", obj(json!({"question": "q", "choices": ["a", "b"], "correct_choice": 5}))).is_err());
+    let e = crud::create(&c, "mistake", obj(json!({"question": "Explain Lenz's law", "format": "essay", "key_points": ["opposes change", "conservation of energy"], "marks": 2, "max_marks": 4}))).unwrap();
+    assert_eq!(e["key_points"].as_array().unwrap().len(), 2);
+    assert_eq!(e["max_marks"], 4.0);
+}

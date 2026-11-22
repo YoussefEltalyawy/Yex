@@ -5,6 +5,7 @@ import { useCreate, useList } from "@/lib/query";
 import type { Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/ui/core";
+import { subjectIcon } from "@/ui/icons";
 import { parseQuickTask } from "./parse";
 
 /** Natural-language task input: "Revise limits tomorrow 45m !high #math". */
@@ -59,7 +60,7 @@ export const QuickAdd = forwardRef<HTMLInputElement, { defaults?: Partial<Task>;
       </div>
       {focused && text && (chips.length > 0 || subject) && (
         <div className="anim-fade flex flex-wrap gap-1 px-2.5 pb-2 pl-[38px]">
-          {subject && <span className={cn("flex h-5 items-center gap-1 rounded-md px-1.5 text-xs tint-bg tint-text", `tint-${subject.color}`)}>{subject.icon} {subject.name}</span>}
+          {subject && <span className={cn("flex h-5 items-center gap-1 rounded-md px-1.5 text-xs tint-bg tint-text", `tint-${subject.color}`)}><Icon icon={subjectIcon(subject.icon)} size={11} /> {subject.name}</span>}
           {chips.map((c) => (
             <span key={c.label} className="flex h-5 items-center gap-1 rounded-md bg-accent-soft px-1.5 text-xs font-medium capitalize text-accent">
               <Icon icon={c.icon} size={11} /> {c.label}

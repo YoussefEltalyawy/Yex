@@ -7,6 +7,7 @@ import type { Subject, Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { timer, useTimer } from "@/modules/focus/timer";
 import { Icon, IconButton } from "@/ui/core";
+import { subjectIcon } from "@/ui/icons";
 import { Check, Menu, usePopover } from "@/ui/overlay";
 
 export function TaskRow({ task, subject, onOpen, showDate = true, compact, selected }: { task: Task; subject?: Subject; onOpen?: (t: Task) => void; showDate?: boolean; compact?: boolean; selected?: boolean }) {
@@ -49,7 +50,7 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
             )}
             {subject && (
               <span className={cn("flex items-center gap-1 tint-text", `tint-${subject.color}`)}>
-                <span className="text-[10px]">{subject.icon}</span>
+                <Icon icon={subjectIcon(subject.icon)} size={12} />
                 {subject.name}
               </span>
             )}

@@ -13,7 +13,6 @@ export type KindFilter = "all" | "quiz" | "trial" | "other";
 export const matchesKind = (k: ExamKind, f: KindFilter) => f === "all" || (f === "other" ? k !== "quiz" && k !== "trial" : k === f);
 
 export const STATUS_LABEL: Record<ExamStatus, string> = { upcoming: "Upcoming", done: "Done", missed: "Missed", cancelled: "Cancelled" };
-export const KIND_EMOJI: Record<ExamKind, string> = { quiz: "✏️", trial: "📝", exam: "🎓", homework: "📚", other: "📌" };
 
 /** Exam still marked upcoming although its day has passed. */
 export const needsScore = (e: Exam) => e.status === "upcoming" && e.date < today();
@@ -33,7 +32,7 @@ export function DateTile({ date, color = "sand", muted, large }: { date: string;
       )}
     >
       <span className={cn("font-semibold uppercase tint-text", large ? "text-xs" : "text-2xs")}>{month.format(parseDate(date))}</span>
-      <span className={cn("font-display font-medium leading-none tabular", large ? "text-[26px]" : "text-lg")}>{Number(date.slice(8))}</span>
+      <span className={cn("font-display font-bold leading-none tabular", large ? "text-[26px]" : "text-lg")}>{Number(date.slice(8))}</span>
     </div>
   );
 }
@@ -171,7 +170,7 @@ export function LogScoreButton({ exam, defaultMax, label = "Log score", ...btn }
   const save = () => {
     if (s == null) return;
     update.mutate({ id: exam.id, patch: { score: s, max_score: m } });
-    toast(live != null && live >= 85 ? `Logged ${live}% — great work ✨` : `Score logged for ${exam.title}`);
+    toast(live != null && live >= 85 ? `Logged ${live}% — great work` : `Score logged for ${exam.title}`);
     p.close();
   };
   return (
@@ -194,7 +193,7 @@ export function LogScoreButton({ exam, defaultMax, label = "Log score", ...btn }
           <div className="mb-3 text-xs text-fg-3">How did it go?</div>
           <div className="flex items-center gap-2">
             <input ref={first} inputMode="decimal" placeholder="Score" value={score} onChange={(e) => setScore(e.target.value)} className={numBox} />
-            <span className="font-display text-lg text-fg-4">/</span>
+            <span className="font-display font-semibold text-lg text-fg-4">/</span>
             <input inputMode="decimal" placeholder="Max" value={max} onChange={(e) => setMax(e.target.value)} className={numBox} />
           </div>
           <div className="mt-3 flex items-center justify-between">

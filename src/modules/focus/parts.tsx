@@ -5,6 +5,7 @@ import { useList } from "@/lib/query";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/ui/core";
 import { Popover, usePopover } from "@/ui/overlay";
+import { SubjectBadge } from "@/ui/icons";
 import { timer, useTimer } from "./timer";
 
 export function TimerRing({ progress, size = 220, stroke = 6, children, className, phase = "focus" }: { progress: number; size?: number; stroke?: number; children?: React.ReactNode; className?: string; phase?: string }) {
@@ -55,7 +56,7 @@ export function TaskPicker({ className, align = "center" }: { className?: string
         }}
         className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-base hover:bg-hover"
       >
-        <span className="w-4 text-center text-[11px]">{s?.icon ?? "•"}</span>
+        {s ? <SubjectBadge icon={s.icon} color={s.color} size={18} /> : <span className="w-[18px]" />}
         <span className="flex-1 truncate" dir="auto">
           {x.title}
         </span>

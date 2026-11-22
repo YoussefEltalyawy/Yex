@@ -10,7 +10,7 @@ const DEFAULT_PROTOCOL: &str = "2025-06-18";
 
 const INSTRUCTIONS: &str = "YEX is a local student life dashboard. Data model: subject > chapter > lesson. \
 Each lesson has `notes` (Markdown). Mistakes (wrong-answered questions) attach to a lesson; chapter_id/subject_id are derived \
-from the parent when omitted, and mistakes support spaced review via yex_review_mistake. Tasks with due_date = today appear on \
+from the parent when omitted, and mistakes support spaced review via yex_review_mistake. Mistakes have a `format`: `mcq` (set `choices` as an array of option texts A,B,C,D…, plus 0-based `correct_choice` and `my_choice`; option texts may be empty strings when they are only in a pasted image) or `essay` (`my_answer` = what the student wrote, `correct_answer` = model answer, `key_points` = array of points a full-mark answer needs, optional `marks`/`max_marks`). Subject `icon` is an icon key from the schema options (no emoji). Tasks with due_date = today appear on \
 the dashboard; exams are dated quizzes/trials; focus_session rows log timer sessions. Dates are YYYY-MM-DD (local), datetimes \
 RFC3339. Deletes are soft (cascade to children) and can be undone with yex_restore. Call yex_schema first to learn the exact \
 fields, options and defaults of each entity; yex_overview gives today's date and what matters now. The desktop app shares \

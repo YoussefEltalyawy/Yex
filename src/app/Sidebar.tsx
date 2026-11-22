@@ -9,21 +9,24 @@ import { useTimerView } from "@/modules/focus/hooks";
 import { PHASE_LABEL, timer } from "@/modules/focus/timer";
 import { navItems } from "@/modules/registry";
 import { SubjectDialog } from "@/modules/study/SubjectDialog";
-import { Icon, IconButton, Kbd } from "@/ui/core";
+import { Icon, IconButton, type IconType, Kbd } from "@/ui/core";
+import { SubjectBadge, subjectIcon } from "@/ui/icons";
 import { Menu, useContextMenu } from "@/ui/overlay";
 
-function NavRow({ active, icon, label, badge, onClick, collapsed, shortcut }: { active: boolean; icon: React.ReactNode; label: string; badge?: number | null; onClick: () => void; collapsed: boolean; shortcut?: string }) {
+function NavRow({ active, icon, label, badge, onClick, collapsed, shortcut, tint }: { active: boolean; icon: IconType; label: string; badge?: number | null; onClick: () => void; collapsed: boolean; shortcut?: string; tint: string }) {
   return (
     <button
       onClick={onClick}
       title={collapsed ? label : shortcut ? `${label} (${shortcut})` : undefined}
       className={cn(
-        "group flex h-8 w-full items-center gap-2.5 rounded-lg px-2 text-base transition-colors duration-100",
-        active ? "bg-selected font-medium text-fg" : "text-fg-2 hover:bg-hover hover:text-fg",
+        "group flex h-[34px] w-full items-center gap-2.5 rounded-[10px] px-1.5 text-base transition-all duration-150",
+        active ? "bg-surface font-semibold text-fg shadow-raised" : "text-fg-2 hover:bg-hover hover:text-fg",
         collapsed && "justify-center px-0",
       )}
     >
-      <span className={cn("grid w-5 place-items-center", active ? "text-fg" : "text-fg-3 group-hover:text-fg-2")}>{icon}</span>
+      <span className={cn("grid size-[22px] shrink-0 place-items-center rounded-[7px] tint-bg tint-text transition-transform group-active:scale-95", `tint-${tint}`)}>
+        <Icon icon={icon} size={14} strokeWidth={2} />
+      </span>
       {!collapsed && <span className="flex-1 truncate text-left">{label}</span>}
       {!collapsed && !!badge && <span className="min-w-5 rounded-md px-1 text-center text-xs font-medium text-fg-3 tabular">{badge}</span>}
     </button>
@@ -41,7 +44,7 @@ function LessonNode({ lesson: l, route }: { lesson: Lesson; route: R }) {
       <button
         onClick={() => navigate("lesson", { id: l.id })}
         onContextMenu={ctx.onContextMenu}
-        className={cn("flex h-7 w-full items-center gap-2 rounded-md pl-5 pr-2 text-left text-sm transition-colors", on ? "bg-selected font-medium text-fg" : "text-fg-3 hover:bg-hover hover:text-fg")}
+        className={cn("flex h-7 w-full items-center gap-2 rounded-md pl-5 pr-2 text-left text-sm transition-colors", on ? "bg-surface font-medium text-fg shadow-raised" : "text-fg-3 hover:bg-hover hover:text-fg")}
       >
         <span className={cn("size-1.5 shrink-0 rounded-full", l.status === "done" ? "bg-[var(--mint-fg)]" : l.status === "revised" ? "bg-[var(--sky-fg)]" : l.status === "in_progress" ? "bg-[var(--butter-fg)]" : "bg-fg-4")} />
         <span className="truncate" dir="auto">
@@ -109,13 +112,13 @@ function SubjectTree({ subject, chapters, lessons, route }: { subject: Subject; 
     <div>
       <div
         onContextMenu={ctx.onContextMenu}
-        className={cn("group flex h-8 items-center rounded-lg pr-1 transition-colors", active ? "bg-selected" : "hover:bg-hover")}
+        className={cn("group flex h-8 items-center rounded-lg pr-1 transition-colors", active ? "bg-surface shadow-raised" : "hover:bg-hover")}
       >
         <button onClick={() => toggle(subject.id)} className="grid h-8 w-6 shrink-0 place-items-center text-fg-4 hover:text-fg-2" aria-label={open ? "Collapse" : "Expand"}>
           <Icon icon={ArrowRight01Icon} size={12} className={cn("transition-transform duration-150", open && "rotate-90")} />
         </button>
         <button onClick={() => navigate("subject", { id: subject.id })} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-          <span className={cn("grid size-5 shrink-0 place-items-center rounded-md text-[12px] tint-bg", `tint-${subject.color}`)}>{subject.icon}</span>
+          <SubjectBadge icon={subject.icon} color={subject.color} size={20} />
           <span className={cn("truncate text-base", active ? "font-medium text-fg" : "text-fg-2 group-hover:text-fg")} dir="auto">
             {subject.name}
           </span>
@@ -160,7 +163,7 @@ function MiniTimer({ collapsed }: { collapsed: boolean }) {
     <div className="anim-rise mx-2 mb-2 flex items-center gap-2 rounded-xl bg-surface p-1.5 pl-3 shadow-card">
       <button className="min-w-0 flex-1 text-left" onClick={() => navigate("focus")}>
         <div className="text-2xs font-medium uppercase tracking-wide text-fg-3">{PHASE_LABEL[t.phase]}</div>
-        <div className="font-display text-lg leading-tight tabular">{fmtClock(t.mode === "stopwatch" ? t.elapsed : t.remaining)}</div>
+        <div className="font-display font-semibold text-lg leading-tight tabular">{fmtClock(t.mode === "stopwatch" ? t.elapsed : t.remaining)}</div>
       </button>
       <IconButton icon={t.status === "running" ? PauseIcon : PlayIcon} label={t.status === "running" ? "Pause" : "Resume"} size="md" variant="subtle" onClick={timer.toggle} />
     </div>
@@ -223,7 +226,8 @@ export function Sidebar() {
           <NavRow
             key={n.route}
             active={route.name === n.route}
-            icon={<Icon icon={n.icon} size={17} />}
+            icon={n.icon}
+            tint={n.tint}
             label={n.label}
             badge={badges[n.route]}
             collapsed={collapsed}
@@ -260,7 +264,7 @@ export function Sidebar() {
                 onClick={() => navigate("subject", { id: s.id })}
                 className={cn("grid size-8 place-items-center rounded-lg text-[14px] tint-bg transition-transform hover:scale-105", `tint-${s.color}`, route.params.id === s.id && "ring-2 ring-stroke-strong")}
               >
-                {s.icon}
+                <Icon icon={subjectIcon(s.icon)} size={17} />
               </button>
             ))}
           </div>
@@ -269,7 +273,7 @@ export function Sidebar() {
 
       <MiniTimer collapsed={collapsed} />
       <div className={cn("flex shrink-0 items-center gap-1 px-2 pb-2.5 pt-1", collapsed && "flex-col")}>
-        <NavRow active={route.name === "settings"} icon={<Icon icon={Settings01Icon} size={17} />} label="Settings" collapsed={collapsed} onClick={() => navigate("settings")} />
+        <NavRow active={route.name === "settings"} icon={Settings01Icon} tint="sand" label="Settings" collapsed={collapsed} onClick={() => navigate("settings")} />
         <IconButton
           icon={dark ? Sun03Icon : Moon02Icon}
           label={dark ? "Light mode" : "Dark mode"}
