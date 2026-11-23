@@ -311,6 +311,14 @@ button {
   from { background-position: -200% 0; }
   to { background-position: 200% 0; }
 }
+@keyframes flap-top {
+  0% { transform: perspective(520px) rotateX(0deg); }
+  100% { transform: perspective(520px) rotateX(-90deg); }
+}
+@keyframes flap-bottom {
+  0% { transform: perspective(520px) rotateX(90deg); }
+  100% { transform: perspective(520px) rotateX(0deg); }
+}
 .check-ring { animation: ring-out 520ms var(--ease-out) forwards; }
 .check-spark { animation: spark 520ms var(--ease-out) forwards; }
 .anim-page { animation: page-in 260ms var(--ease-out) both; }

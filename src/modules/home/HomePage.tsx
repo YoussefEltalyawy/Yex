@@ -7,7 +7,7 @@ import type { Exam, Subject, Task } from "@/lib/types";
 import { cn, EXAM_KINDS, plural } from "@/lib/utils";
 import { useNow, useTimerView } from "@/modules/focus/hooks";
 import { TaskPicker } from "@/modules/focus/parts";
-import { PHASE_LABEL, timer } from "@/modules/focus/timer";
+import { MODE_LABEL, PHASE_LABEL, timer } from "@/modules/focus/timer";
 import type { PageProps } from "@/modules/types";
 import { QuickAdd } from "@/modules/tasks/QuickAdd";
 import { TaskRow } from "@/modules/tasks/TaskRow";
@@ -42,42 +42,50 @@ function Clock() {
   return <Odometer value={d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} className="font-quote text-[44px] font-normal leading-none tracking-[-0.02em] text-fg-2" />;
 }
 
-/** Craft "page style" card: a deep colored frame around a warm paper sheet. */
 function FocusCard() {
   const t = useTimerView();
   const running = t.status === "running";
   const pct = t.mode === "stopwatch" ? 0 : t.progress * 100;
   return (
-    <div className="anim-rise rounded-[18px] bg-[#2b2a27] p-[6px] shadow-card dark:bg-black" style={{ animationDelay: "60ms" }}>
-      <div className="relative overflow-hidden rounded-[13px] bg-[#f5f1e8] px-5 pb-5 pt-4 text-[#1d1b17] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.6)] dark:bg-[#24221e] dark:text-[#f3eee4]">
-        <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.12em] text-[#1d1b17]/50 dark:text-[#f3eee4]/50">
-          <span>{PHASE_LABEL[t.phase]}</span>
+    <DocCard delay={60} className="pb-5">
+      <CardTitle
+        sub={
           <span className="flex items-center gap-1.5">
-            {running && <span className="size-1.5 rounded-full bg-[#d4553a]" style={{ animation: "breathe 1.6s ease-in-out infinite" }} />}
-            Round {t.cycle + 1}
+            {running && <span className="size-1.5 rounded-full bg-accent" style={{ animation: "breathe 1.6s ease-in-out infinite" }} />}
+            {MODE_LABEL[t.mode]}
+            {t.mode === "pomodoro" ? ` · Round ${t.cycle + 1}` : ""}
           </span>
-        </div>
-        <div className="mt-3 font-quote text-[56px] font-normal leading-none tracking-[-0.03em]">
+        }
+        action={
+          <Button size="sm" variant="ghost" iconRight={ArrowRight01Icon} onClick={() => navigate("focus")}>
+            Focus mode
+          </Button>
+        }
+      >
+        {PHASE_LABEL[t.phase]}
+      </CardTitle>
+      <div className="px-5">
+        <div className="mt-1 font-quote text-[52px] font-normal leading-none tracking-[-0.03em] text-fg">
           <Odometer value={fmtClock(t.mode === "stopwatch" ? t.elapsed : t.remaining)} />
         </div>
-        <div className="mt-4 h-[3px] overflow-hidden rounded-full bg-[#1d1b17]/10 dark:bg-white/10">
-          <div className="h-full rounded-full bg-[#1d1b17] transition-[width] duration-500 ease-linear dark:bg-[#f3eee4]" style={{ width: `${pct}%` }} />
-        </div>
-        <TaskPicker className="-ml-3.5 mt-3 max-w-full text-[#1d1b17] dark:text-[#f3eee4]" align="start" />
-        <div className="mt-3 flex items-center gap-2">
-          <button
-            onClick={timer.toggle}
-            className="flex h-9 items-center gap-2 rounded-full bg-[#1d1b17] px-4 text-sm font-semibold text-[#f5f1e8] shadow-[0_1px_2px_rgb(0_0_0/0.2)] transition-transform hover:scale-[1.03] active:scale-95 dark:bg-[#f3eee4] dark:text-[#1d1b17]"
-          >
-            <Icon icon={running ? PauseIcon : PlayIcon} size={15} strokeWidth={2} />
+        {t.mode !== "stopwatch" && (
+          <div className="mt-3.5 h-1.5 overflow-hidden rounded-full bg-hover">
+            <div className="h-full rounded-full bg-fg transition-[width] duration-500 ease-linear" style={{ width: `${pct}%` }} />
+          </div>
+        )}
+        <TaskPicker className="-ml-3.5 mt-3 max-w-full" align="start" />
+        <div className="mt-2.5 flex items-center gap-2">
+          <Button variant="solid" size="md" icon={running ? PauseIcon : PlayIcon} onClick={timer.toggle}>
             {running ? "Pause" : t.status === "paused" ? "Resume" : "Start focus"}
-          </button>
-          <button onClick={() => navigate("focus")} className="flex h-9 items-center gap-1 rounded-full px-3 text-sm font-medium text-[#1d1b17]/60 transition-colors hover:bg-[#1d1b17]/5 hover:text-[#1d1b17] dark:text-[#f3eee4]/60 dark:hover:bg-white/5 dark:hover:text-[#f3eee4]">
-            Focus mode <Icon icon={ArrowRight01Icon} size={14} />
-          </button>
+          </Button>
+          {t.status !== "idle" && (
+            <Button variant="outline" size="md" onClick={() => timer.finish()}>
+              Finish & log
+            </Button>
+          )}
         </div>
       </div>
-    </div>
+    </DocCard>
   );
 }
 

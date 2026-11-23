@@ -1,22 +1,41 @@
 /**
- * Generative focus scenes, drawn with plain canvas. Pixel-art scenes render to a
- * tiny buffer that is scaled up with `image-rendering: pixelated`; ASCII scenes
- * draw a character grid. Everything pauses when the window is hidden.
+ * Generative focus scenes, drawn with plain HTML5 Canvas (zero external assets).
+ * Pixel-art scenes render to a low-res buffer scaled with `image-rendering: pixelated`;
+ * ASCII scenes render crisp character grids. Pauses automatically when hidden.
  */
 import { useEffect, useRef } from "react";
 
-export type SceneKey = "paper" | "lake" | "astra" | "waves" | "aurora" | "rain" | "city" | "meadow" | "custom";
+export type BuiltinSceneKey =
+  | "paper"
+  | "blackhole"
+  | "campfire"
+  | "matrix"
+  | "sumi"
+  | "waves"
+  | "aurora"
+  | "lake"
+  | "sakura"
+  | "astra"
+  | "rain"
+  | "city"
+  | "meadow";
 
-export const SCENES: Record<SceneKey, { label: string; dark: boolean; hint: string }> = {
-  paper: { label: "Paper", dark: false, hint: "Calm & plain" },
-  lake: { label: "Sunset lake", dark: true, hint: "Pixel art" },
-  astra: { label: "Ad astra", dark: true, hint: "Deep space" },
-  waves: { label: "ASCII sea", dark: true, hint: "Text waves" },
-  aurora: { label: "ASCII aurora", dark: true, hint: "Northern lights" },
-  rain: { label: "Rainy night", dark: true, hint: "Rain on glass" },
-  city: { label: "Night city", dark: true, hint: "Pixel skyline" },
-  meadow: { label: "Meadow", dark: false, hint: "Pixel daylight" },
-  custom: { label: "Your image", dark: true, hint: "Any picture you like" },
+export type SceneCategory = "ascii" | "atmosphere";
+
+export const SCENES: Record<BuiltinSceneKey, { label: string; dark: boolean; hint: string; category: SceneCategory }> = {
+  paper: { label: "Paper", dark: false, hint: "Minimal canvas", category: "atmosphere" },
+  blackhole: { label: "Gargantua", dark: true, hint: "ASCII black hole", category: "ascii" },
+  campfire: { label: "Bonfire", dark: true, hint: "ASCII flames", category: "ascii" },
+  matrix: { label: "Phosphor rain", dark: true, hint: "ASCII glyph stream", category: "ascii" },
+  sumi: { label: "Ink peaks", dark: true, hint: "ASCII mountain mist", category: "ascii" },
+  waves: { label: "Moonlit sea", dark: true, hint: "ASCII ocean swells", category: "ascii" },
+  aurora: { label: "Aurora", dark: true, hint: "ASCII northern lights", category: "ascii" },
+  lake: { label: "Sunset lake", dark: true, hint: "Pixel twilight", category: "atmosphere" },
+  sakura: { label: "Lantern shrine", dark: true, hint: "Pixel sakura dusk", category: "atmosphere" },
+  astra: { label: "Ad astra", dark: true, hint: "Deep space", category: "atmosphere" },
+  rain: { label: "Rain on glass", dark: true, hint: "Bokeh & raindrops", category: "atmosphere" },
+  city: { label: "Night city", dark: true, hint: "Pixel skyline", category: "atmosphere" },
+  meadow: { label: "Meadow", dark: false, hint: "Pixel daylight", category: "atmosphere" },
 };
 
 const rng = (seed: number) => () => {
@@ -26,10 +45,12 @@ const rng = (seed: number) => () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
+
 const ridge = (x: number, seed: number, amp: number, base: number) =>
   base + amp * (Math.sin(x * 0.021 + seed) * 0.5 + Math.sin(x * 0.053 + seed * 2.1) * 0.3 + Math.sin(x * 0.13 + seed * 3.7) * 0.2);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const mix = (c1: number[], c2: number[], t: number) => `rgb(${c1.map((v, i) => Math.round(lerp(v, c2[i], t))).join(",")})`;
+const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+const mix = (c1: number[], c2: number[], t: number) => `rgb(${c1.map((v, i) => Math.round(lerp(v, c2[i], clamp(t)))).join(",")})`;
 
 type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number, t: number) => void;
 interface SceneImpl {
@@ -39,7 +60,416 @@ interface SceneImpl {
   draw: Draw;
 }
 
-/* ---------------- Pixel sunset lake ---------------- */
+/* ============================================================================
+ * ASCII SCENES
+ * ========================================================================== */
+
+const DENSITY = " .·:-=+*#%@";
+
+/* 1. ASCII Gargantua — Relativistic lensed black hole & accretion disk */
+function blackhole(): SceneImpl {
+  return {
+    fps: 20,
+    draw(c, w, h, t) {
+      c.fillStyle = "#06060a";
+      c.fillRect(0, 0, w, h);
+      const cw = 9;
+      const ch = 15;
+      c.font = `600 12.5px "Cascadia Code", Consolas, monospace`;
+      c.textBaseline = "top";
+      const cols = Math.ceil(w / cw);
+      const rows = Math.ceil(h / ch);
+      const cx = cols * 0.5;
+      const cy = rows * 0.52;
+      const scale = Math.min(cols * cw, rows * ch) * 0.42;
+      const tilt = 0.24; // disk inclination
+      const rot = -0.22; // slight diagonal tilt like Interstellar
+      const cosR = Math.cos(rot);
+      const sinR = Math.sin(rot);
+      const time = t * 0.0014;
+
+      for (let j = 0; j < rows; j++) {
+        for (let i = 0; i < cols; i++) {
+          const px = (i - cx) * cw;
+          const py = (j - cy) * ch;
+          const rx = (px * cosR - py * sinR) / scale;
+          const ry = (px * sinR + py * cosR) / scale;
+          const r2 = rx * rx + ry * ry;
+          const r = Math.sqrt(r2);
+
+          // Event horizon shadow
+          if (r < 0.27) continue;
+
+          // Photon ring + gravitational lensed upper/lower halo
+          const photonRing = Math.exp(-Math.pow((r - 0.305) / 0.032, 2)) * 0.95;
+
+          // Equatorial accretion disk (front + lensed back arch)
+          const lensedY = ry / (tilt + 0.16 / (r * r + 0.08));
+          const diskR = Math.sqrt(rx * rx + lensedY * lensedY);
+          let disk = 0;
+          if (diskR > 0.32 && diskR < 1.35) {
+            const radial = Math.exp(-Math.pow((diskR - 0.62) / 0.34, 2));
+            const angle = Math.atan2(lensedY, rx);
+            const swirl = 0.72 + 0.28 * Math.sin(angle * 3 - time * (2.4 / (diskR + 0.2)) + diskR * 9);
+            // Relativistic Doppler beaming: brighter on left/approaching side
+            const doppler = clamp(1 - rx * 0.48, 0.45, 1.45);
+            const planeFade = Math.exp(-Math.pow(ry / (0.08 + 0.16 * Math.abs(rx)), 2));
+            const haloArch = ry < 0 ? Math.exp(-Math.pow((r - 0.46) / 0.16, 2)) * Math.exp(-rx * rx * 1.6) * 0.75 : 0;
+            disk = radial * swirl * doppler * Math.max(planeFade, haloArch);
+          }
+
+          // Background faint stars
+          const starHash = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+          const starFrac = starHash - Math.floor(starHash);
+          const star = r > 0.55 && starFrac > 0.994 ? 0.28 + 0.2 * Math.sin(time * 2 + i) : 0;
+
+          const v = clamp(Math.max(photonRing, disk, star));
+          if (v < 0.07) continue;
+          const idx = Math.min(DENSITY.length - 1, Math.floor(v * DENSITY.length));
+          // Color: warm ivory core -> amber gold -> deep copper outer edge
+          const red = Math.round(lerp(185, 255, clamp(v * 1.25)));
+          const grn = Math.round(lerp(95, 236, Math.pow(v, 1.35)));
+          const blu = Math.round(lerp(45, 205, Math.pow(v, 2.2)));
+          c.fillStyle = star > disk && star > photonRing ? `rgba(190,205,245,${v})` : `rgba(${red},${grn},${blu},${0.22 + v * 0.78})`;
+          c.fillText(DENSITY[idx], i * cw, j * ch);
+        }
+      }
+    },
+  };
+}
+
+/* 2. ASCII Bonfire — Warm flickering flames, embers & starry night */
+function campfire(): SceneImpl {
+  const R = rng(19);
+  const sparks = Array.from({ length: 28 }, () => ({ x: (R() - 0.5) * 0.35, y: R(), v: 0.15 + R() * 0.3, drift: R() * 6.28 }));
+  return {
+    fps: 20,
+    draw(c, w, h, t) {
+      c.fillStyle = "#09070a";
+      c.fillRect(0, 0, w, h);
+      const cw = 10;
+      const ch = 16;
+      c.font = `600 13px "Cascadia Code", Consolas, monospace`;
+      c.textBaseline = "top";
+      const cols = Math.ceil(w / cw);
+      const rows = Math.ceil(h / ch);
+      const time = t * 0.004;
+      const baseRow = Math.floor(rows * 0.84);
+      const midCol = cols * 0.5;
+
+      for (let j = 0; j < rows; j++) {
+        const ny = (baseRow - j) / (rows * 0.62); // 0 at base, 1 high up
+        for (let i = 0; i < cols; i++) {
+          const nx = (i - midCol) / Math.max(12, cols * 0.22);
+
+          // Ground & logs
+          if (j >= baseRow) {
+            const d = Math.abs(nx);
+            if (j <= baseRow + 2 && d < 0.72) {
+              const glow = clamp(1 - d * 1.2) * (0.55 + 0.25 * Math.sin(time * 2 + i));
+              c.fillStyle = `rgba(${Math.round(130 + glow * 120)},${Math.round(55 + glow * 45)},30,0.9)`;
+              c.fillText((i + j) % 2 ? "=" : "#", i * cw, j * ch);
+            } else if (j === baseRow + 3 && d < 1.8) {
+              c.fillStyle = "rgba(60,45,42,0.55)";
+              c.fillText("~", i * cw, j * ch);
+            }
+            continue;
+          }
+
+          // Night sky stars far from plume
+          if (ny > 0.35 && Math.abs(nx) > 0.7) {
+            const sh = Math.sin(i * 91.7 + j * 217.3) * 19731.3;
+            if (sh - Math.floor(sh) > 0.993) {
+              const tw = 0.25 + 0.35 * Math.abs(Math.sin(time * 0.4 + i));
+              c.fillStyle = `rgba(225,220,235,${tw})`;
+              c.fillText("·", i * cw, j * ch);
+            }
+          }
+
+          if (ny < 0 || ny > 1.05) continue;
+          const sway = 0.14 * ny * Math.sin(time * 0.9 + ny * 4.5) + 0.07 * ny * Math.cos(time * 1.7 - ny * 7);
+          const halfWidth = Math.max(0.05, (1 - Math.pow(ny, 0.82)) * 0.72);
+          const dist = Math.abs(nx - sway) / halfWidth;
+          if (dist > 1.15) continue;
+
+          const turb =
+            0.5 +
+            0.28 * Math.sin(nx * 9 + ny * 11 - time * 2.6) +
+            0.22 * Math.cos(nx * 15 - ny * 16 + time * 3.4);
+          const heat = clamp((1 - dist) * (1 - ny * 0.78) * (0.7 + turb * 0.65));
+          if (heat < 0.08) continue;
+
+          const idx = Math.min(DENSITY.length - 1, Math.floor(heat * DENSITY.length));
+          const r = 255;
+          const g = Math.round(clamp(heat * 1.45 - 0.15) * 230);
+          const b = Math.round(clamp(heat * 2.1 - 1.1) * 185);
+          c.fillStyle = `rgba(${r},${g},${b},${0.25 + heat * 0.75})`;
+          c.fillText(DENSITY[idx], i * cw, j * ch);
+        }
+      }
+
+      // Rising ASCII embers
+      for (const sp of sparks) {
+        const yProg = (sp.y + time * 0.08 * sp.v) % 1;
+        const row = baseRow - Math.floor(yProg * rows * 0.75);
+        const col = Math.round(midCol + (sp.x + 0.08 * Math.sin(time * 0.8 + sp.drift + yProg * 6)) * cols * 0.45);
+        const alpha = (1 - yProg) * 0.85;
+        if (alpha > 0.1) {
+          c.fillStyle = `rgba(255,${Math.round(160 + (1 - yProg) * 80)},90,${alpha})`;
+          c.fillText(yProg > 0.6 ? "·" : "*", col * cw, row * ch);
+        }
+      }
+    },
+  };
+}
+
+/* 3. ASCII Phosphor Rain — Crisp cyber glyph columns */
+function matrix(): SceneImpl {
+  const GLYPH_SET = "012345789ABCDEF+-=:·*<>λΔΩΣπ";
+  let drops: { y: number; speed: number; len: number; seed: number }[] = [];
+  return {
+    fps: 22,
+    setup(w, h) {
+      const R = rng(101);
+      const cols = Math.ceil(w / 14);
+      const rows = Math.ceil(h / 18);
+      drops = Array.from({ length: cols }, () => ({
+        y: R() * rows * 1.4,
+        speed: 0.18 + R() * 0.38,
+        len: 8 + Math.floor(R() * 18),
+        seed: Math.floor(R() * 1000),
+      }));
+    },
+    draw(c, w, h, t) {
+      c.fillStyle = "#050b09";
+      c.fillRect(0, 0, w, h);
+      const cw = 14;
+      const ch = 18;
+      c.font = `600 13px "Cascadia Code", Consolas, monospace`;
+      c.textBaseline = "top";
+      const rows = Math.ceil(h / ch);
+      const tick = Math.floor(t / 90);
+
+      for (let i = 0; i < drops.length; i++) {
+        const d = drops[i];
+        d.y += d.speed;
+        if (d.y - d.len > rows) {
+          d.y = -Math.random() * 14;
+        }
+        const head = Math.floor(d.y);
+        for (let k = 0; k < d.len; k++) {
+          const r = head - k;
+          if (r < 0 || r >= rows) continue;
+          const fade = 1 - k / d.len;
+          const idx = Math.abs((d.seed + r * 17 + (k === 0 ? tick : Math.floor(tick / 6))) % GLYPH_SET.length);
+          if (k === 0) {
+            c.fillStyle = "rgba(225,255,240,0.95)";
+          } else if (k < 3) {
+            c.fillStyle = `rgba(110,245,185,${fade * 0.85})`;
+          } else {
+            c.fillStyle = `rgba(38,175,120,${fade * fade * 0.65})`;
+          }
+          c.fillText(GLYPH_SET[idx], i * cw, r * ch);
+        }
+      }
+    },
+  };
+}
+
+/* 4. ASCII Ink Peaks — Serene Japanese sumi-e mountains & drifting mist */
+function sumi(): SceneImpl {
+  return {
+    fps: 16,
+    draw(c, w, h, t) {
+      c.fillStyle = "#0e1014";
+      c.fillRect(0, 0, w, h);
+      const cw = 10;
+      const ch = 16;
+      c.font = `500 13px "Cascadia Code", Consolas, monospace`;
+      c.textBaseline = "top";
+      const cols = Math.ceil(w / cw);
+      const rows = Math.ceil(h / ch);
+      const time = t * 0.0005;
+
+      // Pale ASCII moon
+      const mx = cols * 0.74;
+      const my = rows * 0.22;
+      const mr = Math.min(cols, rows) * 0.11;
+
+      const ranges = [
+        { base: 0.44, amp: 0.13, freq: 0.045, seed: 1.1, shade: 0.3 },
+        { base: 0.58, amp: 0.15, freq: 0.06, seed: 3.7, shade: 0.52 },
+        { base: 0.74, amp: 0.12, freq: 0.08, seed: 6.4, shade: 0.8 },
+      ];
+
+      for (let j = 0; j < rows; j++) {
+        const yy = j / rows;
+        for (let i = 0; i < cols; i++) {
+          // Moon check
+          const dx = (i - mx) * (cw / ch);
+          const dy = j - my;
+          const md = Math.sqrt(dx * dx + dy * dy);
+          if (md < mr) {
+            const edge = 1 - md / mr;
+            c.fillStyle = `rgba(235,232,220,${0.25 + edge * 0.5})`;
+            c.fillText(edge > 0.45 ? ":" : "·", i * cw, j * ch);
+            continue;
+          }
+
+          // Mountain layers back-to-front
+          let hit: { depth: number; shade: number } | null = null;
+          for (const rg of ranges) {
+            const hLine =
+              rg.base -
+              rg.amp *
+                (0.55 * Math.sin(i * rg.freq + rg.seed) +
+                  0.3 * Math.sin(i * rg.freq * 2.3 - rg.seed * 1.7) +
+                  0.15 * Math.cos(i * rg.freq * 4.7 + rg.seed));
+            if (yy >= hLine) {
+              hit = { depth: (yy - hLine) / 0.22, shade: rg.shade };
+            }
+          }
+
+          // Drifting mist ribbons between ridges
+          const mist =
+            Math.exp(-Math.pow((yy - 0.55) / 0.045, 2)) * (0.5 + 0.5 * Math.sin(i * 0.09 - time * 3.2)) +
+            Math.exp(-Math.pow((yy - 0.72) / 0.05, 2)) * (0.5 + 0.5 * Math.cos(i * 0.07 + time * 2.4));
+
+          if (mist > 0.42) {
+            c.fillStyle = `rgba(205,212,222,${(mist - 0.35) * 0.55})`;
+            c.fillText(mist > 0.68 ? "~" : "-", i * cw, j * ch);
+            continue;
+          }
+
+          if (!hit) continue;
+          // Sumi ink: darker/denser near the ridge crest, fading into mist below
+          const crest = Math.exp(-hit.depth * 2.4);
+          const v = clamp(crest * hit.shade);
+          if (v < 0.08) continue;
+          const idx = Math.min(DENSITY.length - 1, Math.floor(v * DENSITY.length));
+          c.fillStyle = `rgba(185,196,210,${0.18 + v * 0.68})`;
+          c.fillText(DENSITY[idx], i * cw, j * ch);
+        }
+      }
+    },
+  };
+}
+
+/* 5. ASCII Moonlit Sea — Rolling ocean swells + lunar shimmer */
+function waves(): SceneImpl {
+  return {
+    fps: 18,
+    draw(c, w, h, t) {
+      c.fillStyle = "#04111a";
+      c.fillRect(0, 0, w, h);
+      const cw = 10;
+      const ch = 16;
+      c.font = `600 13px "Cascadia Code", Consolas, monospace`;
+      c.textBaseline = "top";
+      const cols = Math.ceil(w / cw);
+      const rows = Math.ceil(h / ch);
+      const horizon = 0.38;
+      const moonX = cols * 0.65;
+
+      for (let j = 0; j < rows; j++) {
+        const yy = j / rows;
+        for (let i = 0; i < cols; i++) {
+          if (yy < horizon) {
+            // Stars in sky
+            const sh = Math.sin(i * 73.1 + j * 191.7) * 31415.9;
+            if (sh - Math.floor(sh) > 0.991) {
+              const a = 0.25 + 0.45 * Math.abs(Math.sin(t * 0.0015 + i));
+              c.fillStyle = `rgba(200,230,255,${a})`;
+              c.fillText("·", i * cw, j * ch);
+            }
+            continue;
+          }
+          const depth = (yy - horizon) / (1 - horizon);
+          const freq = 0.22 / (0.25 + depth);
+          const wave =
+            Math.sin(i * freq + depth * 16 - t * 0.0026) * 0.55 +
+            Math.cos(i * freq * 0.6 - depth * 9 - t * 0.0017) * 0.45;
+          const moonCol = Math.exp(-Math.pow((i - moonX) / (4 + depth * 16), 2)) * (0.45 + 0.55 * Math.sin(t * 0.004 + j * 1.9));
+          const v = clamp((wave * 0.5 + 0.5) * (0.35 + 0.55 * (1 - depth * 0.5)) + moonCol * 0.65);
+          if (v < 0.16) continue;
+          const idx = Math.min(DENSITY.length - 1, Math.floor(v * DENSITY.length));
+          const r = Math.round(lerp(45, 210, moonCol * 0.7 + v * 0.3));
+          const g = Math.round(lerp(135, 240, v));
+          const b = Math.round(lerp(185, 255, v));
+          c.fillStyle = `rgba(${r},${g},${b},${0.2 + v * 0.72})`;
+          c.fillText(v > 0.78 ? "~" : DENSITY[idx], i * cw, j * ch);
+        }
+      }
+    },
+  };
+}
+
+/* 6. ASCII Aurora — Tall vertical ray curtains rippling across the sky */
+function aurora(): SceneImpl {
+  const RAY_CHARS = " ·:;|!I";
+  return {
+    fps: 18,
+    draw(c, w, h, t) {
+      c.fillStyle = "#040812";
+      c.fillRect(0, 0, w, h);
+      const cw = 9;
+      const ch = 16;
+      c.font = `600 13px "Cascadia Code", Consolas, monospace`;
+      c.textBaseline = "top";
+      const cols = Math.ceil(w / cw);
+      const rows = Math.ceil(h / ch);
+      const time = t * 0.0009;
+
+      for (let i = 0; i < cols; i++) {
+        const xx = i / cols;
+        // Two flowing aurora ribbon bases
+        const base1 = 0.52 + 0.1 * Math.sin(xx * 5.2 + time) + 0.05 * Math.cos(xx * 11 - time * 1.4);
+        const base2 = 0.38 + 0.08 * Math.cos(xx * 4.1 - time * 0.8) + 0.04 * Math.sin(xx * 9 + time * 1.1);
+        const ray1 = 0.55 + 0.45 * Math.sin(i * 0.55 + time * 3.2) * Math.cos(i * 0.23 - time * 2.1);
+        const ray2 = 0.5 + 0.5 * Math.cos(i * 0.42 - time * 2.6);
+
+        for (let j = 0; j < rows; j++) {
+          const yy = j / rows;
+          if (yy > 0.88) {
+            const tree = 0.9 + 0.04 * Math.sin(i * 1.7);
+            if (yy > tree) {
+              c.fillStyle = "rgba(18,32,38,0.9)";
+              c.fillText("^", i * cw, j * ch);
+            }
+            continue;
+          }
+          //Curtain extends UPWARD from base, sharp bottom edge, soft top fade
+          const c1 = yy <= base1 ? Math.exp(-Math.pow((base1 - yy) / 0.24, 1.5)) * ray1 : Math.exp(-Math.pow((yy - base1) / 0.025, 2)) * ray1;
+          const c2 = yy <= base2 ? Math.exp(-Math.pow((base2 - yy) / 0.18, 1.5)) * ray2 * 0.75 : 0;
+          const v = clamp(Math.max(c1, c2));
+
+          if (v < 0.12) {
+            const sh = Math.sin(i * 97.3 + j * 251.1) * 43758.5;
+            if (sh - Math.floor(sh) > 0.994) {
+              c.fillStyle = `rgba(215,228,255,${0.25 + 0.3 * Math.abs(Math.sin(time * 2 + i))})`;
+              c.fillText("·", i * cw, j * ch);
+            }
+            continue;
+          }
+
+          const alt = clamp((base1 - yy) / 0.28);
+          // Bottom edge emerald green -> upper curtain violet/cyan
+          const r = Math.round(lerp(45, 165, alt));
+          const g = Math.round(lerp(245, 115, alt * 0.85));
+          const b = Math.round(lerp(165, 250, alt));
+          const idx = Math.min(RAY_CHARS.length - 1, Math.floor(v * RAY_CHARS.length));
+          c.fillStyle = `rgba(${r},${g},${b},${0.18 + v * 0.78})`;
+          c.fillText(RAY_CHARS[idx], i * cw, j * ch);
+        }
+      }
+    },
+  };
+}
+
+/* ============================================================================
+ * PIXEL & ATMOSPHERIC SCENES
+ * ========================================================================== */
+
 function lake(): SceneImpl {
   const R = rng(7);
   const stars = Array.from({ length: 70 }, () => [R() * 320, R() * 70, R()]);
@@ -53,21 +483,19 @@ function lake(): SceneImpl {
         const p = y / horizon;
         const seg = Math.min(2, Math.floor(p * 3));
         const local = p * 3 - seg;
-        // ordered dithering between bands
-        for (let x = 0; x < w; x += 1) {
+        for (let x = 0; x < w; x += 8) {
           const d = ((x & 1) + ((y & 1) << 1)) / 4;
           c.fillStyle = mix(sky[seg], sky[seg + 1], local + (d - 0.375) * 0.25 > 0.5 ? Math.min(1, local + 0.08) : local);
-          if (x === 0 || (x & 7) === 0) c.fillRect(x, y, 8, 1);
+          c.fillRect(x, y, 8, 1);
         }
       }
       for (const [x, y, s] of stars) {
         const a = 0.35 + 0.65 * Math.abs(Math.sin(t * 0.0012 + s * 40));
         if (y < 60) {
           c.fillStyle = `rgba(255,240,220,${a * (1 - y / 70)})`;
-          c.fillRect(Math.floor(x), Math.floor(y), 1, 1);
+          c.fillRect(Math.floor((x / 320) * w), Math.floor(y), 1, 1);
         }
       }
-      // striped sun
       const sx = Math.round(w * 0.64), sy = horizon - 4, r = 26;
       for (let y = -r; y < 4; y++) {
         if (y > -10 && (y + Math.floor(t / 180)) % 5 === 0) continue;
@@ -87,7 +515,6 @@ function lake(): SceneImpl {
           c.fillRect(x, top, 1, horizon - top);
         }
       }
-      // water
       for (let y = horizon; y < h; y++) {
         const p = (y - horizon) / (h - horizon);
         c.fillStyle = mix([70, 34, 84], [18, 12, 34], p);
@@ -100,14 +527,12 @@ function lake(): SceneImpl {
         c.fillStyle = `rgba(255,${180 - i * 3},${120 - i * 2},${0.75 - i * 0.025})`;
         c.fillRect(Math.floor(sx - len / 2 + wob), Math.floor(y), Math.floor(len), 1);
       }
-      // pines on the near shore
       c.fillStyle = "rgb(16,10,26)";
       for (let i = 0; i < 18; i++) {
-        const x = (i * 23 + 7) % 330 - 5, th = 14 + ((i * 37) % 12), base = h - 22 + ((i * 13) % 6);
+        const x = ((i * 23 + 7) % (w + 10)) - 5, th = 14 + ((i * 37) % 12), base = h - 22 + ((i * 13) % 6);
         for (let k = 0; k < th; k++) c.fillRect(x - Math.floor(k / 3), base - th + k, 1 + Math.floor(k / 3) * 2, 1);
       }
       c.fillRect(0, h - 18, w, 18);
-      // birds
       const bx = ((t * 0.012) % (w + 60)) - 30;
       c.fillStyle = "rgb(40,20,50)";
       for (const [ox, oy] of [[0, 0], [9, 4], [17, 1]]) {
@@ -120,7 +545,81 @@ function lake(): SceneImpl {
   };
 }
 
-/* ---------------- Deep space: per aspera ad astra ---------------- */
+/* 8. Pixel Lantern Shrine — Dusk torii silhouette, warm lantern glow & drifting sakura petals */
+function sakura(): SceneImpl {
+  const R = rng(29);
+  const petals = Array.from({ length: 55 }, () => ({ x: R(), y: R(), vx: 0.015 + R() * 0.025, vy: 0.012 + R() * 0.02, phase: R() * 6.28, shade: R() }));
+  const stars = Array.from({ length: 45 }, () => [R(), R() * 0.5, R()]);
+  return {
+    pixel: [320, 180],
+    fps: 20,
+    draw(c, w, h, t) {
+      // Indigo -> plum dusk sky
+      for (let y = 0; y < h; y++) {
+        const p = y / h;
+        c.fillStyle = p < 0.55 ? mix([20, 18, 46], [76, 42, 88], p / 0.55) : mix([76, 42, 88], [138, 74, 106], (p - 0.55) / 0.45);
+        c.fillRect(0, y, w, 1);
+      }
+      for (const [sx, sy, sp] of stars) {
+        const a = 0.25 + 0.55 * Math.abs(Math.sin(t * 0.001 + sp * 20));
+        c.fillStyle = `rgba(255,235,245,${a})`;
+        c.fillRect(Math.floor(sx * w), Math.floor(sy * h), 1, 1);
+      }
+      // Distant misty mountains
+      for (const [seed, amp, base, col] of [[2.2, 16, 118, [52, 30, 68]], [4.8, 11, 132, [34, 20, 48]]] as [number, number, number, number[]][]) {
+        c.fillStyle = `rgb(${col.join(",")})`;
+        for (let x = 0; x < w; x++) {
+          const top = Math.floor(ridge(x, seed, amp, base));
+          c.fillRect(x, top, 1, h - top);
+        }
+      }
+      // Foreground hill & torii gate silhouette on the right-third
+      c.fillStyle = "rgb(18,12,28)";
+      c.fillRect(0, h - 24, w, 24);
+      const tx = Math.round(w * 0.74);
+      const ty = h - 24;
+      // Pillars + kasagi top beam + nuki crossbeam
+      c.fillRect(tx - 15, ty - 40, 4, 40);
+      c.fillRect(tx + 11, ty - 40, 4, 40);
+      c.fillRect(tx - 23, ty - 43, 46, 3);
+      c.fillRect(tx - 25, ty - 45, 50, 2);
+      c.fillRect(tx - 18, ty - 33, 36, 3);
+      // Warm hanging lantern glow
+      const flicker = 0.85 + 0.15 * Math.sin(t * 0.008);
+      for (const lx of [tx - 28, tx + 28]) {
+        const g = c.createRadialGradient(lx, ty - 12, 0, lx, ty - 12, 16);
+        g.addColorStop(0, `rgba(255,195,110,${0.45 * flicker})`);
+        g.addColorStop(1, "rgba(255,150,80,0)");
+        c.fillStyle = g;
+        c.fillRect(lx - 16, ty - 28, 32, 32);
+        c.fillStyle = "rgb(22,14,32)";
+        c.fillRect(lx - 2, ty - 10, 5, 10);
+        c.fillRect(lx - 4, ty - 15, 9, 2);
+        c.fillStyle = `rgba(255,220,145,${flicker})`;
+        c.fillRect(lx - 1, ty - 13, 3, 3);
+      }
+      // Sakura tree canopy on left edge
+      c.fillStyle = "rgb(20,12,30)";
+      c.fillRect(18, ty - 48, 6, 48);
+      c.fillRect(22, ty - 38, 18, 3);
+      for (let i = 0; i < 42; i++) {
+        const cx = 6 + ((i * 19) % 58);
+        const cy = ty - 68 + ((i * 29) % 34);
+        c.fillStyle = i % 3 === 0 ? "rgba(245,165,198,0.85)" : "rgba(215,120,165,0.75)";
+        c.fillRect(cx, cy, 6, 4);
+      }
+      // Drifting sakura petals
+      const sec = t * 0.001;
+      for (const p of petals) {
+        const px = ((p.x + sec * p.vx + 0.02 * Math.sin(sec * 1.8 + p.phase)) % 1) * w;
+        const py = ((p.y + sec * p.vy) % 1) * (h - 18);
+        c.fillStyle = p.shade > 0.5 ? "rgba(255,196,218,0.9)" : "rgba(245,152,188,0.8)";
+        c.fillRect(Math.floor(px), Math.floor(py), 2, 1);
+      }
+    },
+  };
+}
+
 function astra(): SceneImpl {
   let stars: { x: number; y: number; z: number; s: number }[] = [];
   let nebula: HTMLCanvasElement | null = null;
@@ -157,16 +656,10 @@ function astra(): SceneImpl {
         const x = (st.x + t * 0.004 * st.z) % w;
         const a = 0.4 + 0.6 * Math.abs(Math.sin(t * 0.0008 * (1 + st.s) + st.s * 30));
         const r = st.z * 1.3;
-        c.fillStyle = `rgba(${220 + st.s * 35},${225},255,${a * st.z})`;
+        c.fillStyle = `rgba(${220 + st.s * 35},225,255,${a * st.z})`;
         c.beginPath();
         c.arc(x, st.y, r, 0, Math.PI * 2);
         c.fill();
-        if (st.z > 0.93) {
-          c.fillStyle = `rgba(200,210,255,${a * 0.12})`;
-          c.beginPath();
-          c.arc(x, st.y, r * 5, 0, Math.PI * 2);
-          c.fill();
-        }
       }
       if (shoot.life <= 0 && Math.random() < 0.004) shoot = { x: Math.random() * w * 0.7, y: Math.random() * h * 0.4, life: 1 };
       if (shoot.life > 0) {
@@ -188,70 +681,6 @@ function astra(): SceneImpl {
   };
 }
 
-/* ---------------- ASCII engine ---------------- */
-function ascii(field: (x: number, y: number, t: number, w: number, h: number) => number, color: (v: number, y: number, h: number, t: number) => string, bg: string): SceneImpl {
-  const chars = " .·:-=+*%#@";
-  return {
-    fps: 18,
-    draw(c, w, h, t) {
-      c.fillStyle = bg;
-      c.fillRect(0, 0, w, h);
-      const cw = 10, ch = 17;
-      c.font = `600 13px "Cascadia Code", Consolas, monospace`;
-      c.textBaseline = "top";
-      const cols = Math.ceil(w / cw), rows = Math.ceil(h / ch);
-      for (let j = 0; j < rows; j++) {
-        for (let i = 0; i < cols; i++) {
-          const v = field(i, j, t, cols, rows);
-          if (v < 0.06) continue;
-          const k = Math.min(chars.length - 1, Math.floor(v * chars.length));
-          c.fillStyle = color(v, j, rows, t);
-          c.fillText(chars[k], i * cw, j * ch);
-        }
-      }
-    },
-  };
-}
-
-const waves = () =>
-  ascii(
-    (x, y, t, _w, h) => {
-      const yy = y / h;
-      const surface = 0.32 + 0.06 * Math.sin(x * 0.09 + t * 0.0011) + 0.04 * Math.sin(x * 0.23 - t * 0.0017);
-      if (yy < surface) return Math.max(0, 0.18 - (surface - yy) * 2) * (0.5 + 0.5 * Math.sin(x * 1.3 + t * 0.002));
-      const depth = yy - surface;
-      const crest = Math.max(0, 1 - depth * 16) * 0.8;
-      const swell = 0.5 + 0.5 * Math.sin(x * 0.18 + y * 0.6 - t * 0.0022) * Math.cos(x * 0.05 - t * 0.0007);
-      return Math.min(1, crest * 0.95 + swell * 0.55 * (1 - depth));
-    },
-    (v, y, h) => {
-      const p = y / h;
-      return `rgba(${Math.round(lerp(150, 40, p))},${Math.round(lerp(230, 140, p))},${Math.round(lerp(255, 200, p))},${0.25 + v * 0.75})`;
-    },
-    "#04131c",
-  );
-
-const aurora = () =>
-  ascii(
-    (x, y, t, w, h) => {
-      const xx = x / w, yy = y / h;
-      const band = 0.38 + 0.12 * Math.sin(xx * 6 + t * 0.0006) + 0.06 * Math.sin(xx * 15 - t * 0.0011);
-      const d = Math.abs(yy - band);
-      const curtain = Math.max(0, 1 - d * 5.5) * (0.6 + 0.4 * Math.sin(x * 0.35 + t * 0.003));
-      const stars = yy < band - 0.1 && Math.sin(x * 12.9898 + y * 78.233) > 0.985 ? 0.3 + 0.3 * Math.sin(t * 0.003 + x) : 0;
-      const ground = yy > 0.86 ? 0.35 + 0.1 * Math.sin(x * 0.7) : 0;
-      return Math.max(curtain, stars, ground);
-    },
-    (v, y, h, t) => {
-      const p = y / h;
-      if (p > 0.86) return `rgba(30,40,60,${0.7})`;
-      const g = 0.5 + 0.5 * Math.sin(t * 0.0005 + p * 4);
-      return `rgba(${Math.round(lerp(80, 190, 1 - g))},${Math.round(lerp(255, 120, p))},${Math.round(lerp(170, 255, 1 - g))},${0.2 + v * 0.8})`;
-    },
-    "#050912",
-  );
-
-/* ---------------- Rain on glass ---------------- */
 function rain(): SceneImpl {
   let bokeh: HTMLCanvasElement | null = null;
   let drops: { x: number; y: number; v: number; l: number }[] = [];
@@ -275,7 +704,7 @@ function rain(): SceneImpl {
         const gr = b.createRadialGradient(x, y, 0, x, y, r);
         const col = hues[Math.floor(R() * hues.length)];
         gr.addColorStop(0, `rgba(${col},${0.18 + R() * 0.25})`);
-        gr.addColorStop(0.7, `rgba(${col},${0.06})`);
+        gr.addColorStop(0.7, `rgba(${col},0.06)`);
         gr.addColorStop(1, `rgba(${col},0)`);
         b.fillStyle = gr;
         b.beginPath();
@@ -319,10 +748,9 @@ function rain(): SceneImpl {
   };
 }
 
-/* ---------------- Pixel night city ---------------- */
 function city(): SceneImpl {
   const R = rng(11);
-  const buildings = Array.from({ length: 34 }, (_, i) => ({ x: i * 10 - 4 + Math.floor(R() * 4), w: 7 + Math.floor(R() * 8), h: 30 + Math.floor(R() * 70), far: R() < 0.45 }));
+  const buildings = Array.from({ length: 38 }, (_, i) => ({ x: i * 10 - 4 + Math.floor(R() * 4), w: 7 + Math.floor(R() * 8), h: 30 + Math.floor(R() * 70), far: R() < 0.45 }));
   const lit = new Map<string, number>();
   return {
     pixel: [320, 180],
@@ -332,12 +760,12 @@ function city(): SceneImpl {
         c.fillStyle = mix([10, 10, 30], [60, 30, 70], y / h);
         c.fillRect(0, y, w, 1);
       }
+      const mx = Math.round(w * 0.76);
       c.fillStyle = "rgb(245,236,210)";
       c.beginPath();
-      const mx = Math.round(w * 0.76);
       c.arc(mx, 36, 11, 0, Math.PI * 2);
       c.fill();
-      c.fillStyle = "rgb(14,12,34)";
+      c.fillStyle = "rgb(22,16,42)";
       c.beginPath();
       c.arc(mx + 5, 33, 10, 0, Math.PI * 2);
       c.fill();
@@ -368,10 +796,9 @@ function city(): SceneImpl {
   };
 }
 
-/* ---------------- Pixel meadow (light) ---------------- */
 function meadow(): SceneImpl {
   const R = rng(5);
-  const flowers = Array.from({ length: 90 }, () => [Math.floor(R() * 320), 140 + Math.floor(R() * 40), Math.floor(R() * 3)]);
+  const flowers = Array.from({ length: 90 }, () => [R(), 140 + Math.floor(R() * 40), Math.floor(R() * 3)] as const);
   return {
     pixel: [320, 180],
     fps: 12,
@@ -400,7 +827,8 @@ function meadow(): SceneImpl {
         }
       }
       const pal = ["rgb(255,250,240)", "rgb(255,200,90)", "rgb(240,130,160)"];
-      for (const [x, y, k] of flowers) {
+      for (const [fx, y, k] of flowers) {
+        const x = Math.floor(fx * w);
         const sway = Math.sin(t * 0.002 + x) > 0.6 ? 1 : 0;
         c.fillStyle = "rgb(70,130,64)";
         c.fillRect(x, y, 1, 2);
@@ -411,11 +839,27 @@ function meadow(): SceneImpl {
   };
 }
 
-const factories: Partial<Record<SceneKey, () => SceneImpl>> = { lake, astra, waves, aurora, rain, city, meadow };
+const factories: Partial<Record<BuiltinSceneKey, () => SceneImpl>> = {
+  blackhole,
+  campfire,
+  matrix,
+  sumi,
+  waves,
+  aurora,
+  lake,
+  sakura,
+  astra,
+  rain,
+  city,
+  meadow,
+};
 
-export function SceneCanvas({ scene, image }: { scene: SceneKey; image?: string | null }) {
+const PIXEL = new Set<BuiltinSceneKey>(["lake", "sakura", "city", "meadow"]);
+
+export function SceneCanvas({ scene, imageUrl, preview }: { scene: BuiltinSceneKey | "custom"; imageUrl?: string | null; preview?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
+    if (scene === "paper" || scene === "custom") return;
     const make = factories[scene];
     const cv = ref.current;
     if (!make || !cv) return;
@@ -423,27 +867,30 @@ export function SceneCanvas({ scene, image }: { scene: SceneKey; image?: string 
     const ctx = cv.getContext("2d")!;
     let raf = 0;
     let last = 0;
+    const targetFps = preview ? 8 : (impl.fps ?? 24);
     const size = () => {
       const r = cv.getBoundingClientRect();
       const [pw, ph] = impl.pixel ?? [Math.max(1, Math.round(r.width)), Math.max(1, Math.round(r.height))];
       if (impl.pixel) {
-        // keep the pixel buffer's aspect matching the element so nothing stretches
         const aspect = r.width / Math.max(1, r.height);
-        cv.width = Math.round(ph * aspect);
+        cv.width = Math.max(1, Math.round(ph * aspect));
         cv.height = ph;
       } else {
-        cv.width = pw;
-        cv.height = ph;
+        // Scale down canvas slightly inside small picker thumbnails so 12 previews stay silky
+        const scale = preview ? 1.35 : 1;
+        cv.width = Math.max(1, Math.round(pw * scale));
+        cv.height = Math.max(1, Math.round(ph * scale));
       }
       ctx.imageSmoothingEnabled = false;
       impl.setup?.(cv.width, cv.height);
+      impl.draw(ctx, cv.width, cv.height, performance.now());
     };
     size();
     const ro = new ResizeObserver(size);
     ro.observe(cv);
     const frame = (t: number) => {
       raf = requestAnimationFrame(frame);
-      if (document.hidden || t - last < 1000 / (impl.fps ?? 24)) return;
+      if (document.hidden || t - last < 1000 / targetFps) return;
       last = t;
       impl.draw(ctx, cv.width, cv.height, t);
     };
@@ -452,14 +899,14 @@ export function SceneCanvas({ scene, image }: { scene: SceneKey; image?: string 
       cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [scene]);
+  }, [scene, preview]);
 
   if (scene === "paper") return null;
   if (scene === "custom")
-    return image ? (
+    return imageUrl ? (
       <div className="absolute inset-0">
-        <img src={image} alt="" className="size-full object-cover" style={{ animation: "fade-in 600ms ease" }} />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgb(0_0_0/0.15),rgb(0_0_0/0.55))]" />
+        <img src={imageUrl} alt="" className="size-full object-cover" style={{ animation: "fade-in 350ms ease" }} />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgb(0_0_0/0.12),rgb(0_0_0/0.48))]" />
       </div>
     ) : (
       <div className="absolute inset-0 bg-[#15151a]" />
@@ -467,13 +914,27 @@ export function SceneCanvas({ scene, image }: { scene: SceneKey; image?: string 
   return <canvas ref={ref} className="absolute inset-0 size-full" style={{ imageRendering: PIXEL.has(scene) ? "pixelated" : "auto" }} />;
 }
 
-const PIXEL = new Set<SceneKey>(["lake", "city", "meadow"]);
-
-/** Small static preview for the scene picker. */
-export function ScenePreview({ scene, image }: { scene: SceneKey; image?: string | null }) {
-  return (
-    <span className="relative block h-full w-full overflow-hidden rounded-[inherit] bg-surface-2">
-      <SceneCanvas scene={scene} image={image} />
-    </span>
-  );
+/** Measure average image brightness so bright wallpapers default to dark text and dark ones to white text. */
+export function detectImageDark(url: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const cv = document.createElement("canvas");
+        cv.width = 24;
+        cv.height = 24;
+        const c = cv.getContext("2d")!;
+        c.drawImage(img, 0, 0, 24, 24);
+        const d = c.getImageData(0, 0, 24, 24).data;
+        let sum = 0;
+        for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        resolve(sum / (d.length / 4) < 150);
+      } catch {
+        resolve(true);
+      }
+    };
+    img.onerror = () => resolve(true);
+    img.src = url;
+  });
 }
