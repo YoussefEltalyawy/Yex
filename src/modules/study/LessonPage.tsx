@@ -1,5 +1,5 @@
-import { Add01Icon, Target02Icon, Brain02Icon, Delete02Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
-import { useEffect, useMemo, useState } from "react";
+import { Add01Icon, Target02Icon, Brain02Icon, Delete02Icon, ImageAdd01Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { timeAgo } from "@/lib/dates";
 import { useList, useRemove, useRow, useUpdate } from "@/lib/query";
@@ -9,7 +9,7 @@ import { cn, PROGRESS_LABEL } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
 import { Button, Empty, IconButton } from "@/ui/core";
 import { Menu, Segmented, Select, usePopover } from "@/ui/overlay";
-import { RichEditor } from "@/ui/RichEditor";
+import { RichEditor, type RichEditorHandle } from "@/ui/RichEditor";
 import { SubjectBadge } from "@/ui/icons";
 import { MistakeCard, MistakeEditor } from "./mistakes";
 
@@ -57,6 +57,7 @@ export default function LessonPage({ params }: PageProps) {
   const [filter, setFilter] = useState<"all" | MistakeStatus>("all");
   const [fmt, setFmt] = useState<"all" | "mcq" | "essay">("all");
   const [saved, setSaved] = useState(false);
+  const notesRef = useRef<RichEditorHandle>(null);
   useEffect(() => {
     if (!saved) return;
     const t = setTimeout(() => setSaved(false), 2500);
@@ -92,6 +93,11 @@ export default function LessonPage({ params }: PageProps) {
         actions={
           <>
             <span className={cn("mr-2 text-xs text-fg-4 transition-opacity duration-500", tab === "notes" && saved ? "opacity-100" : "opacity-0")}>Saved</span>
+            {tab === "notes" && (
+              <Button size="sm" variant="ghost" icon={ImageAdd01Icon} onClick={() => notesRef.current?.openImagePicker()}>
+                Add image
+              </Button>
+            )}
             <Select value={lesson.status} options={PROGRESS_OPTIONS} onChange={(status) => update.mutate({ id: lesson.id, patch: { status } })} align="end" />
             <IconButton ref={menu.ref} icon={MoreHorizontalIcon} label="More" onClick={menu.toggle} />
             <Menu
@@ -126,10 +132,11 @@ export default function LessonPage({ params }: PageProps) {
 
           {tab === "notes" ? (
             <RichEditor
+              ref={notesRef}
               key={lesson.id}
               value={lesson.notes}
               onChange={(notes) => update.mutate({ id: lesson.id, patch: { notes } }, { onSuccess: () => setSaved(true) })}
-              placeholder="Start your lesson notes… Use # for headings, - for lists, [ ] for checklists. Paste images directly."
+              placeholder="Start your lesson notes… Use # for headings, - for lists, [ ] for checklists. Paste or drop images directly."
               className="min-h-[50vh]"
             />
           ) : (

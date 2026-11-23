@@ -1,27 +1,130 @@
-import { mergeAttributes } from "@tiptap/react";
+import { Cancel01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import TaskItem from "@tiptap/extension-task-item";
 import TaskList from "@tiptap/extension-task-list";
 import { Markdown } from "@tiptap/markdown";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, mergeAttributes, NodeViewWrapper, type ReactNodeViewProps, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useEffect, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { backend } from "@/lib/backend";
+import { play } from "@/lib/sound";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { Icon } from "./core";
+import { ImageLightbox } from "./Markdown";
 
-/** Image node that stores the raw path (attachments/x.png) but displays a resolvable URL. */
+const IMG_EXT = /\.(png|jpe?g|webp|gif|bmp|svg)$/i;
+const isImageFile = (f: File) => f.type.startsWith("image/") || IMG_EXT.test(f.name);
+
+function extOf(file: File) {
+  const fromMime = file.type.split("/")[1]?.replace("jpeg", "jpg").replace("svg+xml", "svg");
+  if (fromMime) return fromMime;
+  const m = file.name.match(/\.([a-z0-9]+)$/i);
+  return m ? m[1].toLowerCase().replace("jpeg", "jpg") : "png";
+}
+
+async function storeImage(file: File) {
+  return backend().saveAttachment(new Uint8Array(await file.arrayBuffer()), extOf(file));
+}
+
+async function storeDataUrl(dataUrl: string): Promise<string | null> {
+  const m = dataUrl.match(/^data:image\/([a-z0-9+.-]+);base64,([a-z0-9+/=\s]+)$/i);
+  if (!m) return null;
+  const ext = m[1].toLowerCase().replace("jpeg", "jpg").replace("svg+xml", "svg");
+  const bin = atob(m[2].replace(/\s+/g, ""));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return backend().saveAttachment(bytes, ext);
+}
+
+function collectTransferImages(dt: DataTransfer | null | undefined): File[] {
+  if (!dt) return [];
+  const direct = Array.from(dt.files ?? []).filter(isImageFile);
+  if (direct.length) return direct;
+  const out: File[] = [];
+  for (const item of Array.from(dt.items ?? [])) {
+    if (item.kind === "file" && item.type.startsWith("image/")) {
+      const f = item.getAsFile();
+      if (f) out.push(f);
+    }
+  }
+  return out;
+}
+
+function ImageNodeView({ node, selected, deleteNode }: ReactNodeViewProps) {
+  const [zoom, setZoom] = useState(false);
+  const raw = (node.attrs.src as string | null) ?? "";
+  const url = raw ? backend().fileUrl(raw) : "";
+  return (
+    <NodeViewWrapper className="my-1.5 block select-none" data-drag-handle>
+      <span className="group/img relative inline-block max-w-full">
+        <img
+          src={url}
+          alt={(node.attrs.alt as string | null) ?? ""}
+          draggable={false}
+          onDoubleClick={() => url && setZoom(true)}
+          className={cn(
+            "block max-h-[340px] max-w-full rounded-lg bg-white object-contain shadow-card transition-shadow",
+            selected && "ring-2 ring-accent",
+          )}
+        />
+        <span className={cn(" absolute right-1.5 top-1.5 flex items-center gap-1 opacity-0 transition-opacity group-hover/img:opacity-100", selected && "opacity-100")}>
+          <button
+            type="button"
+            title="Zoom image"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (url) setZoom(true);
+            }}
+            className="grid size-6 place-items-center rounded-md bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/85"
+          >
+            <Icon icon={Search01Icon} size={13} />
+          </button>
+          <button
+            type="button"
+            title="Remove image"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              e.stopPropagation();
+              deleteNode();
+            }}
+            className="grid size-6 place-items-center rounded-md bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-danger"
+          >
+            <Icon icon={Cancel01Icon} size={13} />
+          </button>
+        </span>
+      </span>
+      <ImageLightbox src={zoom ? url : null} onClose={() => setZoom(false)} />
+    </NodeViewWrapper>
+  );
+}
+
+/** Image node that stores the raw path (attachments/x.png) in Markdown but renders a resolvable URL. */
 const YexImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      src: {
+        default: null,
+        parseHTML: (el) => el.getAttribute("data-src") || el.getAttribute("src"),
+      },
+    };
+  },
   renderHTML({ HTMLAttributes }) {
-    const src = HTMLAttributes.src ? backend().fileUrl(HTMLAttributes.src) : undefined;
-    return ["img", mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, { src, "data-src": HTMLAttributes.src })];
+    const raw = HTMLAttributes.src as string | undefined;
+    const src = raw ? backend().fileUrl(raw) : undefined;
+    return ["img", mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, { src, "data-src": raw })];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(ImageNodeView);
   },
 }).configure({ allowBase64: true });
 
-async function storeImage(file: File) {
-  const ext = (file.type.split("/")[1] || "png").replace("jpeg", "jpg").replace("svg+xml", "svg");
-  return backend().saveAttachment(new Uint8Array(await file.arrayBuffer()), ext);
+export interface RichEditorHandle {
+  openImagePicker: () => void;
+  insertImages: (files: FileList | File[]) => Promise<void>;
 }
 
 export interface RichEditorProps {
@@ -36,8 +139,13 @@ export interface RichEditorProps {
   onSubmit?: () => void;
 }
 
-export function RichEditor({ value, onChange, placeholder = "Write something…", compact, autofocus, className, debounce = 400, onSubmit }: RichEditorProps) {
+export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEditor(
+  { value, onChange, placeholder = "Write something…", compact, autofocus, className, debounce = 400, onSubmit },
+  ref,
+) {
   const timer = useRef<number>(0);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [dragOver, setDragOver] = useState(false);
   const latest = useRef(value ?? "");
   const lastProp = useRef(value ?? "");
   // Until the user interacts, updates are only schema normalization: track them as the baseline, never save.
@@ -51,6 +159,26 @@ export function RichEditor({ value, onChange, placeholder = "Write something…"
     if (md !== latest.current) {
       latest.current = md;
       cb.current.onChange(md);
+    }
+  };
+
+  const insertSrcs = (srcs: string[], atPos?: number) => {
+    if (!editor || editor.isDestroyed || !srcs.length) return;
+    touched.current = true;
+    const content = srcs.map((src) => ({ type: "image", attrs: { src } }));
+    if (atPos != null) editor.chain().focus().insertContentAt(atPos, content).run();
+    else editor.chain().focus().insertContent(content).run();
+    play("pop");
+  };
+
+  const insertFiles = async (list: FileList | File[], atPos?: number) => {
+    const files = Array.from(list).filter(isImageFile);
+    if (!files.length) return;
+    try {
+      const srcs = await Promise.all(files.map(storeImage));
+      insertSrcs(srcs, atPos);
+    } catch (err) {
+      toast(`Couldn't save image: ${err}`, { tone: "danger" });
     }
   };
 
@@ -80,25 +208,33 @@ export function RichEditor({ value, onChange, placeholder = "Write something…"
         }
         return false;
       },
-      handlePaste: (view, e) => {
+      handlePaste: (_view, e) => {
         touched.current = true;
-        const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
-        if (!files.length) return false;
-        e.preventDefault();
-        files.forEach((f) =>
-          storeImage(f)
-            .then((src) => view.dispatch(view.state.tr.replaceSelectionWith(view.state.schema.nodes.image.create({ src }))))
-            .catch((err) => toast(`Couldn't save image: ${err}`, { tone: "danger" })),
-        );
-        return true;
+        const files = collectTransferImages(e.clipboardData);
+        if (files.length) {
+          e.preventDefault();
+          void insertFiles(files);
+          return true;
+        }
+        const html = e.clipboardData?.getData("text/html") ?? "";
+        const dataMatches = [...html.matchAll(/<img[^>]+src=["'](data:image\/[^"']+)["']/gi)].map((m) => m[1]);
+        if (dataMatches.length) {
+          e.preventDefault();
+          void Promise.all(dataMatches.map(storeDataUrl))
+            .then((srcs) => insertSrcs(srcs.filter((s): s is string => !!s)))
+            .catch((err) => toast(`Couldn't paste image: ${err}`, { tone: "danger" }));
+          return true;
+        }
+        return false;
       },
       handleDrop: (view, e) => {
         touched.current = true;
-        const files = Array.from(e.dataTransfer?.files ?? []).filter((f) => f.type.startsWith("image/"));
+        setDragOver(false);
+        const files = collectTransferImages(e.dataTransfer);
         if (!files.length) return false;
         e.preventDefault();
-        const pos = view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos ?? view.state.selection.from;
-        files.forEach((f) => storeImage(f).then((src) => view.dispatch(view.state.tr.insert(pos, view.state.schema.nodes.image.create({ src })))));
+        const pos = view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos;
+        void insertFiles(files, pos);
         return true;
       },
     },
@@ -112,6 +248,11 @@ export function RichEditor({ value, onChange, placeholder = "Write something…"
     // Baseline is the editor's normalized markdown so merely opening a doc never triggers a save.
     onCreate: ({ editor }) => void (latest.current = editor.getMarkdown()),
   });
+
+  useImperativeHandle(ref, () => ({
+    openImagePicker: () => fileInput.current?.click(),
+    insertImages: (files) => insertFiles(files),
+  }));
 
   // Flush pending edits when unmounting (e.g. navigating away mid-typing).
   useEffect(() => () => {
@@ -131,5 +272,41 @@ export function RichEditor({ value, onChange, placeholder = "Write something…"
     }
   }, [value, editor]);
 
-  return <EditorContent editor={editor} className={cn("cursor-text", className)} onClick={() => editor?.isEmpty && editor.commands.focus()} />;
-}
+  return (
+    <div
+      onDragEnter={(e) => {
+        if (Array.from(e.dataTransfer?.types ?? []).includes("Files")) setDragOver(true);
+      }}
+      onDragOver={(e) => {
+        if (Array.from(e.dataTransfer?.types ?? []).includes("Files")) e.preventDefault();
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false);
+      }}
+      onDrop={(e) => {
+        if (e.defaultPrevented) return;
+        const files = collectTransferImages(e.dataTransfer);
+        if (files.length) {
+          e.preventDefault();
+          setDragOver(false);
+          void insertFiles(files);
+        }
+      }}
+      className={cn("relative rounded-lg transition-colors", dragOver && "bg-accent-soft ring-2 ring-accent/50", className)}
+      onClick={() => editor?.isEmpty && editor.commands.focus()}
+    >
+      <EditorContent editor={editor} className="cursor-text" />
+      <input
+        ref={fileInput}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml,image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          if (e.target.files?.length) void insertFiles(e.target.files);
+          e.target.value = "";
+        }}
+      />
+    </div>
+  );
+});

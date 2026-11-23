@@ -1,4 +1,4 @@
-import { Add01Icon, Cancel01Icon, CheckListIcon, Delete02Icon, Edit02Icon, MoreHorizontalIcon, Tick02Icon, ViewIcon, ViewOffIcon, TextAlignLeftIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Cancel01Icon, CheckListIcon, Delete02Icon, Edit02Icon, ImageAdd01Icon, MoreHorizontalIcon, Tick02Icon, ViewIcon, ViewOffIcon, TextAlignLeftIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useRef, useState } from "react";
 import { relativeDay, timeAgo } from "@/lib/dates";
 import { useCreate, useList, useRemove, useUpdate } from "@/lib/query";
@@ -8,7 +8,7 @@ import { cn, MISTAKE_KINDS } from "@/lib/utils";
 import { Button, Icon, IconButton, Input } from "@/ui/core";
 import { Markdown } from "@/ui/Markdown";
 import { Dialog, Menu, Segmented, Select, usePopover } from "@/ui/overlay";
-import { RichEditor } from "@/ui/RichEditor";
+import { RichEditor, type RichEditorHandle } from "@/ui/RichEditor";
 import { LessonPicker } from "./LessonPicker";
 
 export const KIND_TINT: Record<string, string> = { concept: "lilac", careless: "peach", calculation: "sky", misread: "butter", memory: "teal", time: "rose", other: "sand" };
@@ -270,15 +270,31 @@ export function MistakeCard({ m, context, highlight }: { m: Mistake; context?: s
 
 /* ---------------- Editor ---------------- */
 
-function EditorField({ label, children, hint }: { label: string; children: React.ReactNode; hint?: React.ReactNode }) {
+function EditorField({ label, children, hint, action }: { label: string; children: React.ReactNode; hint?: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div>
-      <div className="mb-1.5 flex items-baseline justify-between gap-3">
+      <div className="mb-1.5 flex items-center justify-between gap-3">
         <span className="text-xs font-semibold text-fg-2">{label}</span>
-        {hint && <span className="truncate text-2xs text-fg-4">{hint}</span>}
+        <div className="flex min-w-0 items-center gap-2">
+          {hint && <span className="truncate text-2xs text-fg-4">{hint}</span>}
+          {action}
+        </div>
       </div>
       <div className="rounded-xl bg-surface-2 px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--color-stroke)] transition-shadow focus-within:bg-surface focus-within:shadow-[inset_0_0_0_1px_var(--color-accent),0_0_0_3px_var(--color-accent-soft)]">{children}</div>
     </div>
+  );
+}
+
+function ImageUploadButton({ onClick, label = "Add image" }: { onClick: () => void; label?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-2 text-2xs font-medium text-fg-2 shadow-[inset_0_0_0_1px_var(--color-stroke-strong)] transition-colors hover:bg-hover hover:text-fg"
+    >
+      <Icon icon={ImageAdd01Icon} size={12} />
+      {label}
+    </button>
   );
 }
 
@@ -404,6 +420,10 @@ export function MistakeEditor({ open, onClose, mistake, lessonId }: { open: bool
   });
   const [d, setD] = useState<Draft>(empty);
   const [nonce, setNonce] = useState(0);
+  const questionRef = useRef<RichEditorHandle>(null);
+  const myAnsRef = useRef<RichEditorHandle>(null);
+  const modelAnsRef = useRef<RichEditorHandle>(null);
+  const keyIdeaRef = useRef<RichEditorHandle>(null);
   const create = useCreate("mistake");
   const update = useUpdate("mistake");
   const { data: exams = [] } = useList("exam", { order_by: "-date", limit: 40 }, open);
@@ -465,8 +485,8 @@ export function MistakeEditor({ open, onClose, mistake, lessonId }: { open: bool
         />
       </div>
       <div key={nonce} className="max-h-[68vh] space-y-4 overflow-y-auto px-6 pb-2 pt-4">
-        <EditorField label="Question" hint="Paste a screenshot or type it">
-          <RichEditor value={d.question} onChange={set("question")} placeholder="The question you got wrong…" compact debounce={0} autofocus={!mistake} onSubmit={() => save()} className="min-h-[56px]" />
+        <EditorField label="Question" hint="Paste or drop screenshot" action={<ImageUploadButton onClick={() => questionRef.current?.openImagePicker()} />}>
+          <RichEditor ref={questionRef} value={d.question} onChange={set("question")} placeholder="Type the question, paste a screenshot (Ctrl+V), or add an image…" compact debounce={0} autofocus={!mistake} onSubmit={() => save()} className="min-h-[56px]" />
         </EditorField>
 
         {isMcq ? (
@@ -479,11 +499,11 @@ export function MistakeEditor({ open, onClose, mistake, lessonId }: { open: bool
         ) : (
           <>
             <div className="grid grid-cols-2 gap-3">
-              <EditorField label="What I wrote">
-                <RichEditor value={d.my_answer} onChange={set("my_answer")} placeholder="My answer in the exam" compact debounce={0} onSubmit={() => save()} />
+              <EditorField label="What I wrote" action={<ImageUploadButton label="Image" onClick={() => myAnsRef.current?.openImagePicker()} />}>
+                <RichEditor ref={myAnsRef} value={d.my_answer} onChange={set("my_answer")} placeholder="My answer in the exam" compact debounce={0} onSubmit={() => save()} />
               </EditorField>
-              <EditorField label="Model answer">
-                <RichEditor value={d.correct_answer} onChange={set("correct_answer")} placeholder="The full-mark answer" compact debounce={0} onSubmit={() => save()} />
+              <EditorField label="Model answer" action={<ImageUploadButton label="Image" onClick={() => modelAnsRef.current?.openImagePicker()} />}>
+                <RichEditor ref={modelAnsRef} value={d.correct_answer} onChange={set("correct_answer")} placeholder="The full-mark answer" compact debounce={0} onSubmit={() => save()} />
               </EditorField>
             </div>
             <div className="grid grid-cols-[1fr_auto] gap-3">
@@ -501,8 +521,8 @@ export function MistakeEditor({ open, onClose, mistake, lessonId }: { open: bool
           </>
         )}
 
-        <EditorField label="Key idea" hint="The one thing to remember next time">
-          <RichEditor value={d.explanation} onChange={set("explanation")} placeholder="Why the answer is right, the trick, the rule…" compact debounce={0} onSubmit={() => save()} />
+        <EditorField label="Key idea" hint="The one thing to remember next time" action={<ImageUploadButton label="Image" onClick={() => keyIdeaRef.current?.openImagePicker()} />}>
+          <RichEditor ref={keyIdeaRef} value={d.explanation} onChange={set("explanation")} placeholder="Why the answer is right, the trick, the rule…" compact debounce={0} onSubmit={() => save()} />
         </EditorField>
 
         <div className="flex flex-wrap items-center gap-2">

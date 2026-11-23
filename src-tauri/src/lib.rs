@@ -164,6 +164,7 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            let _ = app.asset_protocol_scope().allow_directory(data_dir(), true);
             spawn_db_watcher(app.handle().clone());
             reminders::spawn(app.handle().clone());
             Ok(())
