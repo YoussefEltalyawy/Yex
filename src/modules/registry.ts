@@ -66,6 +66,27 @@ const settings: ModuleDef = {
       group: "App",
       run: () => useApp.getState().setTheme(useApp.getState().dark ? "light" : "dark"),
     },
+    {
+      id: "window.acrylic",
+      label: "Window style: Acrylic glass",
+      group: "App",
+      keywords: "acrylic blur glass transparent frosted appearance",
+      run: () => useApp.getState().setMaterial("acrylic"),
+    },
+    {
+      id: "window.mica",
+      label: "Window style: Mica",
+      group: "App",
+      keywords: "mica material appearance",
+      run: () => useApp.getState().setMaterial("mica"),
+    },
+    {
+      id: "window.solid",
+      label: "Window style: Solid",
+      group: "App",
+      keywords: "solid opaque appearance",
+      run: () => useApp.getState().setMaterial("solid"),
+    },
   ],
 };
 

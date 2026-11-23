@@ -11,10 +11,10 @@ export interface Crumb {
 }
 
 /** Draggable top bar of the content panel: history, breadcrumbs, page actions. */
-export function PageHeader({ crumbs, actions, className, transparent, onAdd, addLabel = "New" }: { crumbs: Crumb[]; actions?: ReactNode; className?: string; transparent?: boolean; onAdd?: () => void; addLabel?: string }) {
+export function PageHeader({ crumbs, actions, className, onAdd, addLabel = "New" }: { crumbs: Crumb[]; actions?: ReactNode; className?: string; transparent?: boolean; onAdd?: () => void; addLabel?: string }) {
   if (crumbs.length === 1 && !crumbs[0].lead)
     return (
-      <header className={cn("relative z-10 flex h-[60px] shrink-0 items-center gap-3 px-6", !transparent && "bg-canvas", className)}>
+      <header className={cn("relative z-10 flex h-[60px] shrink-0 items-center gap-3 px-6", className)}>
         {onAdd && (
           <button onClick={onAdd} title={addLabel} className="grid size-8 place-items-center rounded-[10px] bg-surface text-fg shadow-raised transition-transform hover:scale-105 active:scale-95">
             <Icon icon={Add01Icon} size={16} strokeWidth={2.2} />
@@ -26,7 +26,7 @@ export function PageHeader({ crumbs, actions, className, transparent, onAdd, add
       </header>
     );
   return (
-    <header className={cn("relative z-10 flex h-11 shrink-0 items-center gap-1 px-5", !transparent && "bg-canvas", className)}>
+    <header className={cn("relative z-10 flex h-11 shrink-0 items-center gap-1 px-5", className)}>
       <nav className="flex min-w-0 items-center gap-0.5 text-base">
         {crumbs.map((c, i) => (
           <Fragment key={i}>

@@ -190,10 +190,53 @@ html {
   overflow: hidden;
 }
 
-/* Over Mica the window itself is translucent. */
-html.mica,
-html.mica body {
+/* Over Mica or Acrylic in Tauri, the WebView root is transparent so DWM backdrop shines through. */
+html.tauri[data-material="mica"],
+html.tauri[data-material="mica"] body,
+html.tauri[data-material="acrylic"],
+html.tauri[data-material="acrylic"] body {
   background: transparent;
+}
+
+/* Mica: subtle wallpaper-tinted translucency. */
+html[data-material="mica"] {
+  --canvas: rgb(252 253 254 / 0.74);
+  --surface: rgb(255 255 255 / 0.88);
+  --surface-2: rgb(247 248 249 / 0.72);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+}
+html[data-material="mica"].dark {
+  --canvas: rgb(24 24 26 / 0.74);
+  --surface: rgb(38 38 40 / 0.84);
+  --surface-2: rgb(46 46 49 / 0.72);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+}
+
+/* Acrylic: frosted desktop glass across shell & cards, with adjustable tint (--acrylic-alpha). */
+html[data-material="acrylic"] {
+  --canvas: rgb(250 251 253 / var(--acrylic-alpha, 0.38));
+  --surface: rgb(255 255 255 / 0.62);
+  --surface-2: rgb(255 255 255 / 0.44);
+  --hl: rgb(255 255 255 / 0.72);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+}
+html[data-material="acrylic"].dark {
+  --canvas: rgb(18 18 22 / var(--acrylic-alpha, 0.42));
+  --surface: rgb(34 35 40 / 0.56);
+  --surface-2: rgb(255 255 255 / 0.07);
+  --hl: rgb(255 255 255 / 0.09);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+}
+html[data-material="acrylic"] .shadow-pop {
+  backdrop-filter: blur(24px) saturate(150%);
 }
 
 body {

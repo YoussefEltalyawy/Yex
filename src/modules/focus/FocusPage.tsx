@@ -514,7 +514,7 @@ export default function FocusPage(_: PageProps) {
           void handleUploadFiles(e.dataTransfer.files);
         }
       }}
-      className={cn("relative flex h-full flex-col overflow-hidden bg-canvas", dark && "dark")}
+      className={cn("relative flex h-full flex-col overflow-hidden", builtinScene === "paper" ? "bg-transparent" : "bg-canvas", dark && "dark")}
     >
       <SceneCanvas scene={builtinScene} imageUrl={activeCustom ? backend().fileUrl(activeCustom.path) : null} />
       <PageHeader

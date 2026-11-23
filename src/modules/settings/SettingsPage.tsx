@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { backend, isTauri } from "@/lib/backend";
 import { useSetting } from "@/lib/query";
-import { type ThemePref, useApp } from "@/lib/store";
+import { type ThemePref, useApp, type WindowMaterial } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import { play, soundPrefs } from "@/lib/sound";
 import { cn } from "@/lib/utils";
@@ -86,6 +86,8 @@ const SHORTCUTS: [string, string][] = [
 
 export default function SettingsPage({ params }: PageProps) {
   const theme = useApp((s) => s.theme);
+  const material = useApp((s) => s.material);
+  const acrylicTint = useApp((s) => s.acrylicTint);
   const [name, setName] = useSetting("profile.name", "");
   const [draft, setDraft] = useState(name);
   const ts = useTimer((s) => s.settings);
@@ -133,6 +135,31 @@ export default function SettingsPage({ params }: PageProps) {
                 ]}
               />
             </Row>
+            <Row label="Window style" hint="Acrylic blurs what's behind the window into frosted glass; Mica tints softly from your desktop wallpaper">
+              <Segmented<WindowMaterial>
+                value={material}
+                onChange={(m) => useApp.getState().setMaterial(m)}
+                options={[
+                  { value: "solid", label: "Solid" },
+                  { value: "mica", label: "Mica" },
+                  { value: "acrylic", label: "Acrylic" },
+                ]}
+              />
+            </Row>
+            {material === "acrylic" && (
+              <Row label="Glass tint" hint="Lower = clearer glass blur, higher = more frosted tint">
+                <span className="text-xs text-fg-3 tabular">{Math.round(acrylicTint * 100)}%</span>
+                <input
+                  type="range"
+                  min={0.14}
+                  max={0.78}
+                  step={0.02}
+                  value={acrylicTint}
+                  onChange={(e) => useApp.getState().setAcrylicTint(Number(e.target.value))}
+                  className="w-36 accent-[var(--accent)]"
+                />
+              </Row>
+            )}
           </Section>
 
           <Section id="sound" icon={VolumeHighIcon} title="Sound" desc="Small tactile sounds when you tick tasks, switch pages, start the timer and grade reviews.">

@@ -54,7 +54,7 @@ export function TaskDetail({ id, onClose }: { id: Id; onClose: () => void }) {
   const spent = sessions.reduce((a, s) => a + s.duration_sec, 0) / 60;
 
   return (
-    <aside className="anim-sheet flex h-full w-[400px] shrink-0 flex-col border-l border-stroke bg-canvas">
+    <aside className="anim-sheet flex h-full w-[400px] shrink-0 flex-col border-l border-stroke bg-surface">
       <div className="flex h-11 shrink-0 items-center gap-1 px-3">
         <span className="flex-1 text-xs font-medium text-fg-3">Task</span>
         {!task.done && (

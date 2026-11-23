@@ -15,10 +15,25 @@ import { TopBar } from "./TopBar";
 
 function useThemeSync() {
   const dark = useApp((s) => s.dark);
+  const material = useApp((s) => s.material);
+  const acrylicTint = useApp((s) => s.acrylicTint);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty("--acrylic-alpha", String(acrylicTint));
+  }, [acrylicTint]);
+
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
-    if (isTauri) import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().setTheme(dark ? "dark" : "light").catch(() => {}));
-  }, [dark]);
+    document.documentElement.dataset.material = material;
+    if (!isTauri) return;
+    import("@tauri-apps/api/window").then(async ({ getCurrentWindow, Effect }) => {
+      const w = getCurrentWindow();
+      await w.setTheme(dark ? "dark" : "light").catch(() => {});
+      if (material === "acrylic") await w.setEffects({ effects: [Effect.Acrylic] }).catch(() => {});
+      else if (material === "mica") await w.setEffects({ effects: [Effect.Mica] }).catch(() => {});
+      else await w.clearEffects().catch(() => {});
+    });
+  }, [dark, material]);
 }
 
 function useShortcuts() {

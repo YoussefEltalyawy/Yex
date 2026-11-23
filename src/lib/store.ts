@@ -7,6 +7,7 @@ export interface Route {
 }
 
 export type ThemePref = "system" | "light" | "dark";
+export type WindowMaterial = "solid" | "mica" | "acrylic";
 
 function parseHash(): Route {
   const raw = location.hash.replace(/^#\/?/, "");
@@ -29,6 +30,10 @@ interface AppState {
   theme: ThemePref;
   dark: boolean;
   setTheme: (t: ThemePref) => void;
+  material: WindowMaterial;
+  setMaterial: (m: WindowMaterial) => void;
+  acrylicTint: number;
+  setAcrylicTint: (v: number) => void;
   /** Force dark caption buttons (e.g. dark focus scenes). */
   chromeDark: boolean;
   /** Global "log a mistake" dialog; lessonId preselects the lesson. */
@@ -77,6 +82,17 @@ export const useApp = create<AppState>((set, get) => ({
   setTheme(theme) {
     localStorage.setItem("yex-theme", theme);
     set({ theme, dark: resolve(theme) });
+  },
+  material: ((localStorage.getItem("yex-material") as WindowMaterial) || "mica"),
+  setMaterial(material) {
+    localStorage.setItem("yex-material", material);
+    set({ material });
+  },
+  acrylicTint: Number(localStorage.getItem("yex-acrylic-tint") || "0.38"),
+  setAcrylicTint(acrylicTint) {
+    const v = Math.max(0.12, Math.min(0.82, Math.round(acrylicTint * 100) / 100));
+    localStorage.setItem("yex-acrylic-tint", String(v));
+    set({ acrylicTint: v });
   },
   chromeDark: false,
   mistakeDialog: null,
