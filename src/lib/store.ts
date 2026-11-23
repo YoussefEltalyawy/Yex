@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { play } from "./sound";
 
 export interface Route {
   name: string;
@@ -53,12 +54,14 @@ export const useApp = create<AppState>((set, get) => ({
     const next = { name, params };
     if (toHash(cur) === toHash(next)) return;
     history.replaceState(null, "", toHash(next));
+    if (!opts?.replace && cur.name !== next.name) play("nav");
     set(opts?.replace ? { route: next } : { route: next, back: [...get().back.slice(-50), cur], forward: [] });
   },
   goBack() {
     const { back, route, forward } = get();
     const prev = back.at(-1);
     if (!prev) return;
+    play("nav");
     history.replaceState(null, "", toHash(prev));
     set({ route: prev, back: back.slice(0, -1), forward: [route, ...forward] });
   },

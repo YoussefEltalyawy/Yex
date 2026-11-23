@@ -1,9 +1,8 @@
-import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { Fragment, type ReactNode } from "react";
-import { isTauri } from "@/lib/backend";
-import { navigate, useApp } from "@/lib/store";
+import { navigate } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import { Icon, IconButton } from "@/ui/core";
+import { Icon } from "@/ui/core";
 
 export interface Crumb {
   label: ReactNode;
@@ -12,19 +11,23 @@ export interface Crumb {
 }
 
 /** Draggable top bar of the content panel: history, breadcrumbs, page actions. */
-export function PageHeader({ crumbs, actions, className, transparent }: { crumbs: Crumb[]; actions?: ReactNode; className?: string; transparent?: boolean }) {
-  const back = useApp((s) => s.back.length > 0);
-  const fwd = useApp((s) => s.forward.length > 0);
+export function PageHeader({ crumbs, actions, className, transparent, onAdd, addLabel = "New" }: { crumbs: Crumb[]; actions?: ReactNode; className?: string; transparent?: boolean; onAdd?: () => void; addLabel?: string }) {
+  if (crumbs.length === 1 && !crumbs[0].lead)
+    return (
+      <header className={cn("relative z-10 flex h-[60px] shrink-0 items-center gap-3 px-6", !transparent && "bg-canvas", className)}>
+        {onAdd && (
+          <button onClick={onAdd} title={addLabel} className="grid size-8 place-items-center rounded-[10px] bg-surface text-fg shadow-raised transition-transform hover:scale-105 active:scale-95">
+            <Icon icon={Add01Icon} size={16} strokeWidth={2.2} />
+          </button>
+        )}
+        <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{crumbs[0].label}</h1>
+        <div className="flex-1" />
+        {actions && <div className="flex items-center gap-1.5">{actions}</div>}
+      </header>
+    );
   return (
-    <header
-      data-tauri-drag-region
-      className={cn("drag relative z-10 flex h-11 shrink-0 items-center gap-1 pl-2.5", isTauri ? "pr-[150px]" : "pr-3", !transparent && "bg-canvas", className)}
-    >
-      <div className="no-drag flex items-center">
-        <IconButton icon={ArrowLeft01Icon} label="Back (Alt+←)" size="sm" disabled={!back} onClick={() => useApp.getState().goBack()} />
-        <IconButton icon={ArrowRight01Icon} label="Forward (Alt+→)" size="sm" disabled={!fwd} onClick={() => useApp.getState().goForward()} />
-      </div>
-      <nav className="no-drag ml-1 flex min-w-0 items-center gap-0.5 text-base">
+    <header className={cn("relative z-10 flex h-11 shrink-0 items-center gap-1 px-5", !transparent && "bg-canvas", className)}>
+      <nav className="flex min-w-0 items-center gap-0.5 text-base">
         {crumbs.map((c, i) => (
           <Fragment key={i}>
             {i > 0 && <Icon icon={ArrowRight01Icon} size={13} className="text-fg-4" />}
@@ -45,8 +48,8 @@ export function PageHeader({ crumbs, actions, className, transparent }: { crumbs
           </Fragment>
         ))}
       </nav>
-      <div className="flex-1" data-tauri-drag-region />
-      {actions && <div className="no-drag flex items-center gap-1">{actions}</div>}
+      <div className="flex-1" />
+      {actions && <div className="flex items-center gap-1.5">{actions}</div>}
     </header>
   );
 }

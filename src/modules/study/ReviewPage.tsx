@@ -2,6 +2,7 @@ import { ArrowRight01Icon, Award01Icon, Brain02Icon, Leaf01Icon, ViewIcon } from
 import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { today } from "@/lib/dates";
+import { play } from "@/lib/sound";
 import { useList, useReview, useRow } from "@/lib/query";
 import { navigate } from "@/lib/store";
 import type { Mistake, ReviewGrade } from "@/lib/types";
@@ -77,6 +78,7 @@ export default function ReviewPage({ params }: PageProps) {
   const grade = (g: ReviewGrade) => {
     if (!m || !revealed) return;
     review.mutate({ id: m.id, grade: g });
+    play("grade");
     setTally((t) => ({ ...t, [g]: t[g] + 1 }));
     if (g === "again" && queue) setQueue([...queue, m]);
     resetCard();
@@ -87,6 +89,7 @@ export default function ReviewPage({ params }: PageProps) {
     if (revealed) return;
     setPicked(i);
     setRevealed(true);
+    play(i === m?.correct_choice ? "tick" : "error");
   };
 
   useEffect(() => {

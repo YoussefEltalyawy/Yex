@@ -38,8 +38,9 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
     >
       <Check checked={task.done} priority={task.priority} onChange={(done) => update.mutate({ id: task.id, patch: { done } })} className="mt-px" />
       <div className="min-w-0 flex-1">
-        <div className={cn("truncate text-base leading-[19px] transition-colors", task.done ? "text-fg-3 line-through decoration-fg-4" : "text-fg")} dir="auto">
-          {task.title}
+        <div className={cn("truncate text-base leading-[19px] transition-colors duration-300", task.done ? "text-fg-3" : "text-fg")} dir="auto">
+          <span className={cn("bg-[linear-gradient(currentColor,currentColor)] bg-no-repeat bg-[position:0_58%] transition-[background-size] duration-500 ease-out", task.done ? "bg-[length:100%_1px]" : "bg-[length:0%_1px]")}>
+          {task.title}</span>
         </div>
         {(subject || (showDate && task.due_date) || task.estimate_min || task.repeat !== "none" || focusing) && (
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-fg-3">
@@ -49,8 +50,8 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
               </span>
             )}
             {subject && (
-              <span className={cn("flex items-center gap-1 tint-text", `tint-${subject.color}`)}>
-                <Icon icon={subjectIcon(subject.icon)} size={12} />
+              <span className="flex items-center gap-1">
+                <Icon icon={subjectIcon(subject.icon)} size={12} className={cn("tint-text", `tint-${subject.color}`)} />
                 {subject.name}
               </span>
             )}

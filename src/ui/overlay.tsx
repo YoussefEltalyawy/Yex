@@ -3,6 +3,7 @@ import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect
 import { createPortal } from "react-dom";
 import { addDays, parseDate, toDateStr, today as todayStr, weekStart } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { play } from "@/lib/sound";
 import { Icon, type IconType } from "./core";
 
 /* ---------------- Popover ---------------- */
@@ -298,7 +299,10 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
           key={o.value}
           role="tab"
           aria-selected={o.value === value}
-          onClick={() => onChange(o.value)}
+          onClick={() => {
+            if (o.value !== value) play("click");
+            onChange(o.value);
+          }}
           className={cn(
             "rounded-lg px-2.5 font-medium transition-colors duration-150",
             size === "sm" ? "h-6 text-xs" : "h-[26px] text-sm",
@@ -316,35 +320,46 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
 
 const PRIORITY_RING: Record<string, string> = {
   high: "shadow-[inset_0_0_0_1.5px_rgb(var(--rose-rgb)/0.85)]",
-  medium: "shadow-[inset_0_0_0_1.5px_rgb(var(--butter-rgb)/0.75)]",
+  medium: "shadow-[inset_0_0_0_1.5px_rgb(var(--fg-rgb)/0.28)]",
   low: "shadow-[inset_0_0_0_1.5px_rgb(var(--fg-rgb)/0.28)]",
   none: "shadow-[inset_0_0_0_1.5px_rgb(var(--fg-rgb)/0.28)]",
 };
 
 export function Check({ checked, onChange, priority = "none", size = 18, className }: { checked: boolean; onChange: (v: boolean) => void; priority?: string; size?: number; className?: string }) {
+  const [burst, setBurst] = useState(0);
   return (
     <button
       role="checkbox"
       aria-checked={checked}
       onClick={(e) => {
         e.stopPropagation();
+        if (!checked) setBurst((n) => n + 1);
+        play(checked ? "untick" : "tick");
         onChange(!checked);
       }}
       className={cn(
-        "group/check grid shrink-0 place-items-center rounded-[5px] transition-all duration-200",
+        "group/check relative grid shrink-0 place-items-center rounded-[5px] transition-all duration-200 active:scale-90",
         checked ? "bg-accent shadow-none" : PRIORITY_RING[priority] ?? PRIORITY_RING.none,
-        !checked && "hover:brightness-95",
+        !checked && "hover:bg-hover",
         className,
       )}
       style={{ width: size, height: size }}
     >
       {checked ? (
-        <span style={{ animation: "check-pop 260ms var(--ease-spring)" }} className="text-accent-fg">
-          <Icon icon={Tick02Icon} size={size - 6} strokeWidth={2.6} />
+        <span key={burst} style={{ animation: "check-pop 320ms var(--ease-spring)" }} className="text-accent-fg">
+          <Icon icon={Tick02Icon} size={size - 5} strokeWidth={2.8} />
         </span>
       ) : (
-        <span className="text-fg-3 opacity-0 transition-opacity group-hover/check:opacity-60">
-          <Icon icon={Tick02Icon} size={size - 6} strokeWidth={2.4} />
+        <span className="text-fg-3 opacity-0 transition-opacity group-hover/check:opacity-50">
+          <Icon icon={Tick02Icon} size={size - 5} strokeWidth={2.4} />
+        </span>
+      )}
+      {burst > 0 && checked && (
+        <span key={`b${burst}`} className="pointer-events-none absolute inset-0">
+          <span className="check-ring absolute inset-0 rounded-[5px]" />
+          {Array.from({ length: 8 }, (_, i) => (
+            <span key={i} className="check-spark absolute left-1/2 top-1/2 size-[3px] rounded-full bg-accent" style={{ "--a": `${i * 45}deg` } as React.CSSProperties} />
+          ))}
         </span>
       )}
     </button>

@@ -1,4 +1,4 @@
-import { Add01Icon, AlertCircleIcon, Note01Icon, ArrowRight01Icon, Delete02Icon, Edit02Icon, Moon02Icon, PauseIcon, PlayIcon, Search01Icon, Settings01Icon, SidebarLeftIcon, Sun03Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, AlertCircleIcon, Note01Icon, ArrowRight01Icon, Delete02Icon, Edit02Icon, Moon02Icon, PauseIcon, PlayIcon, Settings01Icon, Sun03Icon } from "@hugeicons/core-free-icons";
 import { useMemo, useState } from "react";
 import { fmtClock } from "@/lib/dates";
 import { useList, useOverview, useRemove } from "@/lib/query";
@@ -9,7 +9,7 @@ import { useTimerView } from "@/modules/focus/hooks";
 import { PHASE_LABEL, timer } from "@/modules/focus/timer";
 import { navItems } from "@/modules/registry";
 import { SubjectDialog } from "@/modules/study/SubjectDialog";
-import { Icon, IconButton, type IconType, Kbd } from "@/ui/core";
+import { Icon, IconButton, type IconType } from "@/ui/core";
 import { subjectIcon } from "@/ui/icons";
 import { Menu, useContextMenu } from "@/ui/overlay";
 
@@ -189,36 +189,14 @@ export function Sidebar() {
   };
 
   return (
-    <aside className={cn("flex h-full shrink-0 flex-col transition-[width] duration-200 ease-out", collapsed ? "w-[60px]" : "w-[244px]")} style={{ background: "var(--chrome-mica)" }}>
-      <div data-tauri-drag-region className={cn("drag flex h-11 shrink-0 items-center gap-2", collapsed ? "justify-center" : "pl-4 pr-2")}>
-        {!collapsed && (
-          <div data-tauri-drag-region className="flex flex-1 items-center gap-2">
-            <img src="/yex.svg" alt="" className="pointer-events-none size-[22px]" draggable={false} />
-            <span data-tauri-drag-region className="text-[15px] font-semibold tracking-tight">
-              YEX
-            </span>
-          </div>
-        )}
-        <IconButton icon={SidebarLeftIcon} label="Toggle sidebar (Ctrl+\)" size="sm" className="no-drag" onClick={() => useApp.getState().toggleSidebar()} />
+    <aside className={cn("flex h-full shrink-0 flex-col transition-[width] duration-200 ease-out", collapsed ? "w-[60px]" : "w-[248px]")}>
+      <div className={cn("flex h-10 shrink-0 items-center gap-2.5 px-4", collapsed && "justify-center px-0")}>
+        <img src="/yex.svg" alt="" className="pointer-events-none size-[22px] rounded-[6px]" draggable={false} />
+        {!collapsed && <span className="text-[14px] font-semibold tracking-[-0.01em]">YEX</span>}
       </div>
-
-      <div className={cn("px-2 pb-2", collapsed && "px-2.5")}>
-        <button
-          onClick={() => useApp.getState().setPalette(true)}
-          className={cn(
-            "flex h-8 w-full items-center gap-2 rounded-lg bg-surface/70 px-2.5 text-base text-fg-3 shadow-[0_0_0_1px_var(--color-stroke)] transition-colors hover:text-fg-2 dark:bg-hover",
-            collapsed && "justify-center px-0",
-          )}
-          title="Search (Ctrl+K)"
-        >
-          <Icon icon={Search01Icon} size={15} />
-          {!collapsed && (
-            <>
-              <span className="flex-1 text-left">Search</span>
-              <Kbd>Ctrl K</Kbd>
-            </>
-          )}
-        </button>
+      <div className="space-y-px px-2 pb-3">
+        <NavRow active={false} icon={Add01Icon} label="New task" collapsed={collapsed} shortcut="Ctrl+N" onClick={() => navigate("tasks", { new: String(Date.now()) })} />
+        <NavRow active={false} icon={AlertCircleIcon} label="Log a mistake" collapsed={collapsed} shortcut="Ctrl+Shift+M" onClick={() => useApp.setState({ mistakeDialog: { lessonId: route.name === "lesson" ? route.params.id : undefined } })} />
       </div>
 
       <nav className="space-y-px px-2">
@@ -241,7 +219,7 @@ export function Sidebar() {
         {!collapsed ? (
           <>
             <div className="group flex h-7 items-center justify-between pl-2 pr-1">
-              <span className="text-xs font-semibold text-fg">Subjects</span>
+              <span className="text-xs font-semibold tracking-[0.01em] text-fg">Subjects</span>
               <IconButton icon={Add01Icon} label="New subject" size="xs" className="opacity-0 group-hover:opacity-100" onClick={() => setAdding(true)} />
             </div>
             {subjects.length === 0 && (

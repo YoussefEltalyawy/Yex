@@ -1,4 +1,5 @@
 export const QUOTES: [string, string][] = [
+  ["Per aspera ad astra.", "Through hardships to the stars"],
   ["Small daily improvements are the key to staggering long-term results.", "Unknown"],
   ["The secret of getting ahead is getting started.", "Mark Twain"],
   ["It always seems impossible until it's done.", "Nelson Mandela"],

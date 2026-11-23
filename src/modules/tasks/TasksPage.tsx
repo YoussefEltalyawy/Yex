@@ -95,14 +95,16 @@ export default function TasksPage({ params }: PageProps) {
     <>
       <PageHeader
         crumbs={[{ label: "Tasks" }]}
+        onAdd={() => addRef.current?.focus()}
+        addLabel="New task (Ctrl+N)"
         actions={<Segmented value={view} options={VIEWS} onChange={(v) => setParam({ view: v, task: undefined })} size="sm" />}
       />
       <div className="flex min-h-0 flex-1">
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-[720px] px-8 pb-20 pt-5">
-            <div className="anim-rise mb-5 flex items-baseline gap-3">
-              <h1 className="font-quote text-[28px] font-semibold tracking-[-0.02em]">{VIEWS.find((v) => v.value === view)!.label}</h1>
-              <span className="text-base text-fg-3">{view === "done" ? plural(visible.length, "task") : `${plural(openCount, "open task")}`}</span>
+          <div className="mx-auto max-w-[720px] px-8 pb-20 pt-2">
+            <div className="anim-rise mb-3 flex items-baseline gap-2 px-2.5">
+              <span className="text-md font-semibold">{VIEWS.find((v) => v.value === view)!.label}</span>
+              <span className="text-sm text-fg-3">{view === "done" ? plural(visible.length, "task") : `${plural(openCount, "open task")}`}</span>
             </div>
             {view !== "done" && <QuickAdd ref={addRef} defaults={defaults} className="mb-3" placeholder={view === "today" ? "Add a task for today…" : "Add a task… (try “tomorrow 30m !high #math”)"} />}
             {!isLoading && visible.length === 0 && (

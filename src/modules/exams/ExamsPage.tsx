@@ -1,7 +1,7 @@
 import { Add01Icon, ArrowRight01Icon, Calendar03Icon, Cancel01Icon, Clock01Icon, Leaf01Icon, Target02Icon } from "@hugeicons/core-free-icons";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
-import { addDays, countdown, daysUntil, fmtFullDate, fmtMonthDay, parseDate, relativeDay, toDateStr, today, weekStart } from "@/lib/dates";
+import { addDays, countdown, daysUntil, fmtMonthDay, parseDate, relativeDay, toDateStr, today, weekStart } from "@/lib/dates";
 import { useList } from "@/lib/query";
 import { useApp } from "@/lib/store";
 import type { Exam, Subject } from "@/lib/types";
@@ -205,7 +205,7 @@ export default function ExamsPage({ params }: PageProps) {
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "Exams" }]}
+        crumbs={[{ label: "Quizzes & trials" }]}
         actions={
           <>
             <Select
@@ -237,10 +237,8 @@ export default function ExamsPage({ params }: PageProps) {
         <div ref={scroller} className="@container min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-[1100px] gap-10 px-8 pb-16 pt-5">
             <div className="min-w-0 flex-1">
-              <div className="anim-rise mb-7">
-                <div className="mb-1.5 text-sm font-medium text-fg-3">{fmtFullDate()}</div>
-                <h1 className="font-quote text-[28px] font-semibold leading-tight tracking-[-0.02em]">Quizzes & trials</h1>
-                <p className="mt-1 text-md text-fg-2">{summary.join(" · ")}</p>
+              <div className="anim-rise mb-5">
+                <p className="text-base text-fg-3">{summary.join(" · ")}</p>
               </div>
 
               {!isLoading && exams.length === 0 ? (

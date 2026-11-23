@@ -16,7 +16,7 @@ import {
 import { Brain02Icon as BrainIc, ChartLineData01Icon as LineIc, PieChartIcon as PieIc, Timer02Icon as TimerIc } from "@hugeicons/core-free-icons";
 import { type ReactNode, useMemo, useState } from "react";
 import { subjectIcon } from "@/ui/icons";
-import { PageHeader, PageTitle } from "@/app/PageHeader";
+import { PageHeader } from "@/app/PageHeader";
 import { addDays, fmtMinutes, fmtMonthDay, parseDate, relativeDay, startOfDay, toDateStr, today, weekStart } from "@/lib/dates";
 import { useList } from "@/lib/query";
 import { navigate } from "@/lib/store";
@@ -229,16 +229,10 @@ export default function AnalyticsPage(_: PageProps) {
       <PageHeader crumbs={[{ label: "Analytics" }]} actions={<Segmented size="sm" value={range} options={RANGES} onChange={setRange} />} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[1120px] px-8 pb-16 pt-6">
-          <PageTitle
-            sub={
-              <>
-                {fmtMonthDay(focus.start)} – {fmtMonthDay(now)}
-                {loaded && <> · {focus.total ? `${fmtMinutes(focus.total)} of focus across ${plural(focus.active, "day")}` : `No focus logged in ${rangeLabel}`}</>}
-              </>
-            }
-          >
-            Analytics
-          </PageTitle>
+          <p className="anim-rise -mt-2 mb-5 text-base text-fg-3">
+            {fmtMonthDay(focus.start)} – {fmtMonthDay(now)}
+            {loaded && <> · {focus.total ? `${fmtMinutes(focus.total)} of focus across ${plural(focus.active, "day")}` : `No focus logged in ${rangeLabel}`}</>}
+          </p>
 
           <div className="grid grid-cols-6 gap-4 lg:grid-cols-5">
             <Stat label="Focus time" icon={TimerIc} delay={0} value={fmtMinutes(focus.total)} sub={focus.prev ? <Delta value={percentDelta(focus.total, focus.prev)} hint="vs prev" /> : `${plural(focus.active, "active day")}`} />

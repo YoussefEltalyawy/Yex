@@ -3,7 +3,7 @@ import { backend, isTauri } from "@/lib/backend";
 import { invalidateAll } from "@/lib/query";
 import { toast } from "@/lib/toast";
 import type { Id, TimerMode } from "@/lib/types";
-import { chime } from "./sound";
+import { play } from "@/lib/sound";
 
 export type Phase = "focus" | "short" | "long";
 export type Status = "idle" | "running" | "paused";
@@ -117,6 +117,7 @@ export const timer = {
   start() {
     const s = get();
     if (s.status === "running") return;
+    play("start");
     set({
       status: "running",
       runStartedAt: Date.now(),
@@ -126,6 +127,7 @@ export const timer = {
   pause() {
     const s = get();
     if (s.status !== "running") return;
+    play("pause");
     set({ status: "paused", accumulated: elapsedSeconds(s), runStartedAt: null });
   },
   toggle() {
@@ -161,7 +163,7 @@ export const timer = {
     const s = get();
     const secs = targetSeconds(s);
     advance(true);
-    if (s.settings.sound) chime(s.phase === "focus" ? "done" : "start");
+    if (s.settings.sound) play(s.phase === "focus" ? "complete" : "start");
     notify(s.phase === "focus" ? "Focus session complete" : "Break's over", s.phase === "focus" ? "Nice work — take a breather." : "Ready for the next round?");
     await log(s, secs, true);
   },

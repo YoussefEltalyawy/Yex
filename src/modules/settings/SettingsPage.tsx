@@ -1,4 +1,4 @@
-import { AiMagicIcon, Copy01Icon, Folder01Icon, KeyboardIcon, PaintBoardIcon, Tick02Icon, UserIcon, Database01Icon, Timer02Icon } from "@hugeicons/core-free-icons";
+import { AiMagicIcon, Copy01Icon, Folder01Icon, KeyboardIcon, PaintBoardIcon, Tick02Icon, UserIcon, Database01Icon, Timer02Icon, VolumeHighIcon } from "@hugeicons/core-free-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
@@ -6,6 +6,7 @@ import { backend, isTauri } from "@/lib/backend";
 import { useSetting } from "@/lib/query";
 import { type ThemePref, useApp } from "@/lib/store";
 import { toast } from "@/lib/toast";
+import { play, soundPrefs } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { DEFAULT_SETTINGS, timer, useTimer } from "@/modules/focus/timer";
 import type { PageProps } from "@/modules/types";
@@ -88,6 +89,7 @@ export default function SettingsPage({ params }: PageProps) {
   const [name, setName] = useSetting("profile.name", "");
   const [draft, setDraft] = useState(name);
   const ts = useTimer((s) => s.settings);
+  const [sound, setSound] = useState(soundPrefs.get());
   const { data: info } = useQuery({ queryKey: ["app-info"], queryFn: () => backend().appInfo() });
   const scrolled = useRef(false);
   useEffect(() => setDraft(name), [name]);
@@ -112,7 +114,6 @@ export default function SettingsPage({ params }: PageProps) {
       <PageHeader crumbs={[{ label: "Settings" }]} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[720px] space-y-9 px-8 pb-24 pt-6">
-          <h1 className="anim-rise font-quote text-[28px] font-semibold tracking-[-0.02em]">Settings</h1>
 
           <Section id="profile" icon={UserIcon} title="Profile">
             <Row label="Your name" hint="Used in the greeting on Home">
@@ -130,6 +131,39 @@ export default function SettingsPage({ params }: PageProps) {
                   { value: "light", label: "Light" },
                   { value: "dark", label: "Dark" },
                 ]}
+              />
+            </Row>
+          </Section>
+
+          <Section id="sound" icon={VolumeHighIcon} title="Sound" desc="Small tactile sounds when you tick tasks, switch pages, start the timer and grade reviews.">
+            <Row label="Interface sounds">
+              <Segmented<"on" | "off">
+                value={sound.on ? "on" : "off"}
+                onChange={(v) => {
+                  soundPrefs.set(v === "on");
+                  setSound(soundPrefs.get());
+                  if (v === "on") play("tick");
+                }}
+                options={[
+                  { value: "on", label: "On" },
+                  { value: "off", label: "Off" },
+                ]}
+              />
+            </Row>
+            <Row label="Volume">
+              <input
+                type="range"
+                min={0.1}
+                max={1}
+                step={0.05}
+                value={sound.vol}
+                disabled={!sound.on}
+                onChange={(e) => {
+                  soundPrefs.set(true, Number(e.target.value));
+                  setSound(soundPrefs.get());
+                }}
+                onPointerUp={() => play("tick")}
+                className="w-40 accent-[var(--accent)]"
               />
             </Row>
           </Section>

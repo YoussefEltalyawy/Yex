@@ -279,6 +279,43 @@ button {
   60% { transform: scale(1.15); }
   100% { transform: scale(1); }
 }
+@keyframes ring-out {
+  from { box-shadow: 0 0 0 0 rgb(var(--accent-rgb) / 0.45); }
+  to { box-shadow: 0 0 0 9px rgb(var(--accent-rgb) / 0); }
+}
+@keyframes spark {
+  0% { transform: translate(-50%, -50%) rotate(var(--a)) translateY(0) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) rotate(var(--a)) translateY(-15px) scale(0.2); opacity: 0; }
+}
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(6px); filter: blur(2px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes digit-in {
+  from { transform: translateY(-55%); opacity: 0; filter: blur(3px); }
+  to { transform: none; opacity: 1; filter: none; }
+}
+@keyframes digit-out {
+  from { transform: none; opacity: 1; }
+  to { transform: translateY(55%); opacity: 0; filter: blur(3px); }
+}
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@keyframes breathe {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+.check-ring { animation: ring-out 520ms var(--ease-out) forwards; }
+.check-spark { animation: spark 520ms var(--ease-out) forwards; }
+.anim-page { animation: page-in 260ms var(--ease-out) both; }
+.lift { transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out); }
+.lift:hover { transform: translateY(-1px); }
 .anim-fade { animation: fade-in 160ms var(--ease-out); }
 .anim-pop { animation: pop-in 160ms var(--ease-out); transform-origin: top center; }
 .anim-rise { animation: rise-in 260ms var(--ease-out) both; }

@@ -6,13 +6,12 @@ import { TimerEngine } from "@/modules/focus/hooks";
 import { timer } from "@/modules/focus/timer";
 import { navItems, pages } from "@/modules/registry";
 import { MistakeEditor } from "@/modules/study/mistakes";
-import { cn } from "@/lib/utils";
 import { Empty } from "@/ui/core";
 import { Toaster } from "@/ui/Toaster";
 import { CommandPalette } from "./CommandPalette";
 import { PageHeader } from "./PageHeader";
 import { Sidebar } from "./Sidebar";
-import { WindowControls } from "./WindowControls";
+import { TopBar } from "./TopBar";
 
 function useThemeSync() {
   const dark = useApp((s) => s.dark);
@@ -74,13 +73,14 @@ function PageHost() {
     );
   return (
     <Suspense fallback={<PageHeader crumbs={[{ label: "" }]} />}>
-      <Page key={`${route.name}:${route.params.id ?? ""}`} params={route.params} />
+      <div key={`${route.name}:${route.params.id ?? ""}`} className="anim-page flex min-h-0 flex-1 flex-col">
+        <Page params={route.params} />
+      </div>
     </Suspense>
   );
 }
 
 export function Shell() {
-  const chromeDark = useApp((s) => s.chromeDark);
   const mistakeDialog = useApp((s) => s.mistakeDialog);
   useThemeSync();
   useShortcuts();
@@ -93,14 +93,14 @@ export function Shell() {
   }, []);
 
   return (
-    <div className="flex h-full">
-      <Sidebar />
-      <main className="min-w-0 flex-1 py-2 pr-2">
-        <div className="relative flex h-full flex-col overflow-hidden rounded-xl bg-canvas shadow-panel">
+    <div className="flex h-full flex-col bg-canvas">
+      <TopBar />
+      <div className="flex min-h-0 flex-1">
+        <Sidebar />
+        <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
           <PageHost />
-          <WindowControls className={cn("absolute right-0 top-0 z-20", chromeDark && "dark")} />
-        </div>
-      </main>
+        </main>
+      </div>
       <CommandPalette />
       <MistakeEditor open={!!mistakeDialog} onClose={() => useApp.setState({ mistakeDialog: null })} lessonId={mistakeDialog?.lessonId} />
       <Toaster />
