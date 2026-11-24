@@ -12,7 +12,7 @@ type Variant = "solid" | "accent" | "ghost" | "subtle" | "outline" | "danger";
 type Size = "xs" | "sm" | "md" | "lg";
 
 const variants: Record<Variant, string> = {
-  solid: "bg-fg text-canvas hover:opacity-90 active:opacity-80 shadow-[0_1px_2px_rgb(0_0_0/0.16)]",
+  solid: "bg-fg text-[var(--fg-contrast)] hover:opacity-90 active:opacity-80 shadow-[0_1px_2px_rgb(0_0_0/0.16)]",
   accent: "bg-accent text-accent-fg hover:brightness-[1.06] active:brightness-95 shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_1px_2px_rgb(0_0_0/0.14)]",
   ghost: "text-fg-2 hover:bg-hover hover:text-fg active:bg-press",
   subtle: "bg-hover text-fg hover:bg-press",

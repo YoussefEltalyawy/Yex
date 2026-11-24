@@ -16,11 +16,15 @@
 :root {
   --fg-rgb: 26 28 30;
   --fg: rgb(var(--fg-rgb));
-  --canvas: rgb(252 253 254);
+  --fg-contrast: #ffffff;
+  --canvas-rgb: 252 253 254;
+  --surface-rgb: 255 255 255;
+  --surface-2-rgb: 247 248 249;
+  --canvas: rgb(var(--canvas-rgb));
   --chrome: rgb(244 245 246);
   --chrome-mica: rgb(244 245 246 / 0.72);
-  --surface: #ffffff;
-  --surface-2: rgb(247 248 249);
+  --surface: rgb(var(--surface-rgb));
+  --surface-2: rgb(var(--surface-2-rgb));
   --accent-rgb: 46 109 233;
   --accent: rgb(var(--accent-rgb));
   --accent-fg: #ffffff;
@@ -49,11 +53,15 @@
 
 .dark {
   --fg-rgb: 249 249 249;
-  --canvas: rgb(30 30 30);
+  --fg-contrast: rgb(24 24 26);
+  --canvas-rgb: 30 30 30;
+  --surface-rgb: 38 38 39;
+  --surface-2-rgb: 44 44 46;
+  --canvas: rgb(var(--canvas-rgb));
   --chrome: rgb(22 22 23);
   --chrome-mica: rgb(22 22 23 / 0.62);
-  --surface: rgb(38 38 39);
-  --surface-2: rgb(44 44 46);
+  --surface: rgb(var(--surface-rgb));
+  --surface-2: rgb(var(--surface-2-rgb));
   --accent-rgb: 113 178 255;
   --accent-fg: rgb(20 20 20);
   --danger: rgb(255 96 99);
@@ -198,19 +206,108 @@ html.tauri[data-material="acrylic"] body {
   background: transparent;
 }
 
-/* Mica: subtle wallpaper-tinted translucency. */
+/* YEX Navy & Cream signature palette — sampled directly from the YEX squircle icon
+   (deep Prussian/Royal navy #053261 / #012854 + warm whitish-yellow ivory #EFEDCF). */
+html[data-palette="yex"] {
+  --fg-rgb: 12 31 56;
+  --fg: rgb(var(--fg-rgb));
+  --fg-contrast: rgb(246 244 222);
+  --canvas-rgb: 250 249 242;
+  --surface-rgb: 255 255 251;
+  --surface-2-rgb: 243 241 229;
+  --canvas: rgb(var(--canvas-rgb));
+  --chrome: rgb(243 241 230);
+  --chrome-mica: rgb(243 241 230 / 0.72);
+  --surface: rgb(var(--surface-rgb));
+  --surface-2: rgb(var(--surface-2-rgb));
+  --accent-rgb: 14 48 92;
+  --accent: rgb(var(--accent-rgb));
+  --accent-fg: rgb(246 244 222);
+  --hl: rgb(255 255 250 / 0.9);
+  --color-fg: rgb(var(--fg-rgb));
+  --color-fg-2: rgb(var(--fg-rgb) / 0.72);
+  --color-fg-3: rgb(var(--fg-rgb) / 0.55);
+  --color-fg-4: rgb(var(--fg-rgb) / 0.4);
+  --color-stroke: rgb(var(--fg-rgb) / 0.08);
+  --color-stroke-strong: rgb(var(--fg-rgb) / 0.13);
+  --color-hover: rgb(var(--fg-rgb) / 0.045);
+  --color-press: rgb(var(--fg-rgb) / 0.085);
+  --color-selected: rgb(var(--fg-rgb) / 0.065);
+  --color-canvas: var(--canvas);
+  --color-chrome: var(--chrome);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-accent: rgb(var(--accent-rgb));
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: rgb(var(--accent-rgb) / 0.11);
+}
+html[data-palette="yex"].dark {
+  --fg-rgb: 240 238 218;
+  --fg: rgb(var(--fg-rgb));
+  --fg-contrast: rgb(10 18 32);
+  --canvas-rgb: 10 16 27;
+  --surface-rgb: 15 23 38;
+  --surface-2-rgb: 21 32 51;
+  --canvas: rgb(var(--canvas-rgb));
+  --chrome: rgb(7 11 19);
+  --chrome-mica: rgb(7 11 19 / 0.68);
+  --surface: rgb(var(--surface-rgb));
+  --surface-2: rgb(var(--surface-2-rgb));
+  --accent-rgb: 236 233 203;
+  --accent: rgb(var(--accent-rgb));
+  --accent-fg: rgb(10 18 32);
+  --hl: rgb(150 180 225 / 0.07);
+  --color-fg: rgb(var(--fg-rgb));
+  --color-fg-2: rgb(var(--fg-rgb) / 0.7);
+  --color-fg-3: rgb(var(--fg-rgb) / 0.54);
+  --color-fg-4: rgb(var(--fg-rgb) / 0.38);
+  --color-stroke: rgb(var(--fg-rgb) / 0.08);
+  --color-stroke-strong: rgb(var(--fg-rgb) / 0.13);
+  --color-hover: rgb(var(--fg-rgb) / 0.045);
+  --color-press: rgb(var(--fg-rgb) / 0.085);
+  --color-selected: rgb(var(--fg-rgb) / 0.07);
+  --color-canvas: var(--canvas);
+  --color-chrome: var(--chrome);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-accent: rgb(var(--accent-rgb));
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: rgb(var(--accent-rgb) / 0.13);
+}
+
+/* Navy Accent: keeps neutral surfaces while using the icon's navy & whitish-yellow accents. */
+html[data-palette="navy-accent"] {
+  --fg-contrast: rgb(245 243 219);
+  --accent-rgb: 6 52 104;
+  --accent: rgb(var(--accent-rgb));
+  --accent-fg: rgb(245 243 219);
+  --color-accent: rgb(var(--accent-rgb));
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: rgb(var(--accent-rgb) / 0.12);
+}
+html[data-palette="navy-accent"].dark {
+  --fg-contrast: rgb(3 31 64);
+  --accent-rgb: 239 237 207;
+  --accent: rgb(var(--accent-rgb));
+  --accent-fg: rgb(3 31 64);
+  --color-accent: rgb(var(--accent-rgb));
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: rgb(var(--accent-rgb) / 0.14);
+}
+
+/* Mica: subtle wallpaper-tinted translucency (respects active palette!). */
 html[data-material="mica"] {
-  --canvas: rgb(252 253 254 / 0.74);
-  --surface: rgb(255 255 255 / 0.88);
-  --surface-2: rgb(247 248 249 / 0.72);
+  --canvas: rgb(var(--canvas-rgb) / 0.74);
+  --surface: rgb(var(--surface-rgb) / 0.88);
+  --surface-2: rgb(var(--surface-2-rgb) / 0.72);
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
 }
 html[data-material="mica"].dark {
-  --canvas: rgb(24 24 26 / 0.74);
-  --surface: rgb(38 38 40 / 0.84);
-  --surface-2: rgb(46 46 49 / 0.72);
+  --canvas: rgb(var(--canvas-rgb) / 0.74);
+  --surface: rgb(var(--surface-rgb) / 0.84);
+  --surface-2: rgb(var(--surface-2-rgb) / 0.72);
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
@@ -218,19 +315,19 @@ html[data-material="mica"].dark {
 
 /* Acrylic: frosted desktop glass across shell & cards, with adjustable tint (--acrylic-alpha). */
 html[data-material="acrylic"] {
-  --canvas: rgb(250 251 253 / var(--acrylic-alpha, 0.38));
-  --surface: rgb(255 255 255 / 0.62);
-  --surface-2: rgb(255 255 255 / 0.44);
+  --canvas: rgb(var(--canvas-rgb) / var(--acrylic-alpha, 0.38));
+  --surface: rgb(var(--surface-rgb) / 0.64);
+  --surface-2: rgb(var(--surface-2-rgb) / 0.46);
   --hl: rgb(255 255 255 / 0.72);
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
 }
 html[data-material="acrylic"].dark {
-  --canvas: rgb(18 18 22 / var(--acrylic-alpha, 0.42));
-  --surface: rgb(34 35 40 / 0.56);
-  --surface-2: rgb(255 255 255 / 0.07);
-  --hl: rgb(255 255 255 / 0.09);
+  --canvas: rgb(var(--canvas-rgb) / var(--acrylic-alpha, 0.44));
+  --surface: rgb(var(--surface-rgb) / 0.58);
+  --surface-2: rgb(var(--surface-2-rgb) / 0.45);
+  --hl: rgb(255 255 255 / 0.1);
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);

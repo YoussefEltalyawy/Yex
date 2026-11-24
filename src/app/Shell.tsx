@@ -17,10 +17,15 @@ function useThemeSync() {
   const dark = useApp((s) => s.dark);
   const material = useApp((s) => s.material);
   const acrylicTint = useApp((s) => s.acrylicTint);
+  const colorPalette = useApp((s) => s.colorPalette);
 
   useEffect(() => {
     document.documentElement.style.setProperty("--acrylic-alpha", String(acrylicTint));
   }, [acrylicTint]);
+
+  useEffect(() => {
+    document.documentElement.dataset.palette = colorPalette;
+  }, [colorPalette]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);

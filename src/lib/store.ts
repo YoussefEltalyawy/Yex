@@ -8,6 +8,7 @@ export interface Route {
 
 export type ThemePref = "system" | "light" | "dark";
 export type WindowMaterial = "solid" | "mica" | "acrylic";
+export type ColorPalette = "classic" | "yex" | "navy-accent";
 
 function parseHash(): Route {
   const raw = location.hash.replace(/^#\/?/, "");
@@ -34,6 +35,8 @@ interface AppState {
   setMaterial: (m: WindowMaterial) => void;
   acrylicTint: number;
   setAcrylicTint: (v: number) => void;
+  colorPalette: ColorPalette;
+  setColorPalette: (p: ColorPalette) => void;
   /** Force dark caption buttons (e.g. dark focus scenes). */
   chromeDark: boolean;
   /** Global "log a mistake" dialog; lessonId preselects the lesson. */
@@ -93,6 +96,11 @@ export const useApp = create<AppState>((set, get) => ({
     const v = Math.max(0.12, Math.min(0.82, Math.round(acrylicTint * 100) / 100));
     localStorage.setItem("yex-acrylic-tint", String(v));
     set({ acrylicTint: v });
+  },
+  colorPalette: ((localStorage.getItem("yex-palette") as ColorPalette) || "classic"),
+  setColorPalette(colorPalette) {
+    localStorage.setItem("yex-palette", colorPalette);
+    set({ colorPalette });
   },
   chromeDark: false,
   mistakeDialog: null,

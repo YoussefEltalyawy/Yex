@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { backend, isTauri } from "@/lib/backend";
 import { useSetting } from "@/lib/query";
-import { type ThemePref, useApp, type WindowMaterial } from "@/lib/store";
+import { type ColorPalette, type ThemePref, useApp, type WindowMaterial } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import { play, soundPrefs } from "@/lib/sound";
 import { cn } from "@/lib/utils";
@@ -89,6 +89,7 @@ export default function SettingsPage({ params }: PageProps) {
   const theme = useApp((s) => s.theme);
   const material = useApp((s) => s.material);
   const acrylicTint = useApp((s) => s.acrylicTint);
+  const colorPalette = useApp((s) => s.colorPalette);
   const [name, setName] = useSetting("profile.name", "");
   const [draft, setDraft] = useState(name);
   const ts = useTimer((s) => s.settings);
@@ -133,6 +134,28 @@ export default function SettingsPage({ params }: PageProps) {
                   { value: "system", label: "System" },
                   { value: "light", label: "Light" },
                   { value: "dark", label: "Dark" },
+                ]}
+              />
+            </Row>
+            <Row label="Color palette" hint="YEX Navy & Cream uses the deep navy and warm whitish-yellow from the YEX icon">
+              <Segmented<ColorPalette>
+                value={colorPalette}
+                onChange={(p) => useApp.getState().setColorPalette(p)}
+                options={[
+                  { value: "classic", label: "Classic" },
+                  {
+                    value: "yex",
+                    label: (
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="inline-flex size-3 overflow-hidden rounded-full ring-1 ring-black/15">
+                          <span className="w-1/2 bg-[#053261]" />
+                          <span className="w-1/2 bg-[#efedcf]" />
+                        </span>
+                        Navy & Cream
+                      </span>
+                    ),
+                  },
+                  { value: "navy-accent", label: "Navy accent" },
                 ]}
               />
             </Row>
@@ -245,7 +268,7 @@ export default function SettingsPage({ params }: PageProps) {
           </Section>
 
           <div className="flex items-center gap-3 pt-2 text-xs text-fg-4">
-            <img src="/yex.svg" alt="" className="size-6" />
+            <img src="/yex.png" alt="" className="size-6 rounded-[6px]" />
             YEX {info?.version} · made for focused study
           </div>
         </div>

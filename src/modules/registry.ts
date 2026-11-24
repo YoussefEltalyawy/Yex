@@ -87,6 +87,27 @@ const settings: ModuleDef = {
       run: () => useApp.getState().setTheme(useApp.getState().dark ? "light" : "dark"),
     },
     {
+      id: "palette.yex",
+      label: "Color palette: YEX Navy & Cream",
+      group: "App",
+      keywords: "navy cream yellow icon theme palette colors",
+      run: () => useApp.getState().setColorPalette("yex"),
+    },
+    {
+      id: "palette.navy-accent",
+      label: "Color palette: Navy Accent",
+      group: "App",
+      keywords: "navy cream accent palette colors",
+      run: () => useApp.getState().setColorPalette("navy-accent"),
+    },
+    {
+      id: "palette.classic",
+      label: "Color palette: Classic",
+      group: "App",
+      keywords: "classic default palette colors",
+      run: () => useApp.getState().setColorPalette("classic"),
+    },
+    {
       id: "window.acrylic",
       label: "Window style: Acrylic glass",
       group: "App",

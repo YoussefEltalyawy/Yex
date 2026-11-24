@@ -191,7 +191,7 @@ export function Sidebar() {
   return (
     <aside className={cn("flex h-full shrink-0 flex-col transition-[width] duration-200 ease-out", collapsed ? "w-[60px]" : "w-[248px]")}>
       <div className={cn("flex h-10 shrink-0 items-center gap-2.5 px-4", collapsed && "justify-center px-0")}>
-        <img src="/yex.svg" alt="" className="pointer-events-none size-[22px] rounded-[6px]" draggable={false} />
+        <img src="/yex.png" alt="" className="pointer-events-none size-[22px] rounded-[6px]" draggable={false} />
         {!collapsed && <span className="text-[14px] font-semibold tracking-[-0.01em]">YEX</span>}
       </div>
       <div className="space-y-px px-2 pb-3">
