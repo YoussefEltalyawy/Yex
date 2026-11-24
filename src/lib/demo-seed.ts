@@ -321,5 +321,46 @@ export function seedDemo({ create, settings }: { create: Create; settings: Recor
     impact: "win",
   });
 
+  create("journal_entry", {
+    date: d(0),
+    title: "Locked in before tomorrow's Chemistry quiz",
+    mood: "good",
+    energy: 4,
+    highlight: "Finished two clean Pomodoro blocks before noon and ironed out Kirchhoff loop signs.",
+    content: `Started the morning with two uninterrupted 25-minute blocks on **Limits** and **Physics**. Having my mistakes and daily tasks in one quiet place makes it so much easier to start without friction.
+
+> Small daily discipline compounds faster than bursts of motivation.
+
+Tonight's plan is light: review the **iron oxide colours** one more time, pack early, and get 8 hours of sleep before tomorrow's quiz.`,
+    pinned: true,
+  });
+  create("journal_entry", {
+    date: d(-1),
+    title: "Shipping my own tools",
+    mood: "great",
+    energy: 5,
+    highlight: "Replaced my messy Notion + Flocus setup with YEX.",
+    content: `Spent the evening refining **YEX** until it finally felt calm and fast. Every wrong-answered question now goes straight into spaced review instead of rotting in a dead Notion database.`,
+    pinned: true,
+  });
+  create("journal_entry", {
+    date: d(-3),
+    title: "Math trial 2 — 53/60 (88%)",
+    mood: "good",
+    energy: 4,
+    highlight: "Didn't drop a single mark on limits; caught where I rushed a derivative sign.",
+    content: `Walked out of **Math trial 2** feeling composed. All the spaced review on \`sin 3x / x\` and conjugate limits paid off — solved those on autopilot.
+
+Only lost marks on two careless algebra rushes near the end. Logged both mistakes immediately so they never cost me in June.`,
+  });
+  create("journal_entry", {
+    date: d(-8),
+    title: "Long Physics trial day",
+    mood: "steady",
+    energy: 3,
+    highlight: "50/60 on Physics trial 2 despite low sleep.",
+    content: `Tough paper on **Kirchhoff's laws** and internal resistance. Energy dipped halfway through, which is a reminder not to trade sleep for late-night cramming.`,
+  });
+
   settings["seeded"] = true;
 }

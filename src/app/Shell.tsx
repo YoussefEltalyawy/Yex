@@ -54,6 +54,9 @@ function useShortcuts() {
       } else if (mod && e.shiftKey && e.key.toLowerCase() === "m") {
         e.preventDefault();
         useApp.setState({ mistakeDialog: { lessonId: app.route.name === "lesson" ? app.route.params.id : undefined } });
+      } else if (mod && !e.shiftKey && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        navigate("journal");
       } else if (mod && !e.shiftKey && e.key.toLowerCase() === "n") {
         e.preventDefault();
         navigate("tasks", { new: String(Date.now()) });

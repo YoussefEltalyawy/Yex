@@ -163,6 +163,18 @@ export interface Win extends Row {
   impact: WinImpact;
 }
 
+export type JournalMood = "great" | "good" | "steady" | "tired" | "rough";
+
+export interface JournalEntry extends Row {
+  date: string;
+  title: string | null;
+  content: string | null;
+  mood: JournalMood | null;
+  energy: number | null;
+  highlight: string | null;
+  pinned: boolean;
+}
+
 export interface EntityMap {
   subject: Subject;
   chapter: Chapter;
@@ -174,6 +186,7 @@ export interface EntityMap {
   pillar: Pillar;
   goal: Goal;
   win: Win;
+  journal_entry: JournalEntry;
 }
 export type EntityName = keyof EntityMap;
 

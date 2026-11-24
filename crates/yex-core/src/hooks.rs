@@ -18,7 +18,7 @@ fn parse_date(v: &Value) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(v.as_str()?.get(..10)?, "%Y-%m-%d").ok()
 }
 
-pub fn before_write(_conn: &Connection, e: &Entity, data: &mut Map<String, Value>, before: Option<&Map<String, Value>>) -> Result<()> {
+pub fn before_write(conn: &Connection, e: &Entity, data: &mut Map<String, Value>, before: Option<&Map<String, Value>>) -> Result<()> {
     match e.name {
         "task" => {
             if let Some(done) = data.get("done").and_then(Value::as_bool) {
@@ -73,6 +73,30 @@ pub fn before_write(_conn: &Connection, e: &Entity, data: &mut Map<String, Value
         "win" => {
             if before.is_none() && data.get("date").map_or(true, Value::is_null) {
                 data.insert("date".into(), json!(fmt_date(today())));
+            }
+        }
+        "journal_entry" => {
+            if before.is_none() && data.get("date").map_or(true, Value::is_null) {
+                data.insert("date".into(), json!(fmt_date(today())));
+            }
+            if let Some(en) = data.get("energy").and_then(Value::as_i64) {
+                if !(1..=5).contains(&en) {
+                    return invalid("energy must be between 1 and 5");
+                }
+            }
+            if before.is_none() {
+                if let Some(d) = data.get("date").and_then(Value::as_str).and_then(|s| s.get(..10)) {
+                    let existing: Option<String> = conn
+                        .query_row(
+                            "SELECT id FROM journal_entries WHERE date = ?1 AND deleted_at IS NULL LIMIT 1",
+                            [d],
+                            |r| r.get(0),
+                        )
+                        .ok();
+                    if let Some(id) = existing {
+                        return invalid(format!("a journal_entry for {d} already exists (id: {id}); update it instead"));
+                    }
+                }
             }
         }
         _ => {}

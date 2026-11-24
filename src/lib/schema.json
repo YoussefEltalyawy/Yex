@@ -1028,5 +1028,70 @@
         "source": "pillar_id"
       }
     ]
+  },
+  {
+    "name": "journal_entry",
+    "table": "journal_entries",
+    "module": "journal",
+    "doc": "A daily journal / diary page (one per calendar date YYYY-MM-DD). Holds personal reflection alongside the day's automatic activity footprint.",
+    "title_field": "title",
+    "default_order": "-date",
+    "search": [
+      "title",
+      "content",
+      "highlight"
+    ],
+    "fields": [
+      {
+        "name": "date",
+        "kind": "date",
+        "required": true,
+        "doc": "Calendar day (YYYY-MM-DD, unique per live entry)"
+      },
+      {
+        "name": "title",
+        "kind": "text",
+        "required": false,
+        "doc": "Optional headline / chapter title for the day"
+      },
+      {
+        "name": "content",
+        "kind": "long_text",
+        "required": false,
+        "doc": "Free-form journal entry (Markdown, may include images)"
+      },
+      {
+        "name": "mood",
+        "kind": "text",
+        "options": [
+          "great",
+          "good",
+          "steady",
+          "tired",
+          "rough"
+        ],
+        "required": false,
+        "doc": "How the day felt"
+      },
+      {
+        "name": "energy",
+        "kind": "int",
+        "required": false,
+        "doc": "Energy / focus level from 1 to 5"
+      },
+      {
+        "name": "highlight",
+        "kind": "text",
+        "required": false,
+        "doc": "Optional one-line highlight of the day"
+      },
+      {
+        "name": "pinned",
+        "kind": "bool",
+        "required": false,
+        "default": "false",
+        "doc": "Starred / bookmarked day"
+      }
+    ]
   }
 ]

@@ -74,8 +74,9 @@ const TOOLS = [
 
 const SHORTCUTS: [string, string][] = [
   ["Ctrl K", "Search & commands"],
+  ["Ctrl J", "Open today's journal"],
   ["Ctrl N", "New task"],
-  ["Ctrl 1–7", "Jump to Home, Focus, Tasks, Exams, Review, Analytics, Vision"],
+  ["Ctrl 1–8", "Jump to Home, Focus, Tasks, Exams, Review, Analytics, Vision, Journal"],
   ["Ctrl Shift Space", "Start / pause the focus timer"],
   ["Ctrl \\", "Toggle sidebar"],
   ["Alt ← / →", "Back / forward"],

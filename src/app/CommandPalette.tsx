@@ -1,4 +1,4 @@
-import { Award01Icon, Book02Icon, Calendar03Icon, CheckListIcon, Compass01Icon, Note01Icon, Search01Icon, Target02Icon, AlertCircleIcon } from "@hugeicons/core-free-icons";
+import { Award01Icon, Book02Icon, Calendar03Icon, CheckListIcon, Compass01Icon, Note01Icon, QuillWrite01Icon, Search01Icon, Target02Icon, AlertCircleIcon } from "@hugeicons/core-free-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -19,7 +19,7 @@ function useEntitySearch(q: string) {
     queryFn: async (): Promise<Command[]> => {
       const b = backend();
       const opts = { search: q, limit: 6 };
-      const [subjects, chapters, lessons, tasks, exams, mistakes, pillars, goals, wins] = await Promise.all([
+      const [subjects, chapters, lessons, tasks, exams, mistakes, pillars, goals, wins, entries] = await Promise.all([
         b.list("subject", opts),
         b.list("chapter", opts),
         b.list("lesson", opts),
@@ -29,9 +29,11 @@ function useEntitySearch(q: string) {
         b.list("pillar", opts),
         b.list("goal", opts),
         b.list("win", opts),
+        b.list("journal_entry", opts),
       ]);
       return [
         ...subjects.map((s) => ({ id: s.id, label: s.name, lead: <SubjectBadge icon={s.icon} color={s.color} size={18} />, group: "Subjects", run: () => navigate("subject", { id: s.id }) })),
+        ...entries.map((j) => ({ id: j.id, label: j.title || relativeDay(j.date), icon: QuillWrite01Icon, hint: j.date, group: "Journal", run: () => navigate("journal", { date: j.date }) })),
         ...pillars.map((p) => ({ id: p.id, label: p.name, lead: <SubjectBadge icon={p.icon} color={p.color} size={18} />, icon: Compass01Icon, group: "Vision", run: () => navigate("vision", { pillar: p.id, view: "goals" }) })),
         ...goals.map((g) => ({ id: g.id, label: g.title, icon: Target02Icon, hint: g.status === "achieved" ? "Achieved" : undefined, group: "Goals", run: () => navigate("vision", { view: "goals", goal: g.id }) })),
         ...wins.map((w) => ({ id: w.id, label: w.title, icon: Award01Icon, hint: relativeDay(w.date), group: "Wins", run: () => navigate("vision", { view: "wins" }) })),

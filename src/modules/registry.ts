@@ -1,4 +1,4 @@
-import { Analytics01Icon, Award01Icon, Calendar03Icon, CheckListIcon, Compass01Icon, Home01Icon, Timer02Icon, Brain02Icon } from "@hugeicons/core-free-icons";
+import { Analytics01Icon, Award01Icon, Calendar03Icon, CheckListIcon, Compass01Icon, Home01Icon, QuillWrite01Icon, Timer02Icon, Brain02Icon } from "@hugeicons/core-free-icons";
 import { lazy } from "react";
 import type { Command, ModuleDef, NavItem } from "./types";
 import { navigate, useApp } from "@/lib/store";
@@ -64,6 +64,16 @@ const vision: ModuleDef = {
   ],
 };
 
+const journal: ModuleDef = {
+  id: "journal",
+  pages: { journal: lazy(() => import("./journal/JournalPage")) },
+  nav: [{ label: "Journal", icon: QuillWrite01Icon, route: "journal", tint: "rose", order: 7, shortcut: "Ctrl+8" }],
+  commands: [
+    { id: "journal.today", label: "Open today's journal", group: "Create", icon: QuillWrite01Icon, hint: "Ctrl+J", keywords: "diary daily note reflection journey", run: () => navigate("journal") },
+    { id: "journal.timeline", label: "Browse journal timeline", group: "Navigate", icon: QuillWrite01Icon, keywords: "diary history past entries", run: () => navigate("journal", { view: "timeline" }) },
+  ],
+};
+
 const settings: ModuleDef = {
   id: "settings",
   pages: { settings: lazy(() => import("./settings/SettingsPage")) },
@@ -101,7 +111,7 @@ const settings: ModuleDef = {
 };
 
 /** Order here = order in the app. Add new modules (gym, library, …) to this list. */
-export const modules: ModuleDef[] = [home, focus, tasks, exams, study, analytics, vision, settings];
+export const modules: ModuleDef[] = [home, focus, tasks, exams, study, analytics, vision, journal, settings];
 
 export const pages = Object.assign({}, ...modules.map((m) => m.pages)) as ModuleDef["pages"];
 export const navItems: NavItem[] = modules.flatMap((m) => m.nav ?? []).sort((a, b) => a.order - b.order);

@@ -371,6 +371,25 @@ pub static ENTITIES: &[Entity] = &[
         ],
         inherit: &[inh("pillar_id", "goal_id", "pillar_id")],
     },
+    Entity {
+        name: "journal_entry",
+        table: "journal_entries",
+        module: "journal",
+        doc: "A daily journal / diary page (one per calendar date YYYY-MM-DD). Holds personal reflection alongside the day's automatic activity footprint.",
+        title_field: "title",
+        default_order: "-date",
+        search: &["title", "content", "highlight"],
+        fields: &[
+            date("date", "Calendar day (YYYY-MM-DD, unique per live entry)").req(),
+            text("title", "Optional headline / chapter title for the day"),
+            long("content", "Free-form journal entry (Markdown, may include images)"),
+            text("mood", "How the day felt").opts(&["great", "good", "steady", "tired", "rough"]),
+            int("energy", "Energy / focus level from 1 to 5"),
+            text("highlight", "Optional one-line highlight of the day"),
+            boolean("pinned", "Starred / bookmarked day").def("false"),
+        ],
+        inherit: &[],
+    },
 ];
 
 pub fn entity(name: &str) -> crate::Result<&'static Entity> {

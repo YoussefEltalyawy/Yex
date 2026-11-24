@@ -169,3 +169,12 @@ fn vision_pillars_goals_and_wins() {
     assert_eq!(w["pillar_id"], p["id"]);
     assert!(w["date"].is_string());
 }
+
+#[test]
+fn journal_entry_per_day_and_validation() {
+    let c = setup();
+    let j = crud::create(&c, "journal_entry", obj(json!({"date": "2026-11-24", "title": "Clean flow day", "mood": "great", "energy": 5, "content": "Finished physics sheet."}))).unwrap();
+    assert_eq!(j["pinned"], false);
+    assert!(crud::create(&c, "journal_entry", obj(json!({"date": "2026-11-24", "content": "dup"}))).is_err());
+    assert!(crud::create(&c, "journal_entry", obj(json!({"date": "2026-11-23", "energy": 9}))).is_err());
+}

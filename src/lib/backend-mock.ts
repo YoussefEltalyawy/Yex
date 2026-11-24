@@ -128,6 +128,12 @@ export function createMockBackend(): Backend {
       else if (data.status !== "achieved") data.achieved_at = null;
     }
     if (entity === "win" && !before && !data.date) data.date = toDateStr(new Date());
+    if (entity === "journal_entry") {
+      if (!before && !data.date) data.date = toDateStr(new Date());
+      if (!before && data.date && table("journal_entry").some((r) => !r.deleted_at && r.date === data.date)) {
+        throw new Error(`a journal_entry for ${data.date} already exists; update it instead`);
+      }
+    }
   }
 
   function create(entity: string, input: Record<string, unknown>, silent = false): Rec {
