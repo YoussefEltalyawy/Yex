@@ -137,7 +137,7 @@ pub const SUBJECT_ICONS: &[&str] = &[
     "function", "pi", "sigma", "calculator", "ruler", "compass", "triangle", "atom", "magnet", "flash", "microscope", "flask",
     "test-tube", "dna", "leaf", "book", "book-open", "notebook", "quill", "pen", "language", "translate", "arabic", "quran",
     "globe", "landmark", "pyramid", "code", "laptop", "palette", "music", "dumbbell", "brain", "idea", "target", "star",
-    "fire", "coins", "stethoscope", "graduation",
+    "fire", "coins", "stethoscope", "graduation", "mic", "award", "crown", "heart",
 ];
 pub const PROGRESS: &[&str] = &["not_started", "in_progress", "done", "revised"];
 
@@ -303,6 +303,73 @@ pub static ENTITIES: &[Entity] = &[
             text("note", "Optional note"),
         ],
         inherit: &[inh("subject_id", "task_id", "subject_id")],
+    },
+    Entity {
+        name: "pillar",
+        table: "pillars",
+        module: "vision",
+        doc: "A life pillar / identity area in the Vision module (e.g. Articulate & Well-Spoken, Physique, Financial Independence).",
+        title_field: "name",
+        default_order: "position, created_at",
+        search: &["name", "identity"],
+        fields: &[
+            text("name", "Pillar name").req(),
+            text("identity", "First-person identity statement — who I am becoming in this area"),
+            text("icon", "Icon key").opts(SUBJECT_ICONS).def("\"compass\""),
+            text("color", "Color key").opts(SUBJECT_COLORS).def("\"sky\""),
+            real("position", "Sort order (ascending)").def("0"),
+            boolean("archived", "Hidden from active view").def("false"),
+        ],
+        inherit: &[],
+    },
+    Entity {
+        name: "goal",
+        table: "goals",
+        module: "vision",
+        doc: "A life goal, measurable target, or ongoing identity habit inside a life pillar.",
+        title_field: "title",
+        default_order: "status, position, created_at",
+        search: &["title", "why"],
+        fields: &[
+            text("title", "Goal title").req(),
+            reference("pillar_id", "pillar", "Life pillar this goal belongs to").cascade(),
+            long("why", "Why this matters / notes (Markdown)"),
+            text("kind", "Goal type: milestone = steps/outcome, metric = numeric target, habit = ongoing standard")
+                .opts(&["milestone", "metric", "habit"])
+                .def("\"milestone\""),
+            text("status", "State").opts(&["active", "achieved", "paused"]).def("\"active\""),
+            text("horizon", "Time horizon")
+                .opts(&["now", "this_year", "three_years", "someday"])
+                .def("\"this_year\""),
+            real("current_value", "Current numeric progress (metric value or habit check-ins)").def("0"),
+            real("target_value", "Target numeric value (for metric goals)"),
+            text("unit", "Unit label for metric goals (e.g. kg, books, USD, EGP, sessions)"),
+            json("steps", "Array of {id, title, done} sub-milestones").def("[]"),
+            date("target_date", "Optional target date (YYYY-MM-DD)"),
+            datetime("achieved_at", "Timestamp when achieved (set automatically)"),
+            real("position", "Manual sort order").def("0"),
+        ],
+        inherit: &[],
+    },
+    Entity {
+        name: "win",
+        table: "wins",
+        module: "vision",
+        doc: "An accomplishment, milestone, or breakthrough on the personal Wins / Trophy Wall.",
+        title_field: "title",
+        default_order: "-date, -created_at",
+        search: &["title", "notes"],
+        fields: &[
+            text("title", "What was accomplished").req(),
+            long("notes", "Story, reflection, or attached screenshot (Markdown)"),
+            reference("pillar_id", "pillar", "Related life pillar"),
+            reference("goal_id", "goal", "Goal this accomplishment came from"),
+            date("date", "Date of accomplishment (YYYY-MM-DD, defaults to today)").req(),
+            text("impact", "Scale of accomplishment")
+                .opts(&["win", "milestone", "breakthrough"])
+                .def("\"win\""),
+        ],
+        inherit: &[inh("pillar_id", "goal_id", "pillar_id")],
     },
 ];
 

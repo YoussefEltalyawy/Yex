@@ -1,4 +1,4 @@
-import { Analytics01Icon, Calendar03Icon, CheckListIcon, Home01Icon, Timer02Icon, Brain02Icon } from "@hugeicons/core-free-icons";
+import { Analytics01Icon, Award01Icon, Calendar03Icon, CheckListIcon, Compass01Icon, Home01Icon, Timer02Icon, Brain02Icon } from "@hugeicons/core-free-icons";
 import { lazy } from "react";
 import type { Command, ModuleDef, NavItem } from "./types";
 import { navigate, useApp } from "@/lib/store";
@@ -54,6 +54,16 @@ const analytics: ModuleDef = {
   nav: [{ label: "Analytics", icon: Analytics01Icon, route: "analytics", tint: "teal", order: 5, shortcut: "Ctrl+6" }],
 };
 
+const vision: ModuleDef = {
+  id: "vision",
+  pages: { vision: lazy(() => import("./vision/VisionPage")) },
+  nav: [{ label: "Vision", icon: Compass01Icon, route: "vision", tint: "butter", order: 6, shortcut: "Ctrl+7" }],
+  commands: [
+    { id: "vision.goal", label: "New life goal", group: "Create", icon: Compass01Icon, keywords: "vision pillar goal target habit", run: () => navigate("vision", { new: "goal" }) },
+    { id: "vision.win", label: "Log an accomplishment / win", group: "Create", icon: Award01Icon, keywords: "achievement win milestone trophy", run: () => navigate("vision", { view: "wins", new: "win" }) },
+  ],
+};
+
 const settings: ModuleDef = {
   id: "settings",
   pages: { settings: lazy(() => import("./settings/SettingsPage")) },
@@ -91,7 +101,7 @@ const settings: ModuleDef = {
 };
 
 /** Order here = order in the app. Add new modules (gym, library, …) to this list. */
-export const modules: ModuleDef[] = [home, focus, tasks, exams, study, analytics, settings];
+export const modules: ModuleDef[] = [home, focus, tasks, exams, study, analytics, vision, settings];
 
 export const pages = Object.assign({}, ...modules.map((m) => m.pages)) as ModuleDef["pages"];
 export const navItems: NavItem[] = modules.flatMap((m) => m.nav ?? []).sort((a, b) => a.order - b.order);

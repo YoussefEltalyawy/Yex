@@ -183,5 +183,143 @@ export function seedDemo({ create, settings }: { create: Create; settings: Recor
   create("focus_session", { started_at: morning.toISOString(), duration_sec: 1500, mode: "pomodoro", subject_id: subjects.Math });
   create("focus_session", { started_at: new Date(morning.getTime() + 1800_000).toISOString(), duration_sec: 1500, mode: "pomodoro", subject_id: subjects.Physics });
 
+  settings["vision.manifesto"] = `I am building a deliberate life — **calm under pressure, articulate in thought, strong in body, and independent in craft**.
+
+- **Speak with clarity**: pause instead of filling silence; choose exact words in both Arabic and English.
+- **Keep promises to myself**: small daily discipline compounds faster than bursts of motivation.
+- **Create more than I consume**: build real software, master the fundamentals, and own my craft.`;
+
+  const pArticulate = create("pillar", {
+    name: "Articulate & Well-Spoken",
+    identity: "Clear, calm, and persuasive in every room — Arabic and English.",
+    icon: "mic",
+    color: "sky",
+    position: 0,
+  });
+  const pPhysique = create("pillar", {
+    name: "Physique & Energy",
+    identity: "Strong, athletic, disciplined — a body that powers long focus.",
+    icon: "dumbbell",
+    color: "mint",
+    position: 1,
+  });
+  const pFinance = create("pillar", {
+    name: "Craft & Financial Independence",
+    identity: "Build world-class software and earn my own freedom early.",
+    icon: "coins",
+    color: "butter",
+    position: 2,
+  });
+  const pScholar = create("pillar", {
+    name: "Scholar & Mind",
+    identity: "Top Thanaweya Amma finish and deep first-principles thinking.",
+    icon: "graduation",
+    color: "lilac",
+    position: 3,
+  });
+
+  create("goal", {
+    title: "Record 30 unscripted 3-minute talks",
+    pillar_id: pArticulate.id,
+    kind: "metric",
+    horizon: "this_year",
+    current_value: 11,
+    target_value: 30,
+    unit: "talks",
+    why: "Speaking off the cuff trains structure, pacing, and zero filler words.",
+    position: 0,
+  });
+  create("goal", {
+    title: "Read 12 great non-fiction & literature books",
+    pillar_id: pArticulate.id,
+    kind: "metric",
+    horizon: "this_year",
+    current_value: 5,
+    target_value: 12,
+    unit: "books",
+    position: 1,
+  });
+  create("goal", {
+    title: "Reach 12 clean pull-ups & 74 kg lean",
+    pillar_id: pPhysique.id,
+    kind: "metric",
+    horizon: "this_year",
+    current_value: 8,
+    target_value: 12,
+    unit: "pull-ups",
+    position: 0,
+  });
+  create("goal", {
+    title: "Train 4× every week without missing twice",
+    pillar_id: pPhysique.id,
+    kind: "habit",
+    horizon: "now",
+    current_value: 18,
+    unit: "sessions",
+    position: 1,
+  });
+  create("goal", {
+    title: "Save first 150,000 EGP builder reserve",
+    pillar_id: pFinance.id,
+    kind: "metric",
+    horizon: "three_years",
+    current_value: 55000,
+    target_value: 150000,
+    unit: "EGP",
+    position: 0,
+  });
+  create("goal", {
+    title: "Ship YEX desktop + iPhone companion",
+    pillar_id: pFinance.id,
+    kind: "milestone",
+    horizon: "this_year",
+    steps: [
+      { id: "s1", title: "Design & ship YEX Windows app", done: true },
+      { id: "s2", title: "Connect MCP workflow for daily study", done: true },
+      { id: "s3", title: "Add gym & library modules", done: false },
+      { id: "s4", title: "Build iPhone companion sync", done: false },
+    ],
+    position: 1,
+  });
+  create("goal", {
+    title: "Score 96%+ in Thanaweya Amma finals",
+    pillar_id: pScholar.id,
+    kind: "milestone",
+    horizon: "now",
+    steps: [
+      { id: "m1", title: "Log & master every wrong trial question", done: true },
+      { id: "m2", title: "Finish full syllabus first pass before March", done: false },
+      { id: "m3", title: "Complete 15 full timed past papers per subject", done: false },
+    ],
+    position: 0,
+  });
+
+  create("win", {
+    title: "Earned first ~55,000 EGP from software client work",
+    notes: "Proved to myself that code I write from my room has real-world value.",
+    pillar_id: pFinance.id,
+    date: d(-45),
+    impact: "breakthrough",
+  });
+  create("win", {
+    title: "Built YEX — my own native study & life OS",
+    notes: "Replaced Notion + Flocus with a fast, local-first Tauri desktop app tailored to my exact brain.",
+    pillar_id: pFinance.id,
+    date: d(-1),
+    impact: "milestone",
+  });
+  create("win", {
+    title: "88% on Math trial 2 after reviewing every limits mistake",
+    pillar_id: pScholar.id,
+    date: d(-3),
+    impact: "win",
+  });
+  create("win", {
+    title: "Hit 8 strict dead-hang pull-ups",
+    pillar_id: pPhysique.id,
+    date: d(-10),
+    impact: "win",
+  });
+
   settings["seeded"] = true;
 }

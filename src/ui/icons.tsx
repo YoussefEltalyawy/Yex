@@ -1,7 +1,7 @@
 import {
-  AlphabetArabicIcon, Atom02Icon, Book02Icon, BookOpen01Icon, Brain02Icon, Building03Icon, Calculator01Icon, CodeIcon, Coins01Icon, Compass01Icon,
-  Dna01Icon, Dumbbell01Icon, FireIcon, FlashIcon, FunctionIcon, Globe02Icon, IdeaIcon, LanguageSkillIcon, LaptopIcon, Leaf01Icon, Magnet01Icon,
-  MicroscopeIcon, Mortarboard01Icon, MusicNote01Icon, Notebook01Icon, PaintBoardIcon, Pen01Icon, PiIcon, PyramidIcon, Quran01Icon,
+  AlphabetArabicIcon, Atom02Icon, Award01Icon, Book02Icon, BookOpen01Icon, Brain02Icon, Building03Icon, Calculator01Icon, CodeIcon, Coins01Icon, Compass01Icon,
+  CrownIcon, Dna01Icon, Dumbbell01Icon, FireIcon, FlashIcon, FunctionIcon, Globe02Icon, HeartCheckIcon, IdeaIcon, LanguageSkillIcon, LaptopIcon, Leaf01Icon, Magnet01Icon,
+  Mic01Icon, MicroscopeIcon, Mortarboard01Icon, MusicNote01Icon, Notebook01Icon, PaintBoardIcon, Pen01Icon, PiIcon, PyramidIcon, Quran01Icon,
   QuillWrite01Icon, RulerIcon, SigmaIcon, StarIcon, StethoscopeIcon, Target02Icon, TestTube01Icon, TranslateIcon, Triangle01Icon, Chemistry01Icon,
 } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/utils";
@@ -49,6 +49,10 @@ export const SUBJECT_ICONS: Record<string, IconType> = {
   coins: Coins01Icon,
   stethoscope: StethoscopeIcon,
   graduation: Mortarboard01Icon,
+  mic: Mic01Icon,
+  award: Award01Icon,
+  crown: CrownIcon,
+  heart: HeartCheckIcon,
 };
 
 export const subjectIcon = (key: string | null | undefined) => SUBJECT_ICONS[key ?? ""] ?? Book02Icon;

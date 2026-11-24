@@ -123,6 +123,11 @@ export function createMockBackend(): Backend {
     if (entity === "lesson" && "notes" in data && !("notes_updated_at" in data)) data.notes_updated_at = now();
     if (entity === "exam" && data.score != null && !("status" in data) && (!before || before.status === "upcoming")) data.status = "done";
     if (entity === "mistake" && !before && !("next_review_at" in data)) data.next_review_at = toDateStr(addDays(new Date(), 1));
+    if (entity === "goal" && typeof data.status === "string") {
+      if (data.status === "achieved" && before?.status !== "achieved" && !("achieved_at" in data)) data.achieved_at = now();
+      else if (data.status !== "achieved") data.achieved_at = null;
+    }
+    if (entity === "win" && !before && !data.date) data.date = toDateStr(new Date());
   }
 
   function create(entity: string, input: Record<string, unknown>, silent = false): Rec {

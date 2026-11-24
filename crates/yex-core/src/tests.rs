@@ -156,3 +156,16 @@ fn mcq_and_essay_mistakes() {
     assert_eq!(e["key_points"].as_array().unwrap().len(), 2);
     assert_eq!(e["max_marks"], 4.0);
 }
+
+#[test]
+fn vision_pillars_goals_and_wins() {
+    let c = setup();
+    let p = crud::create(&c, "pillar", obj(json!({"name": "Articulate & Well-Spoken", "identity": "Calm, clear, persuasive", "icon": "mic", "color": "sky"}))).unwrap();
+    let g = crud::create(&c, "goal", obj(json!({"title": "Record 20 unscripted talks", "pillar_id": p["id"], "kind": "metric", "current_value": 5, "target_value": 20, "unit": "talks"}))).unwrap();
+    assert_eq!(g["status"], "active");
+    let g2 = crud::update(&c, "goal", g["id"].as_str().unwrap(), obj(json!({"status": "achieved"}))).unwrap();
+    assert!(g2["achieved_at"].is_string());
+    let w = crud::create(&c, "win", obj(json!({"title": "Shipped YEX v1", "goal_id": g["id"], "impact": "breakthrough"}))).unwrap();
+    assert_eq!(w["pillar_id"], p["id"]);
+    assert!(w["date"].is_string());
+}

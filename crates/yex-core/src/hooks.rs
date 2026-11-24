@@ -60,6 +60,21 @@ pub fn before_write(_conn: &Connection, e: &Entity, data: &mut Map<String, Value
                 data.insert("next_review_at".into(), json!(fmt_date(today() + Duration::days(1))));
             }
         }
+        "goal" => {
+            if let Some(st) = data.get("status").and_then(Value::as_str) {
+                let was_achieved = before.and_then(|b| b.get("status")).and_then(Value::as_str) == Some("achieved");
+                if st == "achieved" && !was_achieved && !data.contains_key("achieved_at") {
+                    data.insert("achieved_at".into(), json!(now_iso()));
+                } else if st != "achieved" {
+                    data.insert("achieved_at".into(), Value::Null);
+                }
+            }
+        }
+        "win" => {
+            if before.is_none() && data.get("date").map_or(true, Value::is_null) {
+                data.insert("date".into(), json!(fmt_date(today())));
+            }
+        }
         _ => {}
     }
     Ok(())

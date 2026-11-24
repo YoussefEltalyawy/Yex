@@ -59,7 +59,11 @@
           "fire",
           "coins",
           "stethoscope",
-          "graduation"
+          "graduation",
+          "mic",
+          "award",
+          "crown",
+          "heart"
         ],
         "required": false,
         "default": "\"book\"",
@@ -731,6 +735,297 @@
         "target": "subject_id",
         "via": "task_id",
         "source": "subject_id"
+      }
+    ]
+  },
+  {
+    "name": "pillar",
+    "table": "pillars",
+    "module": "vision",
+    "doc": "A life pillar / identity area in the Vision module (e.g. Articulate & Well-Spoken, Physique, Financial Independence).",
+    "title_field": "name",
+    "default_order": "position, created_at",
+    "search": [
+      "name",
+      "identity"
+    ],
+    "fields": [
+      {
+        "name": "name",
+        "kind": "text",
+        "required": true,
+        "doc": "Pillar name"
+      },
+      {
+        "name": "identity",
+        "kind": "text",
+        "required": false,
+        "doc": "First-person identity statement — who I am becoming in this area"
+      },
+      {
+        "name": "icon",
+        "kind": "text",
+        "options": [
+          "function",
+          "pi",
+          "sigma",
+          "calculator",
+          "ruler",
+          "compass",
+          "triangle",
+          "atom",
+          "magnet",
+          "flash",
+          "microscope",
+          "flask",
+          "test-tube",
+          "dna",
+          "leaf",
+          "book",
+          "book-open",
+          "notebook",
+          "quill",
+          "pen",
+          "language",
+          "translate",
+          "arabic",
+          "quran",
+          "globe",
+          "landmark",
+          "pyramid",
+          "code",
+          "laptop",
+          "palette",
+          "music",
+          "dumbbell",
+          "brain",
+          "idea",
+          "target",
+          "star",
+          "fire",
+          "coins",
+          "stethoscope",
+          "graduation",
+          "mic",
+          "award",
+          "crown",
+          "heart"
+        ],
+        "required": false,
+        "default": "\"compass\"",
+        "doc": "Icon key"
+      },
+      {
+        "name": "color",
+        "kind": "text",
+        "options": [
+          "sky",
+          "mint",
+          "butter",
+          "peach",
+          "lilac",
+          "rose",
+          "sand",
+          "teal"
+        ],
+        "required": false,
+        "default": "\"sky\"",
+        "doc": "Color key"
+      },
+      {
+        "name": "position",
+        "kind": "real",
+        "required": false,
+        "default": "0",
+        "doc": "Sort order (ascending)"
+      },
+      {
+        "name": "archived",
+        "kind": "bool",
+        "required": false,
+        "default": "false",
+        "doc": "Hidden from active view"
+      }
+    ]
+  },
+  {
+    "name": "goal",
+    "table": "goals",
+    "module": "vision",
+    "doc": "A life goal, measurable target, or ongoing identity habit inside a life pillar.",
+    "title_field": "title",
+    "default_order": "status, position, created_at",
+    "search": [
+      "title",
+      "why"
+    ],
+    "fields": [
+      {
+        "name": "title",
+        "kind": "text",
+        "required": true,
+        "doc": "Goal title"
+      },
+      {
+        "name": "pillar_id",
+        "kind": "ref",
+        "refs": "pillar",
+        "required": false,
+        "cascade": true,
+        "doc": "Life pillar this goal belongs to"
+      },
+      {
+        "name": "why",
+        "kind": "long_text",
+        "required": false,
+        "doc": "Why this matters / notes (Markdown)"
+      },
+      {
+        "name": "kind",
+        "kind": "text",
+        "options": [
+          "milestone",
+          "metric",
+          "habit"
+        ],
+        "required": false,
+        "default": "\"milestone\"",
+        "doc": "Goal type: milestone = steps/outcome, metric = numeric target, habit = ongoing standard"
+      },
+      {
+        "name": "status",
+        "kind": "text",
+        "options": [
+          "active",
+          "achieved",
+          "paused"
+        ],
+        "required": false,
+        "default": "\"active\"",
+        "doc": "State"
+      },
+      {
+        "name": "horizon",
+        "kind": "text",
+        "options": [
+          "now",
+          "this_year",
+          "three_years",
+          "someday"
+        ],
+        "required": false,
+        "default": "\"this_year\"",
+        "doc": "Time horizon"
+      },
+      {
+        "name": "current_value",
+        "kind": "real",
+        "required": false,
+        "default": "0",
+        "doc": "Current numeric progress (metric value or habit check-ins)"
+      },
+      {
+        "name": "target_value",
+        "kind": "real",
+        "required": false,
+        "doc": "Target numeric value (for metric goals)"
+      },
+      {
+        "name": "unit",
+        "kind": "text",
+        "required": false,
+        "doc": "Unit label for metric goals (e.g. kg, books, USD, EGP, sessions)"
+      },
+      {
+        "name": "steps",
+        "kind": "json",
+        "required": false,
+        "default": "[]",
+        "doc": "Array of {id, title, done} sub-milestones"
+      },
+      {
+        "name": "target_date",
+        "kind": "date",
+        "required": false,
+        "doc": "Optional target date (YYYY-MM-DD)"
+      },
+      {
+        "name": "achieved_at",
+        "kind": "date_time",
+        "required": false,
+        "doc": "Timestamp when achieved (set automatically)"
+      },
+      {
+        "name": "position",
+        "kind": "real",
+        "required": false,
+        "default": "0",
+        "doc": "Manual sort order"
+      }
+    ]
+  },
+  {
+    "name": "win",
+    "table": "wins",
+    "module": "vision",
+    "doc": "An accomplishment, milestone, or breakthrough on the personal Wins / Trophy Wall.",
+    "title_field": "title",
+    "default_order": "-date, -created_at",
+    "search": [
+      "title",
+      "notes"
+    ],
+    "fields": [
+      {
+        "name": "title",
+        "kind": "text",
+        "required": true,
+        "doc": "What was accomplished"
+      },
+      {
+        "name": "notes",
+        "kind": "long_text",
+        "required": false,
+        "doc": "Story, reflection, or attached screenshot (Markdown)"
+      },
+      {
+        "name": "pillar_id",
+        "kind": "ref",
+        "refs": "pillar",
+        "required": false,
+        "doc": "Related life pillar"
+      },
+      {
+        "name": "goal_id",
+        "kind": "ref",
+        "refs": "goal",
+        "required": false,
+        "doc": "Goal this accomplishment came from"
+      },
+      {
+        "name": "date",
+        "kind": "date",
+        "required": true,
+        "doc": "Date of accomplishment (YYYY-MM-DD, defaults to today)"
+      },
+      {
+        "name": "impact",
+        "kind": "text",
+        "options": [
+          "win",
+          "milestone",
+          "breakthrough"
+        ],
+        "required": false,
+        "default": "\"win\"",
+        "doc": "Scale of accomplishment"
+      }
+    ],
+    "inherit": [
+      {
+        "target": "pillar_id",
+        "via": "goal_id",
+        "source": "pillar_id"
       }
     ]
   }

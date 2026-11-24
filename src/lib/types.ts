@@ -117,6 +117,52 @@ export interface FocusSession extends Row {
   note: string | null;
 }
 
+export interface Pillar extends Row {
+  name: string;
+  identity: string | null;
+  icon: string;
+  color: SubjectColor;
+  position: number;
+  archived: boolean;
+}
+
+export type GoalKind = "milestone" | "metric" | "habit";
+export type GoalStatus = "active" | "achieved" | "paused";
+export type GoalHorizon = "now" | "this_year" | "three_years" | "someday";
+
+export interface GoalStep {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
+export interface Goal extends Row {
+  title: string;
+  pillar_id: Id | null;
+  why: string | null;
+  kind: GoalKind;
+  status: GoalStatus;
+  horizon: GoalHorizon;
+  current_value: number;
+  target_value: number | null;
+  unit: string | null;
+  steps: GoalStep[];
+  target_date: string | null;
+  achieved_at: string | null;
+  position: number;
+}
+
+export type WinImpact = "win" | "milestone" | "breakthrough";
+
+export interface Win extends Row {
+  title: string;
+  notes: string | null;
+  pillar_id: Id | null;
+  goal_id: Id | null;
+  date: string;
+  impact: WinImpact;
+}
+
 export interface EntityMap {
   subject: Subject;
   chapter: Chapter;
@@ -125,6 +171,9 @@ export interface EntityMap {
   task: Task;
   exam: Exam;
   focus_session: FocusSession;
+  pillar: Pillar;
+  goal: Goal;
+  win: Win;
 }
 export type EntityName = keyof EntityMap;
 
