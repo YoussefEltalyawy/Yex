@@ -14,6 +14,7 @@ import { TaskRow } from "@/modules/tasks/TaskRow";
 import { Button, Icon } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
 import { Odometer, useCountUp } from "@/ui/Motion";
+import { Countdown } from "./Countdown";
 import { quoteOfTheDay } from "./quotes";
 
 /** Craft "doc card": white, 16px radius, whisper shadow + white inner edge. */
@@ -186,7 +187,9 @@ export default function HomePage(_: PageProps) {
           <Clock />
         </header>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <Countdown />
+
+        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <DocCard>
             <CardTitle
               sub={tasks.length > 0 && `${done.length} of ${tasks.length}${plannedMin ? ` · ${fmtMinutes(plannedMin)} planned` : ""}`}

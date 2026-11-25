@@ -1,4 +1,4 @@
-import { AiMagicIcon, Copy01Icon, Folder01Icon, KeyboardIcon, PaintBoardIcon, Tick02Icon, UserIcon, Database01Icon, Timer02Icon, VolumeHighIcon } from "@hugeicons/core-free-icons";
+import { AiMagicIcon, Calendar03Icon, Copy01Icon, Folder01Icon, KeyboardIcon, PaintBoardIcon, Tick02Icon, UserIcon, Database01Icon, Timer02Icon, VolumeHighIcon } from "@hugeicons/core-free-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
@@ -11,7 +11,9 @@ import { cn } from "@/lib/utils";
 import { DEFAULT_SETTINGS, timer, useTimer } from "@/modules/focus/timer";
 import type { PageProps } from "@/modules/types";
 import { Button, Card, Icon, type IconType, Input, Kbd } from "@/ui/core";
-import { Segmented } from "@/ui/overlay";
+import { DatePicker, Segmented } from "@/ui/overlay";
+import { parseDate } from "@/lib/dates";
+import { DEFAULT_EXAM_DATE, DEFAULT_START_DATE } from "@/modules/home/Countdown";
 
 function Section({ id, icon, title, desc, children }: { id: string; icon: IconType; title: string; desc?: string; children: React.ReactNode }) {
   return (
@@ -85,6 +87,25 @@ const SHORTCUTS: [string, string][] = [
   ["Ctrl Enter", "Save a mistake"],
 ];
 
+const fmtDate = (s: string) => parseDate(s).toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
+
+function ThanaweyaSection() {
+  const [examDate, setExamDate] = useSetting("thanaweya.exam_date", DEFAULT_EXAM_DATE);
+  const [startDate, setStartDate] = useSetting("thanaweya.start_date", DEFAULT_START_DATE);
+  const row = (value: string, onChange: (v: string) => void) => (
+    <DatePicker value={value} onChange={(d) => d && onChange(d)} allowClear={false} className="h-8 rounded-lg px-2.5 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-stroke)]">
+      <Icon icon={Calendar03Icon} size={14} className="text-fg-3" />
+      {fmtDate(value)}
+    </DatePicker>
+  );
+  return (
+    <Section id="thanaweya" icon={Calendar03Icon} title="Thanaweya Amma countdown" desc="The countdown card on Home — the night sky brightens toward dawn as the exam nears.">
+      <Row label="Journey start" hint="When the road began — used for the progress bar">{row(startDate, setStartDate)}</Row>
+      <Row label="First exam" hint="The day it all ends — the countdown counts down to this">{row(examDate, setExamDate)}</Row>
+    </Section>
+  );
+}
+
 export default function SettingsPage({ params }: PageProps) {
   const theme = useApp((s) => s.theme);
   const material = useApp((s) => s.material);
@@ -124,6 +145,8 @@ export default function SettingsPage({ params }: PageProps) {
               <Input className="w-56" placeholder="e.g. Youssef" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={() => draft !== name && setName(draft.trim())} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
             </Row>
           </Section>
+
+          <ThanaweyaSection />
 
           <Section id="appearance" icon={PaintBoardIcon} title="Appearance">
             <Row label="Theme" hint="System follows Windows' light/dark setting">
