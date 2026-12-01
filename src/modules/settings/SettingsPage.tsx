@@ -1,4 +1,4 @@
-import { AiMagicIcon, Calendar03Icon, Copy01Icon, Folder01Icon, KeyboardIcon, PaintBoardIcon, Tick02Icon, UserIcon, Database01Icon, Timer02Icon, VolumeHighIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, AiMagicIcon, Calendar03Icon, Copy01Icon, Folder01Icon, KeyboardIcon, MinusSignIcon, PaintBoardIcon, Tick02Icon, UserIcon, Database01Icon, Timer02Icon, VolumeHighIcon } from "@hugeicons/core-free-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
@@ -78,6 +78,8 @@ const SHORTCUTS: [string, string][] = [
   ["Ctrl K", "Search & commands"],
   ["Ctrl J", "Open today's journal"],
   ["Ctrl N", "New task"],
+  ["Ctrl + / −", "Zoom the interface in / out"],
+  ["Ctrl 0", "Reset interface size"],
   ["Ctrl 1–8", "Jump to Home, Focus, Tasks, Exams, Review, Analytics, Vision, Journal"],
   ["Ctrl Shift Space", "Start / pause the focus timer"],
   ["Ctrl \\", "Toggle sidebar"],
@@ -111,6 +113,7 @@ export default function SettingsPage({ params }: PageProps) {
   const material = useApp((s) => s.material);
   const acrylicTint = useApp((s) => s.acrylicTint);
   const colorPalette = useApp((s) => s.colorPalette);
+  const zoom = useApp((s) => s.zoom);
   const [name, setName] = useSetting("profile.name", "");
   const [draft, setDraft] = useState(name);
   const ts = useTimer((s) => s.settings);
@@ -181,6 +184,16 @@ export default function SettingsPage({ params }: PageProps) {
                   { value: "navy-accent", label: "Navy accent" },
                 ]}
               />
+            </Row>
+            <Row label="Interface size" hint="Zoom the whole app — Ctrl + / Ctrl − / Ctrl 0 to reset">
+              <Button size="sm" variant="outline" icon={MinusSignIcon} aria-label="Zoom out" onClick={() => useApp.getState().setZoom(zoom - 0.05)} />
+              <span className="w-12 text-center text-sm font-medium tabular">{Math.round(zoom * 100)}%</span>
+              <Button size="sm" variant="outline" icon={Add01Icon} aria-label="Zoom in" onClick={() => useApp.getState().setZoom(zoom + 0.05)} />
+              {zoom !== 1 && (
+                <Button size="sm" variant="ghost" onClick={() => useApp.getState().setZoom(1)}>
+                  Reset
+                </Button>
+              )}
             </Row>
             <Row label="Window style" hint="Acrylic blurs what's behind the window into frosted glass; Mica tints softly from your desktop wallpaper">
               <Segmented<WindowMaterial>

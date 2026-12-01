@@ -37,6 +37,8 @@ interface AppState {
   setAcrylicTint: (v: number) => void;
   colorPalette: ColorPalette;
   setColorPalette: (p: ColorPalette) => void;
+  zoom: number;
+  setZoom: (z: number) => void;
   /** Force dark caption buttons (e.g. dark focus scenes). */
   chromeDark: boolean;
   /** Global "log a mistake" dialog; lessonId preselects the lesson. */
@@ -101,6 +103,12 @@ export const useApp = create<AppState>((set, get) => ({
   setColorPalette(colorPalette) {
     localStorage.setItem("yex-palette", colorPalette);
     set({ colorPalette });
+  },
+  zoom: Number(localStorage.getItem("yex-zoom") || "1"),
+  setZoom(z) {
+    const v = Math.max(0.7, Math.min(1.75, Math.round(z * 20) / 20));
+    localStorage.setItem("yex-zoom", String(v));
+    set({ zoom: v });
   },
   chromeDark: false,
   mistakeDialog: null,

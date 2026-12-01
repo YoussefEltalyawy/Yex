@@ -18,6 +18,11 @@ function useThemeSync() {
   const material = useApp((s) => s.material);
   const acrylicTint = useApp((s) => s.acrylicTint);
   const colorPalette = useApp((s) => s.colorPalette);
+  const zoom = useApp((s) => s.zoom);
+
+  useEffect(() => {
+    document.documentElement.style.zoom = zoom === 1 ? "" : String(zoom);
+  }, [zoom]);
 
   useEffect(() => {
     document.documentElement.style.setProperty("--acrylic-alpha", String(acrylicTint));
@@ -65,6 +70,15 @@ function useShortcuts() {
       } else if (mod && !e.shiftKey && e.key.toLowerCase() === "n") {
         e.preventDefault();
         navigate("tasks", { new: String(Date.now()) });
+      } else if (mod && (e.code === "Equal" || e.code === "NumpadAdd")) {
+        e.preventDefault();
+        app.setZoom(app.zoom + 0.05);
+      } else if (mod && (e.code === "Minus" || e.code === "NumpadSubtract")) {
+        e.preventDefault();
+        app.setZoom(app.zoom - 0.05);
+      } else if (mod && (e.code === "Digit0" || e.code === "Numpad0")) {
+        e.preventDefault();
+        app.setZoom(1);
       } else if (mod && /^[1-9]$/.test(e.key) && navItems[Number(e.key) - 1]) {
         e.preventDefault();
         navigate(navItems[Number(e.key) - 1].route);

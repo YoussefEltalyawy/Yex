@@ -34,6 +34,7 @@ export function ChoiceList({
   revealed,
   onPick,
   size = "md",
+  wide,
 }: {
   choices: string[];
   correct: number | null;
@@ -41,6 +42,8 @@ export function ChoiceList({
   revealed: boolean;
   onPick?: (i: number) => void;
   size?: "md" | "lg";
+  /** Lay choices out in two columns on wide screens (used in the review session). */
+  wide?: boolean;
 }) {
   const lettersOnly = choices.every((c) => !c.trim());
   const state = (i: number) => (!revealed ? "idle" : i === correct ? "correct" : i === mine ? "wrong" : "dim");
@@ -68,7 +71,7 @@ export function ChoiceList({
       </div>
     );
   return (
-    <div className={size === "lg" ? "space-y-2" : "space-y-1"}>
+    <div className={wide ? "grid gap-2 xl:grid-cols-2" : size === "lg" ? "space-y-2" : "space-y-1"}>
       {choices.map((c, i) => {
         const st = state(i);
         return (

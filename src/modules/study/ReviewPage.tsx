@@ -140,7 +140,7 @@ export default function ReviewPage({ params }: PageProps) {
         }
       />
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex min-h-full max-w-[720px] flex-col px-8 pb-16 pt-6">
+        <div className="flex min-h-full w-full flex-col px-10 pb-16 pt-6">
           {!isLoading && queue && queue.length === 0 && (
             <Empty
               className="my-auto"
@@ -185,7 +185,7 @@ export default function ReviewPage({ params }: PageProps) {
                   <Markdown source={m.question} compact={false} />
                   {m.format === "mcq" && m.choices.length > 0 && (
                     <div className="mt-5">
-                      <ChoiceList choices={m.choices} correct={m.correct_choice} mine={interactiveMcq ? picked : m.my_choice} revealed={revealed} onPick={interactiveMcq ? pick : undefined} size="lg" />
+                      <ChoiceList choices={m.choices} correct={m.correct_choice} mine={interactiveMcq ? picked : m.my_choice} revealed={revealed} onPick={interactiveMcq ? pick : undefined} size="lg" wide />
                       {!revealed && interactiveMcq && <div className="mt-3 text-xs text-fg-4">Pick an answer — click or press {m.choices.map((_, i) => letter(i)).join(" / ")}</div>}
                     </div>
                   )}
@@ -274,7 +274,7 @@ export default function ReviewPage({ params }: PageProps) {
               </article>
               {revealed && (
                 <>
-                  <div className="anim-rise mt-5 grid grid-cols-4 gap-2">
+                  <div className="anim-rise mx-auto mt-5 grid w-full max-w-[920px] grid-cols-4 gap-2">
                     {GRADES.map(({ g, label, key, cls }) => (
                       <button
                         key={g}
