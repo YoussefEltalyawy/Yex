@@ -3,6 +3,7 @@ import { backend, isTauri } from "@/lib/backend";
 import { invalidateAll } from "@/lib/query";
 import { navigate, useApp } from "@/lib/store";
 import { TimerEngine } from "@/modules/focus/hooks";
+import { initFocusStateSync, useFocusRemote } from "@/modules/focus/remote";
 import { timer } from "@/modules/focus/timer";
 import { navItems, pages } from "@/modules/registry";
 import { MistakeEditor } from "@/modules/study/mistakes";
@@ -121,7 +122,9 @@ export function Shell() {
   const mistakeDialog = useApp((s) => s.mistakeDialog);
   useThemeSync();
   useShortcuts();
+  useFocusRemote();
   useEffect(() => backend().onExternalChange(invalidateAll), []);
+  useEffect(() => initFocusStateSync(), []);
   // Block the browser context menu except in editable fields (native-app feel).
   useEffect(() => {
     const h = (e: MouseEvent) => !(e.target as HTMLElement).closest("input, textarea, [contenteditable='true'], .selectable") && e.preventDefault();

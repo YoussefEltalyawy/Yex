@@ -71,6 +71,7 @@ const TOOLS = [
   ["yex_create / yex_bulk_create", "Add anything — e.g. a whole chapter's lessons in one go"],
   ["yex_update / yex_delete / yex_restore", "Edit or (soft) delete with undo"],
   ["yex_review_mistake", "Grade a spaced-review card"],
+  ["yex_focus_start / yex_focus_control / yex_focus_status", "Remote-control the focus timer — start a stopwatch session linked to a task, pause, finish, inspect"],
   ["yex_settings_get / yex_settings_set", "Read or change app settings"],
 ];
 

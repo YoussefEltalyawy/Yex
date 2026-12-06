@@ -14,7 +14,10 @@ from the parent when omitted, and mistakes support spaced review via yex_review_
 the dashboard; exams are dated quizzes/trials; focus_session rows log timer sessions. Vision module: `pillar` (life identity areas like Physique, Articulate, Financial Independence), `goal` (milestone/metric/habit goals inside pillars), `win` (accomplishments & achievements on the Trophy Wall), and `vision.manifesto` setting (Markdown personal manifesto via yex_settings_get/yex_settings_set). Journal module: `journal_entry` stores one daily diary entry per `date` (YYYY-MM-DD) with `title`, `content` (Markdown), `mood`, `energy` (1-5), `highlight`, and `pinned`. Dates are YYYY-MM-DD (local), datetimes \
 RFC3339. Deletes are soft (cascade to children) and can be undone with yex_restore. Call yex_schema first to learn the exact \
 fields, options and defaults of each entity; yex_overview gives today's date and what matters now. The desktop app shares \
-this database and reflects changes live.";
+this database and reflects changes live. The app's focus timer can be remote-controlled: when the user asks to start a focus \
+session, call yex_focus_start (no mode needed — it defaults to stopwatch, a free-running timer; pass task_id/subject_id to link \
+the session), steer it with yex_focus_control (pause/resume/finish/reset), retarget it with yex_focus_set_task, and check \
+yex_focus_status for live elapsed time. The app must be open; commands execute within a couple of seconds.";
 
 pub struct Server {
     conn: std::result::Result<Connection, String>,
@@ -156,7 +159,64 @@ pub fn tools() -> Vec<Value> {
             json!({"key": {"type": "string"}, "value": {"description": "Any JSON value"}}),
             &["key", "value"],
         ),
+        tool(
+            "yex_focus_start",
+            "Start (or resume) the focus timer in the YEX desktop app — the app must be open. When the user just says 'start a session' use the default: stopwatch mode, which simply counts up until finished. Only pass another mode when the user asks for it. Optionally link the session to a task and/or subject (find ids with yex_list/yex_find). Confirm afterwards with yex_focus_status.",
+            json!({
+                "mode": {"type": "string", "enum": ["pomodoro", "countdown", "stopwatch", "flow"], "description": "Timer mode. Default: stopwatch. Only applied when the timer is idle — never interrupts a running session."},
+                "task_id": {"type": "string", "description": "Task row id to focus on"},
+                "subject_id": {"type": "string", "description": "Subject row id"},
+            }),
+            &[],
+        ),
+        tool(
+            "yex_focus_control",
+            "Control the current focus session in the desktop app: 'pause', 'resume', 'finish' (end now and log the time as a focus_session), or 'reset' (stop without logging).",
+            json!({"action": {"type": "string", "enum": ["pause", "resume", "finish", "reset"]}}),
+            &["action"],
+        ),
+        tool(
+            "yex_focus_set_task",
+            "Set the task/subject linked to the current focus session (works while idle or running). Pass neither to clear the link.",
+            json!({
+                "task_id": {"type": "string", "description": "Task row id"},
+                "subject_id": {"type": "string", "description": "Subject row id"},
+            }),
+            &[],
+        ),
+        tool(
+            "yex_focus_status",
+            "Live state of the focus timer in the desktop app: status (idle/running/paused), mode, phase, elapsed_sec computed to now, linked task/subject ids. If the app hasn't reported yet it is probably not open — commands queue up but only execute while the app is running.",
+            json!({}),
+            &[],
+        ),
     ]
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// Drop a command into the `focus.command` setting; the desktop app picks it up through its
+/// database watcher within a second or two, executes it against the live timer and clears it.
+fn queue_focus_command(c: &Connection, action: &str, extra: Map<String, Value>) -> Result<Value> {
+    let mut cmd = Map::new();
+    cmd.insert("id".into(), json!(format!("{:x}-{:x}", now_ms(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0))));
+    cmd.insert("at".into(), json!(now_ms()));
+    cmd.insert("action".into(), json!(action));
+    for (k, v) in extra {
+        cmd.insert(k, v);
+    }
+    let v = Value::Object(cmd);
+    crud::set_setting(c, "focus.command", &v)?;
+    Ok(json!({
+        "queued": true,
+        "command": v,
+        "note": "The desktop app executes queued commands within a couple of seconds while it's open. Verify with yex_focus_status.",
+    }))
 }
 
 impl Server {
@@ -296,6 +356,42 @@ impl Server {
                 crud::set_setting(c, k, v)?;
                 json!({"key": k, "value": v})
             }
+            "yex_focus_start" => {
+                let mut extra = Map::new();
+                for k in ["mode", "task_id", "subject_id"] {
+                    if let Some(v) = a.get(k) {
+                        if !v.is_null() {
+                            extra.insert(k.into(), v.clone());
+                        }
+                    }
+                }
+                // Default session type is the stopwatch: a free-running timer the user ends when done.
+                if !extra.contains_key("mode") {
+                    extra.insert("mode".into(), json!("stopwatch"));
+                }
+                queue_focus_command(c, "start", extra)?
+            }
+            "yex_focus_control" => queue_focus_command(c, str_arg(a, "action")?, Map::new())?,
+            "yex_focus_set_task" => {
+                let mut extra = Map::new();
+                extra.insert("task_id".into(), a.get("task_id").cloned().unwrap_or(Value::Null));
+                extra.insert("subject_id".into(), a.get("subject_id").cloned().unwrap_or(Value::Null));
+                queue_focus_command(c, "set_task", extra)?
+            }
+            "yex_focus_status" => match crud::get_setting(c, "focus.state")? {
+                None => json!({"status": "unknown", "note": "The desktop app hasn't reported its timer state yet — make sure YEX is open, then try again."}),
+                Some(mut v) => {
+                    let acc = v["accumulated"].as_f64().unwrap_or(0.0);
+                    let run_start = v["run_started_at"].as_u64().unwrap_or(0);
+                    let elapsed = if v["status"].as_str() == Some("running") && run_start > 0 {
+                        acc + now_ms().saturating_sub(run_start) as f64 / 1000.0
+                    } else {
+                        acc
+                    };
+                    v["elapsed_sec"] = json!((elapsed * 10.0).round() / 10.0);
+                    v
+                }
+            },
             other => bail!("unknown tool '{other}'"),
         })
     }
