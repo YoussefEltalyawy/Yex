@@ -58,7 +58,7 @@ export function useFocusRemote() {
   useEffect(() => {
     if (!cmd || typeof cmd !== "object" || !cmd.id || processed.current === cmd.id) return;
     processed.current = cmd.id;
-    if (typeof cmd.at === "number" && Date.now() - cmd.at <= STALE_MS) {
+    if (typeof cmd.at === "number" && Math.abs(Date.now() - cmd.at) <= STALE_MS) {
       try {
         execute(cmd);
       } catch {

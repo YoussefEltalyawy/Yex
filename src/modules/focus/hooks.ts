@@ -28,6 +28,7 @@ export function TimerEngine() {
   useEffect(() => {
     if (status !== "running") return;
     const id = setInterval(() => {
+      timer.syncWallClock();
       const s = useTimer.getState();
       if (s.status === "running" && elapsedSeconds(s) >= targetSeconds(s)) timer.complete();
     }, 500);

@@ -42,6 +42,7 @@ interface TimerState {
   phase: Phase;
   status: Status;
   runStartedAt: number | null;
+  runMonoAt: number | null;
   accumulated: number;
   sessionStartedAt: string | null;
   taskId: Id | null;
@@ -53,21 +54,36 @@ interface TimerState {
 const KEY = "yex-timer";
 const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<TimerState> | null;
 
-export const useTimer = create<TimerState>(() => ({
-  mode: "pomodoro",
-  phase: "focus",
-  status: "idle",
-  runStartedAt: null,
-  accumulated: 0,
-  sessionStartedAt: null,
-  taskId: null,
-  subjectId: null,
-  cycle: 0,
-  ...saved,
-  settings: { ...DEFAULT_SETTINGS, ...saved?.settings },
-}));
+function initialState(): TimerState {
+  const base: TimerState = {
+    mode: "pomodoro",
+    phase: "focus",
+    status: "idle",
+    runStartedAt: null,
+    runMonoAt: null,
+    accumulated: 0,
+    sessionStartedAt: null,
+    taskId: null,
+    subjectId: null,
+    cycle: 0,
+    settings: { ...DEFAULT_SETTINGS, ...saved?.settings },
+  };
+  if (!saved) return base;
+  const { runMonoAt: _ignored, ...rest } = saved as Partial<TimerState> & { runMonoAt?: number | null };
+  const merged = { ...base, ...rest, settings: base.settings };
+  if (saved.status === "running" && typeof saved.runStartedAt === "number") {
+    const recoveredMs = Math.max(0, Date.now() - saved.runStartedAt);
+    merged.runMonoAt = performance.now() - recoveredMs;
+    merged.runStartedAt = Date.now() - recoveredMs;
+  } else {
+    merged.runMonoAt = null;
+  }
+  return merged;
+}
 
-useTimer.subscribe((s) => localStorage.setItem(KEY, JSON.stringify(s)));
+export const useTimer = create<TimerState>(initialState);
+
+useTimer.subscribe(({ runMonoAt: _, ...persisted }) => localStorage.setItem(KEY, JSON.stringify(persisted)));
 
 export function targetSeconds(s: Pick<TimerState, "mode" | "phase" | "settings">) {
   const t = s.settings;
@@ -77,8 +93,15 @@ export function targetSeconds(s: Pick<TimerState, "mode" | "phase" | "settings">
   return (s.phase === "focus" ? t.focus : s.phase === "short" ? t.short : t.long) * 60;
 }
 
-export function elapsedSeconds(s: Pick<TimerState, "accumulated" | "runStartedAt" | "status">, now = Date.now()) {
-  return s.accumulated + (s.status === "running" && s.runStartedAt ? (now - s.runStartedAt) / 1000 : 0);
+export function elapsedSeconds(
+  s: Pick<TimerState, "accumulated" | "runStartedAt" | "runMonoAt" | "status">,
+  wallNow = Date.now(),
+  monoNow = performance.now(),
+) {
+  if (s.status !== "running") return s.accumulated;
+  if (s.runMonoAt != null) return s.accumulated + Math.max(0, (monoNow - s.runMonoAt) / 1000);
+  if (s.runStartedAt != null) return s.accumulated + Math.max(0, (wallNow - s.runStartedAt) / 1000);
+  return s.accumulated;
 }
 
 const set = useTimer.setState;
@@ -121,6 +144,7 @@ export const timer = {
     set({
       status: "running",
       runStartedAt: Date.now(),
+      runMonoAt: performance.now(),
       sessionStartedAt: s.status === "idle" ? new Date().toISOString() : s.sessionStartedAt,
     });
   },
@@ -128,17 +152,17 @@ export const timer = {
     const s = get();
     if (s.status !== "running") return;
     play("pause");
-    set({ status: "paused", accumulated: elapsedSeconds(s), runStartedAt: null });
+    set({ status: "paused", accumulated: elapsedSeconds(s), runStartedAt: null, runMonoAt: null });
   },
   toggle() {
     if (get().status === "running") timer.pause();
     else timer.start();
   },
   reset() {
-    set({ status: "idle", accumulated: 0, runStartedAt: null, sessionStartedAt: null });
+    set({ status: "idle", accumulated: 0, runStartedAt: null, runMonoAt: null, sessionStartedAt: null });
   },
   setMode(mode: TimerMode) {
-    set({ mode, phase: "focus", status: "idle", accumulated: 0, runStartedAt: null, sessionStartedAt: null, cycle: 0 });
+    set({ mode, phase: "focus", status: "idle", accumulated: 0, runStartedAt: null, runMonoAt: null, sessionStartedAt: null, cycle: 0 });
   },
   setTask(taskId: Id | null, subjectId: Id | null = null) {
     set({ taskId, subjectId });
@@ -146,8 +170,23 @@ export const timer = {
   setSettings(patch: Partial<TimerSettings>) {
     set((s) => ({ settings: { ...s.settings, ...patch } }));
   },
+  syncWallClock() {
+    const s = get();
+    if (s.status !== "running" || s.runMonoAt == null || s.runStartedAt == null) return;
+    const monoDeltaMs = Math.max(0, performance.now() - s.runMonoAt);
+    const nowWall = Date.now();
+    const driftMs = nowWall - s.runStartedAt - monoDeltaMs;
+    if (Math.abs(driftMs) <= 2000) return;
+    const nextRunStartedAt = Math.round(nowWall - monoDeltaMs);
+    const parsedStart = s.sessionStartedAt ? Date.parse(s.sessionStartedAt) : NaN;
+    const nextSessionStartedAt = Number.isFinite(parsedStart)
+      ? new Date(parsedStart + driftMs).toISOString()
+      : s.sessionStartedAt;
+    set({ runStartedAt: nextRunStartedAt, sessionStartedAt: nextSessionStartedAt });
+  },
   /** End the current session early, logging the time spent. */
   async finish() {
+    timer.syncWallClock();
     const s = get();
     const elapsed = elapsedSeconds(s);
     timer.reset();
@@ -185,6 +224,7 @@ function advance(fromCompletion: boolean) {
     accumulated: 0,
     status: auto && fromCompletion ? "running" : "idle",
     runStartedAt: auto && fromCompletion ? Date.now() : null,
+    runMonoAt: auto && fromCompletion ? performance.now() : null,
     sessionStartedAt: auto && fromCompletion ? new Date().toISOString() : null,
   });
 }
