@@ -507,6 +507,15 @@ button {
 .prose-yex ul[data-type="taskList"] li > label { margin-top: 0.3em; }
 .prose-yex ul[data-type="taskList"] li > div { flex: 1; }
 .prose-yex ul[data-type="taskList"] li[data-checked="true"] > div { color: rgb(var(--fg-rgb) / 0.45); text-decoration: line-through; }
+.prose-yex .tableWrapper { overflow-x: auto; }
+.prose-yex table { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: 10px; box-shadow: 0 0 0 1px rgb(var(--fg-rgb) / 0.1); overflow: hidden; font-size: 0.95em; }
+.prose-yex th, .prose-yex td { padding: 0.45em 0.75em; vertical-align: top; text-align: start; border-bottom: 1px solid rgb(var(--fg-rgb) / 0.08); }
+.prose-yex th + th, .prose-yex td + td { border-inline-start: 1px solid rgb(var(--fg-rgb) / 0.08); }
+.prose-yex tr:last-child > td { border-bottom: none; }
+.prose-yex th { font-weight: 650; background: rgb(var(--fg-rgb) / 0.04); }
+.prose-yex :is(th, td) > p { margin: 0; }
+.prose-yex .selectedCell { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.prose-yex table:has(tr:first-child > :first-child:dir(rtl)) { direction: rtl; }
 .prose-yex input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px; }
 .prose-yex.compact { font-size: var(--text-base); line-height: 1.6; }
 .prose-yex :dir(rtl) { font-family: "IBM Plex Sans Arabic", var(--font-sans); }

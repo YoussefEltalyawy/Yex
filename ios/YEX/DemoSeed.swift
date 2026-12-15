@@ -11,7 +11,7 @@ extension AppModel {
         let chem = try db.save("subject", ["name": .text("Chemistry"), "icon": .text("flask"), "color": .text("mint")])
         let ch = try db.save("chapter", ["subject_id": .text(physics.id), "name": .text("Electric current")])
         _ = try db.save("lesson", ["chapter_id": .text(ch.id), "name": .text("Ohm's law"), "status": .text("done"),
-                                 "notes": .text("# Ohm's law\n\n**V = IR** — current is proportional to voltage.\n\n- Series: resistances add\n- Parallel: reciprocals add\n\nقانون أوم: شدة التيار تتناسب طرديا مع فرق الجهد.")])
+                                 "notes": .text("# Ohm's law\n\n**V = IR** — current is proportional to voltage.\n\n- Series: resistances add\n- Parallel: reciprocals add\n\n| Circuit | Current | Voltage |\n| --- | --- | --- |\n| Series | same everywhere | splits across resistors |\n| Parallel | splits across branches | same on every branch |\n\nقانون أوم: شدة التيار تتناسب طرديا مع فرق الجهد.")])
         _ = try db.save("lesson", ["chapter_id": .text(ch.id), "name": .text("Kirchhoff's laws"), "status": .text("in_progress")])
         _ = try db.save("task", ["title": .text("Solve 20 MCQs on Ohm's law"), "priority": .text("high"), "due_date": day(0), "subject_id": .text(physics.id)])
         _ = try db.save("task", ["title": .text("مراجعة النحو"), "priority": .text("medium"), "due_date": day(0), "subject_id": .text(arabic.id)])

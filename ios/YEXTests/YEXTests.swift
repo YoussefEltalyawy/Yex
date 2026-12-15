@@ -219,3 +219,26 @@ final class ReminderTests: XCTestCase {
         XCTAssertTrue(Reminders.requests(model, now: now).allSatisfy { !$0.identifier.hasPrefix("yex.review.") })
     }
 }
+
+@MainActor
+final class MarkdownTableTests: XCTestCase {
+    func testPipeTableBecomesTableBlock() {
+        let md = """
+        Intro
+        | Factor | Heterogeneous \\| solid | Homogeneous |
+        | --- | :---: | --- |
+        | Surface area | affects rate | does not apply |
+        | Temperature | affects rate |
+
+        | not a table
+        """
+        let blocks = MarkdownView.blocks(md)
+        XCTAssertEqual(blocks.first, .paragraph("Intro"))
+        XCTAssertEqual(blocks[1], .table([
+            ["Factor", "Heterogeneous | solid", "Homogeneous"],
+            ["Surface area", "affects rate", "does not apply"],
+            ["Temperature", "affects rate", ""],
+        ]))
+        XCTAssertEqual(blocks.last, .paragraph("| not a table"))
+    }
+}
