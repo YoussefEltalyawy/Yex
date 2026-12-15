@@ -1,7 +1,7 @@
 import Foundation
 import SQLite3
 
-final class Database {
+final class Database: @unchecked Sendable {
     let entities: [Entity]
     let directory: URL
     let attachments: URL

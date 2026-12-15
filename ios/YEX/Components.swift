@@ -1,4 +1,5 @@
 import AVFoundation
+import ImageIO
 import PhotosUI
 import SwiftUI
 import UIKit
@@ -28,7 +29,7 @@ enum Attachments {
 
 /// Camera + photo library buttons that save a resized JPEG and return its markdown path.
 struct PhotoAttachButtons: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     var onAttach: (String) -> Void
     @State private var item: PhotosPickerItem?
     @State private var camera = false
@@ -83,13 +84,21 @@ struct CameraPicker: UIViewControllerRepresentable {
 // MARK: - Markdown
 
 struct MarkdownView: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     var text: String
     @State private var zoomed: URL?
 
     enum Block: Hashable {
         case heading(Int, String), bullet(String), numbered(String, String), quote(String), image(String), paragraph(String), rule
+    }
+    private final class Parsed { let blocks: [Block]; init(_ b: [Block]) { blocks = b } }
+    private static let cache = NSCache<NSString, Parsed>()
+    static func cachedBlocks(_ text: String) -> [Block] {
+        if let hit = cache.object(forKey: text as NSString) { return hit.blocks }
+        let parsed = blocks(text)
+        cache.setObject(Parsed(parsed), forKey: text as NSString)
+        return parsed
     }
     static func blocks(_ text: String) -> [Block] {
         var out: [Block] = []
@@ -119,7 +128,7 @@ struct MarkdownView: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(Self.blocks(text).enumerated()), id: \.offset) { _, block in
+            ForEach(Array(Self.cachedBlocks(text).enumerated()), id: \.offset) { _, block in
                 blockView(block)
             }
         }
@@ -140,12 +149,8 @@ struct MarkdownView: View {
             HStack(spacing: 10) { Capsule().fill(theme.accent.opacity(0.5)).frame(width: 3); inline(s).italic().foregroundStyle(theme.muted) }
                 .frame(maxWidth: .infinity, alignment: .leading).textDirection(s)
         case .image(let path):
-            if let url = Attachments.url(path, in: model.db.attachments), let image = UIImage(contentsOfFile: url.path) {
-                Image(uiImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 14))
-                    .frame(maxHeight: 320).onTapGesture { zoomed = url }
-                    .accessibilityLabel("Attached photo").accessibilityAddTraits(.isButton)
-            } else {
-                Label("Photo not synced yet", systemImage: "photo").font(.caption).foregroundStyle(theme.muted)
+            if let url = Attachments.url(path, in: model.db.attachments) {
+                AttachmentImage(url: url, version: model.attachmentsVersion).onTapGesture { zoomed = url }
             }
         case .paragraph(let s):
             inline(s).frame(maxWidth: .infinity, alignment: .leading).textDirection(s)
@@ -155,6 +160,47 @@ struct MarkdownView: View {
 }
 extension URL: @retroactive Identifiable { public var id: String { absoluteString } }
 
+/// Downsampled, cached image loading off the main thread.
+enum ImageCache {
+    private static let cache = NSCache<NSURL, UIImage>()
+    static func cached(_ url: URL) -> UIImage? { cache.object(forKey: url as NSURL) }
+    static func load(_ url: URL, maxPixel: CGFloat = 1400) async -> UIImage? {
+        if let hit = cached(url) { return hit }
+        let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+            let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceShouldCacheImmediately: true,
+                                            kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: maxPixel]
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
+        }.value
+        if let image { cache.setObject(image, forKey: url as NSURL) }
+        return image
+    }
+}
+
+struct AttachmentImage: View {
+    @Environment(\.theme) private var theme
+    var url: URL
+    var version = 0
+    @State private var image: UIImage?
+    @State private var missing = false
+    var body: some View {
+        Group {
+            if let image = image ?? ImageCache.cached(url) {
+                Image(uiImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .frame(maxHeight: 320).accessibilityLabel("Attached photo").accessibilityAddTraits(.isButton)
+            } else if missing {
+                Label("Photo not synced yet", systemImage: "photo").font(.caption).foregroundStyle(theme.muted)
+            } else {
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.ink.opacity(0.05)).frame(height: 160)
+            }
+        }
+        .task(id: "\(url.path)#\(version)") {
+            image = await ImageCache.load(url)
+            missing = image == nil
+        }
+    }
+}
+
 struct ZoomImage: View {
     var url: URL
     @Environment(\.dismiss) private var dismiss
@@ -163,7 +209,7 @@ struct ZoomImage: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
             Color.black.ignoresSafeArea()
-            if let image = UIImage(contentsOfFile: url.path) {
+            if let image = ImageCache.cached(url) ?? UIImage(contentsOfFile: url.path) {
                 Image(uiImage: image).resizable().scaledToFit().scaleEffect(scale)
                     .gesture(MagnifyGesture().onChanged { scale = max(1, base * $0.magnification) }.onEnded { _ in base = scale })
                     .onTapGesture(count: 2) { withAnimation(.spring) { scale = scale > 1 ? 1 : 2.5; base = scale } }
@@ -190,8 +236,7 @@ struct MarkdownEditor: View {
             if preview {
                 if text.isEmpty { Text("Nothing yet.").foregroundStyle(.secondary) } else { MarkdownView(text: text) }
             } else {
-                TextField(placeholder, text: $text, axis: .vertical).lineLimit(6...30)
-                    .environment(\.layoutDirection, isRTL(text) ? .rightToLeft : .leftToRight)
+                TextField(placeholder, text: $text, axis: .vertical).lineLimit(6...30).textDirection(text)
             }
             PhotoAttachButtons { path in text += (text.isEmpty || text.hasSuffix("\n") ? "" : "\n") + "![](\(path))\n" }
         }
@@ -271,7 +316,7 @@ struct QRScanner: UIViewControllerRepresentable {
 // MARK: - Shared pickers
 
 struct SubjectPicker: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     var title = "Subject"
     @Binding var selection: String
     var body: some View {
@@ -292,12 +337,19 @@ extension AppModel {
 
 func pretty(_ option: String) -> String { option.replacingOccurrences(of: "_", with: " ").capitalized }
 
+private let shortDateFormat = Dates.formatter("EEE, MMM d")
 func shortDate(_ day: String) -> String {
     guard let d = Dates.parseDay(day) else { return day }
-    let f = DateFormatter()
-    f.locale = Locale(identifier: "en_US_POSIX")
-    f.dateFormat = "EEE, MMM d"
-    return f.string(from: d)
+    return shortDateFormat.string(from: d)
+}
+func timeAgo(_ stamp: String) -> String {
+    guard let d = Dates.parseStamp(stamp) else { return "" }
+    let s = Date().timeIntervalSince(d)
+    if s < 60 { return "just now" }
+    if s < 3600 { return "\(Int(s / 60))m ago" }
+    if s < 86400 { return "\(Int(s / 3600))h ago" }
+    let days = Int(s / 86400)
+    return days < 30 ? "\(days)d ago" : shortDate(Dates.day(d))
 }
 func relativeDay(_ day: String) -> String {
     guard let d = Dates.parseDay(day) else { return "" }

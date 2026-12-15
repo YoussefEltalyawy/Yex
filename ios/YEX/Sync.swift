@@ -99,13 +99,15 @@ extension Database {
             return try WireRow(e, key: key)
         }
     }
-    func applyPage(_ rows: [WireRow], clearing pushed: [WireRow] = [], cursor: Int, key: SymmetricKey) throws {
+    /// Applies a pulled page and returns the entity names (and "kv") it touched.
+    @discardableResult func applyPage(_ rows: [WireRow], clearing pushed: [WireRow] = [], cursor: Int, key: SymmetricKey) throws -> Set<String> {
         let envelopes = try rows.map { try $0.envelope(key: key) }
-        try transaction {
+        return try transaction {
             for wire in pushed { try clearDirty(wire.entity, wire.id, wire.updated_at) }
             for e in envelopes { try merge(e) }
             let old = Int(try config("last_pull_seq") ?? "") ?? 0
             try setConfig("last_pull_seq", String(max(old, cursor)))
+            return Set(envelopes.map(\.entity))
         }
     }
     private func clearDirty(_ entity: String, _ id: String, _ time: String) throws {
@@ -264,4 +266,34 @@ struct Relay {
         }
         return synced
     }
+}
+
+/// One full sync cycle. Runs off the main actor on its own SQLite connection;
+/// `onChange` is told which tables a pulled page touched so the UI reloads only those.
+func runSync(db: Database, relay: Relay, key: SymmetricKey, device: String,
+             onChange: @escaping @Sendable (Set<String>) async -> Void) async throws {
+    for _ in 0..<100 {
+        try Task.checkCancellation()
+        let push = try db.pushBatch(key: key)
+        let cursor = Int(try db.config("last_pull_seq") ?? "") ?? 0
+        let r = try await relay.sync(SyncRequest(device_id: device, since_seq: cursor, push: push))
+        try Task.checkCancellation()
+        let touched = try db.applyPage(r.pull, clearing: push, cursor: r.next_seq, key: key)
+        if !touched.isEmpty { await onChange(touched) }
+        let dirty = try db.query("SELECT 1 FROM sync_dirty LIMIT 1")
+        if !r.has_more && dirty.isEmpty { break }
+        if r.has_more && r.next_seq <= cursor { throw YEXError.message("Relay pagination stopped advancing.") }
+    }
+    let attached = try await relay.transferAttachments(at: db.attachments, key: key)
+    try Task.checkCancellation()
+    try db.transaction {
+        for f in attached {
+            guard let name = f.name else { continue }
+            try db.upsert("sync_attachments_synced", key: "name", row: [
+                "name": .text(name), "sha256": .text(f.sha256), "size_bytes": .int(f.size_bytes), "synced_at": .text(Dates.stamp())
+            ])
+        }
+        try db.setConfig("last_ok", Dates.stamp())
+    }
+    if !attached.isEmpty { await onChange(["attachments"]) }
 }

@@ -63,12 +63,12 @@ struct Row: Identifiable, Equatable {
 }
 
 enum Dates {
-    static var calendar: Calendar {
+    static let calendar: Calendar = {
         var value = Calendar(identifier: .gregorian)
         value.firstWeekday = 7
         return value
-    }
-    private static func formatter(_ format: String, _ zone: TimeZone) -> DateFormatter {
+    }()
+    static func formatter(_ format: String, _ zone: TimeZone = .autoupdatingCurrent) -> DateFormatter {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.calendar = Calendar(identifier: .gregorian)
@@ -76,21 +76,31 @@ enum Dates {
         f.dateFormat = format
         return f
     }
-    static func day(_ date: Date = Date()) -> String { formatter("yyyy-MM-dd", .current).string(from: date) }
-    static func parseDay(_ text: String) -> Date? { formatter("yyyy-MM-dd", .current).date(from: String(text.prefix(10))) }
-    static func stamp(_ date: Date = Date()) -> String { formatter("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", .gmt).string(from: date) }
-    static func parseStamp(_ text: String) -> Date? {
+    private static let dayFormat = formatter("yyyy-MM-dd")
+    private static let stampFormat = formatter("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", .gmt)
+    private static let isoFractional: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = f.date(from: text) { return d }
-        f.formatOptions = [.withInternetDateTime]
-        return f.date(from: text)
-    }
+        return f
+    }()
+    private static let iso = ISO8601DateFormatter()
+    static func day(_ date: Date = Date()) -> String { dayFormat.string(from: date) }
+    static func parseDay(_ text: String) -> Date? { dayFormat.date(from: String(text.prefix(10))) }
+    static func stamp(_ date: Date = Date()) -> String { stampFormat.string(from: date) }
+    static func parseStamp(_ text: String) -> Date? { isoFractional.date(from: text) ?? iso.date(from: text) }
     static func add(_ count: Int, to date: Date = Date()) -> Date { calendar.date(byAdding: .day, value: count, to: date) ?? date }
     static func distance(_ a: Date, _ b: Date) -> Int {
         calendar.dateComponents([.day], from: calendar.startOfDay(for: a), to: calendar.startOfDay(for: b)).day ?? 0
     }
-    static func activityDay(_ stamp: String) -> String { parseStamp(stamp).map { day($0) } ?? "" }
+    private static let activityCache = NSCache<NSString, NSString>()
+    /// Local day of an RFC3339 stamp; cached because lists filter by it on every render.
+    static func activityDay(_ stamp: String) -> String {
+        if stamp.isEmpty { return "" }
+        if let hit = activityCache.object(forKey: stamp as NSString) { return hit as String }
+        let value = parseStamp(stamp).map { day($0) } ?? ""
+        activityCache.setObject(value as NSString, forKey: stamp as NSString)
+        return value
+    }
 }
 
 func uuid7() -> String {

@@ -1,93 +1,133 @@
 import SwiftUI
 
-struct TasksPage: View {
-    @EnvironmentObject private var model: AppModel
+/// Tasks and exams on one screen behind a switch.
+struct PlanPage: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
+    @State private var addingTask = false
+    @State private var addingExam = false
+    var body: some View {
+        @Bindable var router = router
+        let today = Dates.day()
+        let open = model.records("task").filter { !$0.data.flag("done") }.count
+        let upcoming = model.records("exam").filter { $0["status"] == "upcoming" && $0["date"] >= today }.count
+        Page(title: "Plan", subtitle: "\(open) open task\(open == 1 ? "" : "s") · \(upcoming) upcoming exam\(upcoming == 1 ? "" : "s")") {
+            HeaderButton(icon: "plus", label: router.plan == "Tasks" ? "New task" : "New exam") {
+                if router.plan == "Tasks" { addingTask = true } else { addingExam = true }
+            }
+        } content: {
+            Segments(options: ["Tasks", "Exams"], selection: $router.plan)
+            if router.plan == "Tasks" { TasksContent() } else { ExamsContent() }
+        }
+        .sheet(isPresented: $addingTask) { TaskSheet(task: nil, defaultDue: today) }
+        .sheet(isPresented: $addingExam) { ExamSheet(exam: nil) }
+    }
+}
+
+struct TasksContent: View {
+    @Environment(AppModel.self) private var model
     @State private var filter = "Today"
     @State private var editing: Row?
-    @State private var adding = false
-    private var today: String { Dates.day() }
     var body: some View {
+        let today = Dates.day()
         let all = model.records("task")
-        let shown: [Row] = {
+        let open = all.filter { !$0.data.flag("done") }
+        let groups: [(String, [Row])] = {
             switch filter {
-            case "Today": return all.filter { !$0.data.flag("done") && (!$0["due_date"].isEmpty && $0["due_date"] <= today) }
-            case "Upcoming": return all.filter { !$0.data.flag("done") && $0["due_date"] > today }.sorted { $0["due_date"] < $1["due_date"] }
-            case "Done": return all.filter { $0.data.flag("done") }.sorted { $0["done_at"] > $1["done_at"] }
-            default: return all.filter { !$0.data.flag("done") }
+            case "Today":
+                return [("Overdue", open.filter { !$0["due_date"].isEmpty && $0["due_date"] < today }),
+                        ("Today", open.filter { $0["due_date"] == today })]
+            case "Upcoming":
+                let later = open.filter { $0["due_date"] > today }.sorted { $0["due_date"] < $1["due_date"] }
+                return Dictionary(grouping: later) { $0["due_date"] }.sorted { $0.key < $1.key }.map { (relativeDay($0.key) == "Tomorrow" ? "Tomorrow" : shortDate($0.key), $0.value) }
+            case "Done":
+                return [("Completed", all.filter { $0.data.flag("done") }.sorted { $0["done_at"] > $1["done_at"] })]
+            default:
+                return [("Dated", open.filter { !$0["due_date"].isEmpty }.sorted { $0["due_date"] < $1["due_date"] }),
+                        ("Someday", open.filter { $0["due_date"].isEmpty })]
             }
-        }()
-        Page(eyebrow: "Tasks", title: "Tasks", subtitle: "\(all.filter { !$0.data.flag("done") }.count) open · \(all.filter { $0.data.flag("done") && Dates.activityDay($0["done_at"]) == today }.count) done today") {
-            Segments(options: ["Today", "Upcoming", "All", "Done"], selection: $filter)
-            if shown.isEmpty {
-                EmptyCard(title: filter == "Done" ? "Nothing completed yet" : "All clear", detail: "Tap + to add a task.", icon: "checkmark.circle", color: "mint")
-            } else {
-                Card {
-                    ForEach(shown) { t in
-                        TaskRow(task: t).contentShape(Rectangle()).onTapGesture { editing = t }
+        }().filter { !$0.1.isEmpty }
+        VStack(alignment: .leading, spacing: 18) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(["Today", "Upcoming", "All", "Done"], id: \.self) { f in
+                        Chip(title: f, count: f == "Today" ? open.filter { !$0["due_date"].isEmpty && $0["due_date"] <= today }.count : nil, selected: filter == f) {
+                            withAnimation(.snappy) { filter = f }
+                        }
+                    }
+                }
+            }
+            if groups.isEmpty {
+                EmptyLine(text: filter == "Done" ? "Nothing completed yet." : "All clear. Tap + to add a task.", icon: "checkmark.circle")
+            }
+            ForEach(groups, id: \.0) { group in
+                VStack(alignment: .leading, spacing: 8) {
+                    if groups.count > 1 || filter == "Upcoming" {
+                        Text(group.0.uppercased()).font(.caption2.weight(.bold)).tracking(1.2).foregroundStyle(.secondary).padding(.horizontal, 4)
+                    }
+                    ListCard(items: group.1) { t in
+                        TaskRow(task: t, showDue: filter != "Today").contentShape(Rectangle()).onTapGesture { editing = t }
                             .contextMenu {
                                 Button("Edit", systemImage: "pencil") { editing = t }
                                 Button("Delete", systemImage: "trash", role: .destructive) { model.remove("task", t.id) }
                             }
-                        if t.id != shown.last?.id { Divider() }
                     }
                 }
             }
         }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("New task")
-            }
-        }
-        .sheet(isPresented: $adding) { TaskSheet(task: nil, defaultDue: filter == "Today" ? today : "") }
         .sheet(item: $editing) { t in TaskSheet(task: t) }
     }
 }
 
 struct TaskRow: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     var task: Row
-    var compact = false
+    var showDue = false
     @State private var bump = false
     var body: some View {
         let done = task.data.flag("done")
-        HStack(alignment: .top, spacing: 12) {
+        let subject = model.subject(task["subject_id"])
+        let priority = task["priority"]
+        let overdue = !done && !task["due_date"].isEmpty && task["due_date"] < Dates.day()
+        HStack(alignment: .center, spacing: 12) {
             Button {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) { bump.toggle() }
+                bump.toggle()
                 model.save("task", task.id, ["done": .bool(!done)])
             } label: {
                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22)).foregroundStyle(done ? theme.tint("mint") : theme.muted)
-                    .scaleEffect(bump ? 1.0 : 1.0).symbolEffect(.bounce, value: bump)
+                    .font(.system(size: 22)).foregroundStyle(done ? theme.tint("mint") : priority == "high" ? theme.tint("rose") : theme.muted)
+                    .symbolEffect(.bounce, value: bump)
             }
             .buttonStyle(.plain)
             .sensoryFeedback(.success, trigger: bump)
             .accessibilityLabel(done ? "Mark not done" : "Mark done")
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 3) {
                 RowText(value: task["title"]).font(.subheadline.weight(.medium))
                     .strikethrough(done).foregroundStyle(done ? theme.muted : theme.ink)
-                if !compact || !task["subject_id"].isEmpty {
-                    HStack(spacing: 6) {
-                        if task["priority"] != "none", !task["priority"].isEmpty {
-                            Badge(title: pretty(task["priority"]), color: task["priority"] == "high" ? "rose" : task["priority"] == "medium" ? "butter" : "sky")
+                let meta = [subject?["name"] ?? "", showDue || overdue ? relativeDay(task["due_date"]) : "",
+                            task["repeat"] != "none" && !task["repeat"].isEmpty ? pretty(task["repeat"]) : ""].filter { !$0.isEmpty }
+                if !meta.isEmpty {
+                    HStack(spacing: 5) {
+                        if let subject { Circle().fill(theme.tint(subject["color"])).frame(width: 6, height: 6) }
+                        ForEach(Array(meta.enumerated()), id: \.offset) { i, part in
+                            if i > 0 { Text("·") }
+                            Text(part).foregroundStyle(overdue && part == relativeDay(task["due_date"]) ? theme.tint("rose") : theme.muted)
                         }
-                        if let s = model.subject(task["subject_id"]) { Badge(title: s["name"], color: s["color"]) }
-                        if !task["due_date"].isEmpty && !compact {
-                            Badge(title: relativeDay(task["due_date"]), color: task["due_date"] < Dates.day() && !done ? "rose" : "sand")
-                        }
-                        if !task["repeat"].isEmpty, task["repeat"] != "none" {
-                            Image(systemName: "repeat").font(.caption2).foregroundStyle(theme.muted).accessibilityLabel("Repeats \(task["repeat"])")
-                        }
-                    }
+                    }.font(.caption).lineLimit(1)
                 }
             }
-            Spacer(minLength: 0)
-        }.padding(.vertical, 3)
+            if priority == "high" || priority == "medium" {
+                Image(systemName: priority == "high" ? "flag.fill" : "flag").font(.caption).foregroundStyle(theme.tint(priority == "high" ? "rose" : "butter"))
+                    .accessibilityLabel("\(priority) priority")
+            }
+        }
+        .textDirection(task["title"])
     }
 }
 
 struct TaskSheet: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     var task: Row?
     var defaultDue = ""
     var examID = ""
@@ -102,8 +142,8 @@ struct TaskSheet: View {
     var body: some View {
         Sheet(title: task == nil ? "New task" : "Edit task", save: save) {
             Section {
-                TextField("What needs doing?", text: $title).environment(\.layoutDirection, isRTL(title) ? .rightToLeft : .leftToRight)
-                TextField("Notes", text: $notes, axis: .vertical).lineLimit(2...6)
+                TextField("What needs doing?", text: $title).textDirection(title)
+                TextField("Notes", text: $notes, axis: .vertical).lineLimit(2...6).textDirection(notes)
             }
             Section {
                 Picker("Priority", selection: $priority) { ForEach(["none", "low", "medium", "high"], id: \.self) { Text(pretty($0)).tag($0) } }

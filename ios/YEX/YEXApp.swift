@@ -7,7 +7,7 @@ struct YEXApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if let model { RootView().environmentObject(model) }
+                if let model { RootView().environment(model) }
                 else if let startupError { ContentUnavailableView("Could not open YEX", systemImage: "externaldrive.badge.exclamationmark", description: Text(startupError)) }
                 else { ProgressView("Opening YEX…") }
             }.task {
@@ -21,116 +21,133 @@ struct YEXApp: App {
     }
 }
 
-enum Destination: String, CaseIterable {
-    case home, tasks, exams, study, focus, journal, settings
+enum AppTab: String, CaseIterable {
+    case home, plan, study, stats, more
+    var title: String { rawValue.capitalized }
     var icon: String {
         switch self {
         case .home: "house"
-        case .tasks: "checkmark.circle"
-        case .exams: "calendar"
+        case .plan: "checklist"
         case .study: "books.vertical"
-        case .focus: "timer"
-        case .journal: "book.closed"
-        case .settings: "gearshape"
+        case .stats: "chart.bar.xaxis"
+        case .more: "ellipsis.circle"
         }
     }
 }
 
+enum Route: Hashable {
+    case subject(String)
+    case lesson(String, mistakes: Bool)
+    case journal, timeline, sync, appearance, countdown, profile
+}
+
+enum ReviewScope: Identifiable, Hashable {
+    case due, subject(String), lesson(String)
+    var id: Self { self }
+}
+
+@MainActor @Observable
+final class Router {
+    var tab: AppTab = .home
+    var plan = "Tasks"
+    var paths: [AppTab: [Route]] = [:]
+    var review: ReviewScope?
+    func open(_ route: Route, in tab: AppTab) {
+        self.tab = tab
+        paths[tab] = [route]
+    }
+    func path(_ tab: AppTab) -> Binding<[Route]> {
+        Binding(get: { self.paths[tab] ?? [] }, set: { self.paths[tab] = $0 })
+    }
+}
+
 struct RootView: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
     @AppStorage("appearance") private var appearance = "System"
     @AppStorage("palette") private var palette = "Navy & Cream"
-    @State private var tab: Destination = .home
-    @State private var visited: Set<Destination> = [.home]
+    @State private var router = Router()
     var body: some View {
         ThemeRoot(palette: palette) {
-            ZStack {
-                ForEach(Destination.allCases, id: \.self) { destination in
-                    if visited.contains(destination) {
-                        NavigationStack {
-                            screen(destination).toolbarTitleDisplayMode(.inline)
+            TabView(selection: $router.tab) {
+                ForEach(AppTab.allCases, id: \.self) { tab in
+                    Tab(tab.title, systemImage: tab.icon, value: tab) {
+                        NavigationStack(path: router.path(tab)) {
+                            screen(tab).navigationDestination(for: Route.self) { RouteView(route: $0) }
                         }
-                        .opacity(tab == destination ? 1 : 0)
-                        .allowsHitTesting(tab == destination)
-                        .accessibilityHidden(tab != destination)
                     }
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { GlassTabBar(selection: $tab) }
+            .minimizingTabBar()
+            .fullScreenCover(item: $router.review) { ReviewSession(scope: $0) }
         }
-        .onChange(of: tab) { _, t in visited.insert(t) }
+        .environment(router)
         .preferredColorScheme(appearance == "Dark" ? .dark : appearance == "Light" ? .light : nil)
         .onChange(of: phase, initial: true) { _, phase in model.scene(phase == .active) }
-        .task {
-            while !Task.isCancelled {
-                do { try await Task.sleep(for: .milliseconds(250)) } catch { break }
-                if phase == .active { model.focusTick() }
-            }
-        }
         .alert("YEX", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK") { model.error = nil }
         } message: { Text(model.error ?? "") }
         .onAppear {
             #if DEBUG
             model.seedDemoIfRequested()
+            debugRoute()
             #endif
-            let args = ProcessInfo.processInfo.arguments
-            if let i = args.firstIndex(of: "-yex-tab"), args.indices.contains(i + 1), let destination = Destination(rawValue: args[i + 1]) {
-                tab = destination
-                visited.insert(destination)
-            }
         }
     }
-    @ViewBuilder private func screen(_ d: Destination) -> some View {
-        switch d {
-        case .home: HomePage(onTab: { if let d = Destination(rawValue: $0) { tab = d } })
-        case .tasks: TasksPage()
-        case .exams: ExamsPage()
+    @ViewBuilder private func screen(_ tab: AppTab) -> some View {
+        switch tab {
+        case .home: HomePage()
+        case .plan: PlanPage()
         case .study: StudyPage()
-        case .focus: FocusPage()
+        case .stats: StatsPage()
+        case .more: MorePage()
+        }
+    }
+    #if DEBUG
+    /// Screenshot helpers: `-yex-tab <tab>` and `-yex-open <route>`.
+    private func debugRoute() {
+        let args = ProcessInfo.processInfo.arguments
+        func value(_ flag: String) -> String? {
+            guard let i = args.firstIndex(of: flag), args.indices.contains(i + 1) else { return nil }
+            return args[i + 1]
+        }
+        if let t = value("-yex-tab"), let tab = AppTab(rawValue: t) { router.tab = tab }
+        if value("-yex-plan") == "exams" { router.plan = "Exams" }
+        let lesson = model.records("lesson").first { !$0["notes"].isEmpty } ?? model.records("lesson").first
+        switch value("-yex-open") {
+        case "subject": if let s = model.records("subject").first { router.open(.subject(s.id), in: .study) }
+        case "lesson": if let lesson { router.open(.lesson(lesson.id, mistakes: false), in: .study) }
+        case "lesson-ar": if let l = model.records("lesson").first(where: { isRTL($0["name"]) }) { router.open(.lesson(l.id, mistakes: false), in: .study) }
+        case "mistakes-ar": if let l = model.records("lesson").first(where: { isRTL($0["name"]) }) { router.open(.lesson(l.id, mistakes: true), in: .study) }
+        case "subject-ar": if let s = model.records("subject").first(where: { isRTL($0["name"]) }) { router.open(.subject(s.id), in: .study) }
+        case "mistakes": if let lesson { router.open(.lesson(lesson.id, mistakes: true), in: .study) }
+        case "review": router.review = .due
+        case "journal": router.open(.journal, in: .more)
+        case "sync": router.open(.sync, in: .more)
+        default: break
+        }
+    }
+    #endif
+}
+
+struct RouteView: View {
+    var route: Route
+    var body: some View {
+        switch route {
+        case .subject(let id): SubjectPage(subjectID: id)
+        case .lesson(let id, let mistakes): LessonPage(lessonID: id, startOnMistakes: mistakes)
         case .journal: JournalPage()
-        case .settings: SettingsPage()
+        case .timeline: TimelinePage()
+        case .sync: SyncSettings()
+        case .appearance: AppearanceSettings()
+        case .countdown: CountdownSettings()
+        case .profile: ProfileSettings()
         }
     }
 }
 
-struct GlassTabBar: View {
-    @Environment(\.theme) private var theme
-    @Binding var selection: Destination
-    @Namespace private var pill
-    var body: some View {
-        GlassGroup {
-            HStack(spacing: 0) {
-                ForEach(Destination.allCases, id: \.self) { d in
-                    let selected = d == selection
-                    Button {
-                        withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) { selection = d }
-                    } label: {
-                        VStack(spacing: 3) {
-                            Image(systemName: d.icon).symbolVariant(selected ? .fill : .none).font(.system(size: 17, weight: selected ? .semibold : .regular))
-                            Text(d.rawValue.capitalized).font(.system(size: 9.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                        }
-                        .foregroundStyle(selected ? theme.accent : theme.ink.opacity(0.62))
-                        .frame(maxWidth: .infinity).frame(height: 52)
-                        .background {
-                            if selected {
-                                Capsule().fill(theme.accent.opacity(theme.dark ? 0.16 : 0.10))
-                                    .matchedGeometryEffect(id: "pill", in: pill)
-                            }
-                        }
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .sensoryFeedback(.selection, trigger: selected)
-                    .accessibilityLabel(d.rawValue.capitalized)
-                    .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
-                }
-            }
-            .padding(5)
-            .yexGlass(interactive: true)
-        }
-        .padding(.horizontal, 12)
-        .padding(.bottom, 2)
+extension View {
+    @ViewBuilder func minimizingTabBar() -> some View {
+        if #available(iOS 26, *) { tabBarMinimizeBehavior(.onScrollDown) } else { self }
     }
 }

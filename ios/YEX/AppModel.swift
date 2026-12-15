@@ -1,30 +1,35 @@
 import SwiftUI
-import QuartzCore
+import Observation
 
-@MainActor
-final class AppModel: ObservableObject {
-    @Published private(set) var rows: [String: [Row]] = [:]
-    @Published var error: String?
-    @Published var syncStatus = "Not paired"
-    @Published private(set) var enabled = false
-    @Published private(set) var relayURL = ""
-    @Published private(set) var paired = false
-    @Published private(set) var busy = false
-    @Published private(set) var settings: Record = [:]
-    @Published var timer = FocusClock()
-    let db: Database
-    let deviceID: String
-    private var active = false
-    private var loop: Task<Void, Never>?
-    private var cycle: Task<Void, Never>?
-    private var rerun = false
-    private var generation = 0
-    private var seenFocusAt = 0.0
-    private var seenCommand = ""
-    private var pendingCommandAt = 0.0
+/// One entity's rows. Views that read a table only re-render when that table changes.
+@Observable final class Table {
+    var rows: [Row] = []
+}
+
+@MainActor @Observable
+final class AppModel {
+    var error: String?
+    var syncStatus = "Not paired"
+    private(set) var enabled = false
+    private(set) var relayURL = ""
+    private(set) var paired = false
+    private(set) var busy = false
+    private(set) var settings: Record = [:]
+    /// Bumped when synced photos arrive so image views retry missing files.
+    private(set) var attachmentsVersion = 0
+    @ObservationIgnored let db: Database
+    @ObservationIgnored let deviceID: String
+    @ObservationIgnored private let syncDB: Database
+    @ObservationIgnored private var tables: [String: Table] = [:]
+    @ObservationIgnored private var active = false
+    @ObservationIgnored private var loop: Task<Void, Never>?
+    @ObservationIgnored private var cycle: Task<Void, Never>?
+    @ObservationIgnored private var rerun = false
+    @ObservationIgnored private var generation = 0
 
     init(db: Database) throws {
         self.db = db
+        syncDB = try Database(directory: db.directory)
         let id = try db.config("device_id") ?? uuid7()
         deviceID = id
         try db.setConfig("device_id", id)
@@ -32,24 +37,32 @@ final class AppModel: ObservableObject {
         relayURL = try db.config("relay_url") ?? ""
         paired = ((try? Vault.load(url: relayURL)) ?? nil) != nil
         syncStatus = enabled && paired ? "Waiting for sync" : paired ? "Sync off" : "Not paired"
-        try reload()
-        seenCommand = settings["focus.command"]?.object.text("id") ?? ""
-        receiveFocus()
+        for e in db.entities { tables[e.name] = Table() }
+        try reloadAll()
     }
 
-    func records(_ name: String) -> [Row] { rows[name] ?? [] }
+    func records(_ name: String) -> [Row] { tables[name]?.rows ?? [] }
+    func row(_ name: String, _ id: String) -> Row? { id.isEmpty ? nil : records(name).first { $0.id == id } }
     func title(_ name: String, _ id: String) -> String {
-        let row = records(name).first { $0.id == id }
-        return row?.data.text(name == "subject" ? "name" : "title") ?? ""
+        row(name, id)?.data.text(name == "subject" ? "name" : "title") ?? ""
     }
-    func reload() throws {
-        rows = try Dictionary(uniqueKeysWithValues: db.entities.map { ($0.name, try db.list($0.name)) })
-        settings = try Dictionary(uniqueKeysWithValues: db.query("SELECT * FROM kv").map { ($0.text("key"), try Value.parse($0.text("value"))) })
+    func reloadAll() throws { try reload(Set(db.entities.map(\.name) + ["kv"])) }
+    /// Re-reads only the given tables ("kv" = settings) and skips unchanged ones.
+    func reload(_ names: Set<String>) throws {
+        for name in names {
+            if name == "kv" {
+                let next = try Dictionary(uniqueKeysWithValues: db.query("SELECT * FROM kv").map { ($0.text("key"), try Value.parse($0.text("value"))) })
+                if next != settings { settings = next }
+            } else if let table = tables[name] {
+                let next = try db.list(name)
+                if next != table.rows { table.rows = next }
+            }
+        }
     }
-    @discardableResult func perform(_ work: () throws -> Void) -> Bool {
+    @discardableResult func perform(_ touched: Set<String>, _ work: () throws -> Void) -> Bool {
         do {
             try work()
-            try reload()
+            try reload(touched)
             requestSync()
             return true
         } catch {
@@ -58,12 +71,16 @@ final class AppModel: ObservableObject {
         }
     }
     @discardableResult func save(_ name: String, _ id: String? = nil, _ data: Record) -> Bool {
-        perform { _ = try db.save(name, id: id, data) }
+        perform([name]) { _ = try db.save(name, id: id, data) }
     }
-    func remove(_ name: String, _ id: String) { perform { try db.delete(name, id: id) } }
-    func setting(_ key: String, _ value: Value) { perform { try db.setSetting(key, value) } }
-    func review(_ id: String, _ grade: String) -> Bool { perform { _ = try db.review(id, grade: grade) } }
-    var dueReviews: [Row] { records("mistake").filter { !$0["next_review_at"].isEmpty && $0["next_review_at"] <= Dates.day() } }
+    /// Deletes cascade to children, so every table is refreshed.
+    func remove(_ name: String, _ id: String) { perform(Set(db.entities.map(\.name))) { try db.delete(name, id: id) } }
+    func setting(_ key: String, _ value: Value) { perform(["kv"]) { try db.setSetting(key, value) } }
+    func review(_ id: String, _ grade: String) -> Bool { perform(["mistake"]) { _ = try db.review(id, grade: grade) } }
+    var dueReviews: [Row] {
+        let today = Dates.day()
+        return records("mistake").filter { $0["status"] != "mastered" && !$0["next_review_at"].isEmpty && $0["next_review_at"] <= today }
+    }
 
     func scene(_ isActive: Bool) {
         active = isActive
@@ -72,7 +89,7 @@ final class AppModel: ObservableObject {
             requestSync()
             loop = Task { [weak self] in
                 while !Task.isCancelled {
-                    do { try await Task.sleep(for: .seconds(10)) } catch { return }
+                    do { try await Task.sleep(for: .seconds(15)) } catch { return }
                     self?.requestSync()
                 }
             }
@@ -90,7 +107,8 @@ final class AppModel: ObservableObject {
         if cycle != nil { rerun = true; return }
         let current = generation
         busy = true
-        syncStatus = "Syncing…"
+        if syncStatus != "Up to date" { syncStatus = "Syncing…" }
+        let connection = syncDB, device = deviceID, url = relayURL
         cycle = Task {
             defer {
                 if current == generation {
@@ -100,41 +118,22 @@ final class AppModel: ObservableObject {
                 }
             }
             do {
-                guard let pairing = try Vault.load(url: relayURL) else { return }
+                guard let pairing = try Vault.load(url: url) else { return }
                 let relay = Relay(base: try Pairing.relayURL(pairing.url), token: pairing.token)
                 let key = try WireCrypto.key(pairing.key)
-                @MainActor func pushPull() async throws {
-                    for _ in 0..<100 {
-                        try Task.checkCancellation()
-                        let push = try db.pushBatch(key: key)
-                        let cursor = Int(try db.config("last_pull_seq") ?? "") ?? 0
-                        let r = try await relay.sync(SyncRequest(device_id: deviceID, since_seq: cursor, push: push))
-                        try Task.checkCancellation()
-                        try db.applyPage(r.pull, clearing: push, cursor: r.next_seq, key: key)
-                        if !r.pull.isEmpty { try reload(); receiveFocus() }
-                        let dirty = try db.query("SELECT 1 FROM sync_dirty LIMIT 1")
-                        if !r.has_more && dirty.isEmpty { return }
-                        if r.has_more && r.next_seq <= cursor { throw YEXError.message("Relay pagination stopped advancing.") }
-                    }
+                try await runSync(db: connection, relay: relay, key: key, device: device) { [weak self] touched in
+                    await self?.remoteChanged(touched)
                 }
-                try await pushPull()
-                let attached = try await relay.transferAttachments(at: db.attachments, key: key)
-                try Task.checkCancellation()
-                try db.transaction {
-                    for f in attached {
-                        guard let name = f.name else { continue }
-                        try db.upsert("sync_attachments_synced", key: "name", row: [
-                            "name": .text(name), "sha256": .text(f.sha256), "size_bytes": .int(f.size_bytes), "synced_at": .text(Dates.stamp())
-                        ])
-                    }
-                    try db.setConfig("last_ok", Dates.stamp())
-                }
-                try reload()
-                syncStatus = "Up to date"
+                if current == generation { syncStatus = "Up to date" }
+            } catch is CancellationError {
             } catch {
                 if current == generation { syncStatus = error.localizedDescription }
             }
         }
+    }
+    private func remoteChanged(_ touched: Set<String>) {
+        if touched.contains("attachments") { attachmentsVersion += 1 }
+        do { try reload(touched) } catch { self.error = error.localizedDescription }
     }
     func pair(_ json: String) -> Bool {
         do {
@@ -185,7 +184,7 @@ final class AppModel: ObservableObject {
     }
     func fullSync() {
         cancelCycle()
-        perform { try db.resetSync() }
+        do { try db.resetSync(); requestSync() } catch { self.error = error.localizedDescription }
     }
     func unpair() {
         cancelCycle()
@@ -195,138 +194,5 @@ final class AppModel: ObservableObject {
             try db.setConfig("relay_url", "")
             enabled = false; paired = false; relayURL = ""; syncStatus = "Not paired"
         } catch { self.error = error.localizedDescription }
-    }
-    func focus(_ action: String, mode: String? = nil, task: String? = nil, subject: String? = nil) {
-        if timer.mirrored && timer.status != "idle" {
-            let now = Date().timeIntervalSince1970 * 1000
-            pendingCommandAt = now
-            var cmd: Record = ["id": .text(uuid7()), "at": .real(now), "action": .text(action)]
-            if let mode { cmd["mode"] = .text(mode) }
-            if action == "set_task" { cmd["task_id"] = .optional(task); cmd["subject_id"] = .optional(subject) }
-            seenCommand = cmd.text("id")
-            setting("focus.command", .object(cmd))
-            return
-        }
-        applyFocus(action, mode: mode, task: task, subject: subject)
-    }
-    private func applyFocus(_ action: String, mode: String? = nil, task: String? = nil, subject: String? = nil) {
-        var clock = timer
-        clock.mirrored = false
-        var log: Record?
-        switch action {
-        case "start", "resume":
-            if clock.status == "idle", let mode { clock.mode = mode }
-            clock.start()
-        case "pause": clock.pause()
-        case "finish", "complete":
-            if clock.phase == "focus", clock.elapsed >= 1 {
-                log = ["started_at": .text(clock.sessionStarted ?? Dates.stamp()),
-                       "ended_at": .text(Dates.stamp()), "duration_sec": .int(Int(clock.elapsed.rounded())),
-                       "mode": .text(clock.mode), "kind": .text("focus"), "completed": .bool(true),
-                       "task_id": .optional(clock.task), "subject_id": .optional(clock.subject)]
-            }
-            if action == "complete", clock.mode == "pomodoro" { clock.advancePomodoro() }
-            else { clock.reset() }
-        case "reset": clock.reset()
-        case "mode":
-            guard clock.status == "idle", let mode else { return }
-            clock.mode = mode; clock.reset()
-        case "set_task": clock.task = task; clock.subject = subject
-        default: return
-        }
-        let now = Date().timeIntervalSince1970 * 1000
-        if perform({
-            if let log { _ = try db.save("focus_session", log) }
-            try db.setSetting("focus.state", .object(clock.wire(at: now, device: deviceID)))
-        }) {
-            timer = clock
-            seenFocusAt = now
-        }
-    }
-    private func receiveFocus() {
-        let state = settings["focus.state"]?.object ?? [:]
-        if let time = state["updated_at"]?.number, time > seenFocusAt {
-            seenFocusAt = time
-            if state.text("device_id") != deviceID, timer.status == "idle" || timer.mirrored {
-                timer = FocusClock(remote: state)
-            } else if state.text("device_id") == deviceID, timer.status == "idle", !timer.mirrored {
-                timer = FocusClock(remote: state)
-                timer.mirrored = false
-            }
-            if time >= pendingCommandAt { pendingCommandAt = 0 }
-        }
-        let command = settings["focus.command"]?.object ?? [:]
-        let id = command.text("id")
-        if !id.isEmpty, id != seenCommand, let when = command["at"]?.number {
-            seenCommand = id
-            if !timer.mirrored, abs(Date().timeIntervalSince1970 * 1000 - when) <= 300_000 {
-                applyFocus(command.text("action"), mode: command["mode"]?.string, task: command["task_id"]?.string, subject: command["subject_id"]?.string)
-                setting("focus.command", .null)
-            }
-        }
-    }
-    func focusTick() {
-        if !timer.mirrored, timer.status == "running", let limit = timer.limit, timer.elapsed >= limit {
-            applyFocus("complete")
-        }
-    }
-}
-
-struct FocusClock {
-    var mode = "stopwatch"
-    var status = "idle"
-    var phase = "focus"
-    var cycle = 0
-    var task: String?
-    var subject: String?
-    var sessionStarted: String?
-    var runWall: Double?
-    var runMono: Double?
-    var accumulated: Double = 0
-    var countdownMinutes = 25
-    var mirrored = false
-    var elapsed: Double { accumulated + (runMono.map { max(0, CACurrentMediaTime() - $0) } ?? 0) }
-    var limit: Double? {
-        if mode == "countdown" { return Double(countdownMinutes * 60) }
-        if mode == "pomodoro" {
-            return phase == "focus" ? 1500 : phase == "long_break" ? 900 : 300
-        }
-        return nil
-    }
-    init() {}
-    init(remote r: Record) {
-        mode = r.text("mode", "stopwatch"); status = r.text("status", "idle"); phase = r.text("phase", "focus")
-        cycle = r.int("cycle"); task = r["task_id"]?.string; subject = r["subject_id"]?.string
-        sessionStarted = r["session_started_at"]?.string; accumulated = max(0, r["accumulated"]?.number ?? 0)
-        countdownMinutes = min(180, max(1, r["countdown_minutes"]?.int ?? 25))
-        if status == "running", let wall = r["run_started_at"]?.number {
-            runWall = wall
-            runMono = CACurrentMediaTime() - max(0, (Date().timeIntervalSince1970 * 1000 - wall) / 1000)
-        }
-        mirrored = true
-    }
-    mutating func start() {
-        guard status != "running" else { return }
-        if status == "idle" { sessionStarted = Dates.stamp() }
-        status = "running"; runMono = CACurrentMediaTime(); runWall = Date().timeIntervalSince1970 * 1000
-    }
-    mutating func pause() {
-        guard status == "running" else { return }
-        accumulated = elapsed; runWall = nil; runMono = nil; status = "paused"
-    }
-    mutating func reset() { phase = "focus"; cycle = 0; clearRun() }
-    private mutating func clearRun() {
-        accumulated = 0; runMono = nil; runWall = nil; sessionStarted = nil; status = "idle"
-    }
-    mutating func advancePomodoro() {
-        clearRun()
-        if phase == "focus" { cycle += 1; phase = cycle.isMultiple(of: 4) ? "long_break" : "short_break" }
-        else { phase = "focus" }
-    }
-    func wire(at now: Double, device: String) -> Record {
-        ["status": .text(status), "mode": .text(mode), "phase": .text(phase), "cycle": .int(cycle),
-         "task_id": .optional(task), "subject_id": .optional(subject), "accumulated": .real((accumulated * 10).rounded() / 10),
-         "run_started_at": runWall.map(Value.real) ?? .null, "session_started_at": .optional(sessionStarted),
-         "updated_at": .real(now), "device_id": .text(device), "countdown_minutes": .int(countdownMinutes)]
     }
 }

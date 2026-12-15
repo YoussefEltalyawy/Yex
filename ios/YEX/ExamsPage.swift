@@ -1,29 +1,25 @@
 import SwiftUI
 
+private let monthFormat = Dates.formatter("MMM"), dayNumberFormat = Dates.formatter("dd"), weekdayFormat = Dates.formatter("EEE")
+
 struct DateTile: View {
     @Environment(\.theme) private var theme
     var day: String
+    var compact = false
     var body: some View {
         let d = Dates.parseDay(day)
-        let f: (String) -> String = { fmt in
-            guard let d else { return "--" }
-            let x = DateFormatter(); x.locale = Locale(identifier: "en_US_POSIX"); x.dateFormat = fmt
-            return x.string(from: d)
-        }
         VStack(spacing: 0) {
-            Text(f("MMM").uppercased()).font(.system(size: 10, weight: .bold)).tracking(1).foregroundStyle(.white)
-                .frame(maxWidth: .infinity).padding(.vertical, 3).background(theme.tint("rose"))
-            Text(f("dd")).font(.system(size: 22, weight: .semibold, design: .serif)).monospacedDigit().padding(.top, 2)
-            Text(f("EEE")).font(.system(size: 10, weight: .medium)).foregroundStyle(theme.muted).padding(.bottom, 4)
+            Text(d.map { monthFormat.string(from: $0).uppercased() } ?? "--").font(.system(size: compact ? 9 : 10, weight: .bold)).tracking(1).foregroundStyle(.white)
+                .frame(maxWidth: .infinity).padding(.vertical, compact ? 2 : 3).background(theme.tint("rose"))
+            Text(d.map { dayNumberFormat.string(from: $0) } ?? "--").font(.system(size: compact ? 18 : 22, weight: .semibold, design: .serif)).monospacedDigit().padding(.top, 1)
+            if !compact { Text(d.map { weekdayFormat.string(from: $0) } ?? "").font(.system(size: 10, weight: .medium)).foregroundStyle(theme.muted).padding(.bottom, 4) }
         }
-        .frame(width: 54)
-        .background(theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 11))
-        .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(theme.ink.opacity(0.08)))
-        .overlay(alignment: .top) { // tear-off perforation
-            HStack(spacing: 5) { ForEach(0..<5, id: \.self) { _ in Circle().fill(theme.canvas).frame(width: 3, height: 3) } }.offset(y: 17.5)
-        }
-        .shadow(color: .black.opacity(0.06), radius: 3, y: 2)
+        .padding(.bottom, compact ? 3 : 0)
+        .frame(width: compact ? 42 : 54)
+        .background(theme.canvas)
+        .clipShape(RoundedRectangle(cornerRadius: compact ? 9 : 11, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: compact ? 9 : 11, style: .continuous).strokeBorder(theme.ink.opacity(0.08)))
+        .environment(\.layoutDirection, .leftToRight)
         .accessibilityLabel(d.map { $0.formatted(date: .complete, time: .omitted) } ?? "No date")
     }
 }
@@ -36,14 +32,13 @@ struct DayPill: View {
     }
 }
 
-struct ExamsPage: View {
-    @EnvironmentObject private var model: AppModel
+struct ExamsContent: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @State private var editing: Row?
-    @State private var adding = false
     @State private var scoring: Row?
-    private var today: String { Dates.day() }
     var body: some View {
+        let today = Dates.day()
         let exams = model.records("exam")
         let weekEnd = Dates.day(Dates.add(7))
         let upcoming = exams.filter { $0["status"] == "upcoming" && $0["date"] >= today }.sorted { $0["date"] < $1["date"] }
@@ -55,120 +50,123 @@ struct ExamsPage: View {
             guard let s = e.data["score"]?.number, let m = e.data["max_score"]?.number, m > 0 else { return nil }
             return s / m * 100
         }
-        Page(eyebrow: "Exams", title: "Exams", subtitle: "Quizzes, trials and the big ones.") {
-            Card {
-                Grid(horizontalSpacing: 12, verticalSpacing: 14) {
-                    GridRow {
-                        stat("\(thisWeek.count)", "This week", "calendar.badge.clock", "rose")
-                        stat("\(upcoming.count)", "Upcoming", "calendar", "sky")
-                    }
-                    GridRow {
-                        stat(pcts.isEmpty ? "—" : "\(Int((pcts.reduce(0, +) / Double(pcts.count)).rounded()))%", "Average", "chart.line.uptrend.xyaxis", "mint")
-                        stat("\(awaiting.count)", "Awaiting score", "hourglass", "butter")
-                    }
-                }
+        VStack(alignment: .leading, spacing: 22) {
+            HStack(spacing: 0) {
+                metric("\(thisWeek.count)", "This week")
+                Divider().frame(height: 30)
+                metric("\(upcoming.count)", "Upcoming")
+                Divider().frame(height: 30)
+                metric(pcts.isEmpty ? "—" : "\(Int((pcts.reduce(0, +) / Double(pcts.count)).rounded()))%", "Average")
             }
-            if exams.isEmpty {
-                EmptyCard(title: "No exams yet", detail: "Tap + to add a quiz, trial or exam.", icon: "calendar", color: "peach")
-            }
-            section("This week", thisWeek)
-            section("Upcoming", later)
+            .padding(.vertical, 12).background(theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .shadow(color: .black.opacity(theme.dark ? 0.25 : 0.05), radius: 10, y: 3)
+            if exams.isEmpty { EmptyLine(text: "No exams yet. Tap + to add a quiz, trial or exam.", icon: "calendar") }
             section("Awaiting score", awaiting)
+            section("This week", thisWeek)
+            section("Later", later)
             if !scored.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionTitle(title: "Past scores", icon: "checkmark.seal")
-                    Card {
-                        ForEach(scored) { e in
-                            HStack(spacing: 12) {
-                                DateTile(day: e["date"])
-                                VStack(alignment: .leading, spacing: 3) {
-                                    RowText(value: e["title"]).font(.subheadline.weight(.semibold))
-                                    Text(model.subject(e["subject_id"])?["name"] ?? pretty(e["kind"])).font(.caption).foregroundStyle(theme.muted)
-                                }
-                                Spacer()
-                                let s = e.data["score"]?.number ?? 0, m = e.data["max_score"]?.number ?? 0
-                                VStack(alignment: .trailing) {
-                                    Text(m > 0 ? "\(fmtScore(s))/\(fmtScore(m))" : fmtScore(s)).font(.system(.headline, design: .serif)).monospacedDigit()
-                                    if m > 0 { Text("\(Int((s / m * 100).rounded()))%").font(.caption).foregroundStyle(theme.muted) }
-                                }
-                            }.contentShape(Rectangle()).onTapGesture { editing = e }
-                            if e.id != scored.last?.id { Divider() }
+                SectionHeader(title: "Past scores")
+                ListCard(items: scored) { e in
+                    HStack(spacing: 12) {
+                        ExamLineTitle(exam: e)
+                        let s = e.data["score"]?.number ?? 0, m = e.data["max_score"]?.number ?? 0
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text(m > 0 ? "\(Int((s / m * 100).rounded()))%" : fmtScore(s)).font(.system(.headline, design: .serif)).monospacedDigit()
+                                .foregroundStyle(theme.tintInk(m > 0 ? scoreTint(s / m * 100) : "sand"))
+                            if m > 0 { Text("\(fmtScore(s))/\(fmtScore(m))").font(.caption2).monospacedDigit().foregroundStyle(theme.muted) }
                         }
-                    }
+                    }.contentShape(Rectangle()).onTapGesture { editing = e }
                 }
             }
         }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) { Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("New exam") }
-        }
-        .sheet(isPresented: $adding) { ExamSheet(exam: nil) }
         .sheet(item: $editing) { ExamSheet(exam: $0) }
         .sheet(item: $scoring) { ScoreSheet(exam: $0).presentationDetents([.medium]) }
     }
-    private func stat(_ value: String, _ label: String, _ icon: String, _ color: String) -> some View {
-        HStack(spacing: 10) {
-            Tile(icon: icon, color: color)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(value).font(.system(.title3, design: .serif).weight(.semibold)).monospacedDigit()
-                Text(label).font(.caption2).foregroundStyle(theme.muted)
-            }
-            Spacer(minLength: 0)
-        }
+    private func metric(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value).font(.system(.title3, design: .serif).weight(.semibold)).monospacedDigit()
+            Text(label).font(.caption2).foregroundStyle(theme.muted)
+        }.frame(maxWidth: .infinity)
     }
     @ViewBuilder private func section(_ title: String, _ rows: [Row]) -> some View {
         if !rows.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                SectionTitle(title: title, icon: title == "Awaiting score" ? "hourglass" : "calendar")
+            SectionHeader(title: title, detail: "\(rows.count)")
+            VStack(spacing: 10) {
                 ForEach(rows) { e in ExamCard(exam: e, onEdit: { editing = e }, onScore: { scoring = e }) }
             }
         }
     }
 }
 
+func scoreTint(_ p: Double) -> String { p >= 85 ? "mint" : p >= 70 ? "butter" : p >= 55 ? "peach" : "rose" }
+
+struct ExamLineTitle: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    var exam: Row
+    var body: some View {
+        HStack(spacing: 12) {
+            DateTile(day: exam["date"], compact: true)
+            VStack(alignment: .leading, spacing: 2) {
+                RowText(value: exam["title"]).font(.subheadline.weight(.semibold)).lineLimit(1)
+                HStack(spacing: 4) {
+                    ForEach(Array([model.subject(exam["subject_id"])?["name"] ?? "", pretty(exam["kind"])].filter { !$0.isEmpty }.enumerated()), id: \.offset) { i, part in
+                        if i > 0 { Text("·") }
+                        Text(part)
+                    }
+                }.font(.caption).foregroundStyle(theme.muted).lineLimit(1)
+            }
+        }.textDirection(exam["title"])
+    }
+}
+
 struct ExamCard: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     var exam: Row
     var onEdit: () -> Void
     var onScore: () -> Void
+    @State private var expanded = false
     @State private var newItem = ""
     var body: some View {
         let prep = model.records("task").filter { $0["exam_id"] == exam.id }
-        Card {
-            HStack(alignment: .top, spacing: 12) {
-                DateTile(day: exam["date"])
-                VStack(alignment: .leading, spacing: 5) {
-                    RowText(value: exam["title"]).font(.headline)
-                    HStack(spacing: 6) {
-                        DayPill(day: exam["date"])
-                        Badge(title: pretty(exam["kind"]), color: "lilac")
-                        if let s = model.subject(exam["subject_id"]) { Badge(title: s["name"], color: s["color"]) }
-                    }
-                    if !exam["time"].isEmpty || !exam["scope"].isEmpty {
-                        Text([exam["time"], exam["scope"]].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(theme.muted).lineLimit(2)
-                    }
-                }
-                Spacer(minLength: 0)
+        let done = prep.filter { $0.data.flag("done") }.count
+        let past = exam["date"] < Dates.day()
+        Card(padding: 14, spacing: 10) {
+            HStack(spacing: 12) {
+                ExamLineTitle(exam: exam)
+                if past {
+                    Button("Log score", action: onScore).font(.caption.weight(.semibold)).yexButton(prominent: true)
+                } else { DayPill(day: exam["date"]) }
                 Menu {
                     Button("Log score", systemImage: "checkmark.seal") { onScore() }
                     Button("Edit", systemImage: "pencil") { onEdit() }
                     Button("Mark missed", systemImage: "xmark.circle") { model.save("exam", exam.id, ["status": .text("missed")]) }
                     Button("Delete", systemImage: "trash", role: .destructive) { model.remove("exam", exam.id) }
-                } label: { Image(systemName: "ellipsis").frame(width: 32, height: 32) }.accessibilityLabel("Exam actions")
+                } label: { Image(systemName: "ellipsis").font(.subheadline.weight(.semibold)).foregroundStyle(theme.muted).frame(width: 28, height: 32) }
+                .accessibilityLabel("Exam actions")
             }
-            if !prep.isEmpty {
-                let done = prep.filter { $0.data.flag("done") }.count
-                ProgressView(value: Double(done), total: Double(prep.count)) {
-                    Text("Prep \(done)/\(prep.count)").font(.caption2.weight(.semibold)).foregroundStyle(theme.muted)
-                }.tint(theme.tint("mint"))
-                ForEach(prep) { TaskRow(task: $0, compact: true) }
+            if !exam["scope"].isEmpty {
+                RowText(value: exam["scope"]).font(.caption).foregroundStyle(theme.muted).lineLimit(2)
             }
-            HStack {
-                Image(systemName: "plus").foregroundStyle(theme.muted)
-                TextField("Add prep item", text: $newItem).font(.subheadline).submitLabel(.done).onSubmit(addPrep)
-            }
-            if exam["date"] <= Dates.day() {
-                Button("Log score", systemImage: "checkmark.seal", action: onScore).yexButton(prominent: true)
+            Button { withAnimation(.snappy) { expanded.toggle() } } label: {
+                HStack(spacing: 8) {
+                    if prep.isEmpty {
+                        Label("Add prep", systemImage: "plus").font(.caption.weight(.semibold))
+                    } else {
+                        Text("Prep \(done)/\(prep.count)").font(.caption.weight(.semibold)).monospacedDigit()
+                        ProgressView(value: Double(done), total: Double(prep.count)).tint(theme.tint("mint"))
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down").font(.caption2.weight(.bold)).rotationEffect(.degrees(expanded ? 180 : 0))
+                }.foregroundStyle(theme.muted).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            if expanded {
+                ForEach(prep) { TaskRow(task: $0) }
+                HStack(spacing: 12) {
+                    Image(systemName: "plus").foregroundStyle(theme.muted).frame(width: 22)
+                    TextField("Add prep item", text: $newItem).font(.subheadline).submitLabel(.done).onSubmit(addPrep).textDirection(newItem)
+                }
             }
         }
     }
@@ -181,7 +179,7 @@ struct ExamCard: View {
 }
 
 struct ScoreSheet: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     var exam: Row
     @State private var score = ""
     @State private var max = ""
@@ -206,7 +204,7 @@ struct ScoreSheet: View {
 }
 
 struct ExamSheet: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     var exam: Row?
     @State private var title = ""
     @State private var kind = "exam"
@@ -221,7 +219,7 @@ struct ExamSheet: View {
     var body: some View {
         Sheet(title: exam == nil ? "New exam" : "Edit exam", save: save) {
             Section {
-                TextField("Title", text: $title).environment(\.layoutDirection, isRTL(title) ? .rightToLeft : .leftToRight)
+                TextField("Title", text: $title).textDirection(title)
                 Picker("Kind", selection: $kind) { ForEach(["quiz", "trial", "exam", "homework", "other"], id: \.self) { Text(pretty($0)).tag($0) } }
                 SubjectPicker(selection: $subject)
             }

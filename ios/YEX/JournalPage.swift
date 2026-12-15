@@ -3,26 +3,31 @@ import SwiftUI
 private let moods = [("great", "sun.max"), ("good", "cloud.sun"), ("steady", "cloud"), ("tired", "moon.zzz"), ("rough", "cloud.rain")]
 
 struct JournalPage: View {
-    @EnvironmentObject private var model: AppModel
-    @Environment(\.theme) private var theme
-    @State private var view = "Today"
+    @Environment(AppModel.self) private var model
     @State private var day = Dates.day()
     var body: some View {
-        Page(eyebrow: "Journal", title: "Journal", subtitle: "\(model.records("journal_entry").count) pages written") {
-            Segments(options: ["Today", "Timeline"], selection: $view)
-            if view == "Timeline" {
-                JourneyTimeline { d in day = d; withAnimation { view = "Today" } }
-            } else {
-                CalendarStrip(selection: $day)
-                DayPage(day: day).id(day)
-                Footprint(day: day)
+        SubPage(title: "Journal") {
+            CalendarStrip(selection: $day)
+            DayPage(day: day).id(day)
+            Footprint(day: day)
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink(value: Route.timeline) { Image(systemName: "clock.arrow.circlepath") }.accessibilityLabel("Timeline")
             }
         }
     }
 }
 
+struct TimelinePage: View {
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        SubPage(title: "Timeline") { JourneyTimeline { _ in dismiss() } }
+    }
+}
+
 struct CalendarStrip: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Binding var selection: String
     var body: some View {
@@ -59,7 +64,7 @@ struct CalendarStrip: View {
 }
 
 struct DayPage: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     var day: String
     @State private var title = ""
@@ -82,7 +87,7 @@ struct DayPage: View {
                     .sensoryFeedback(.selection, trigger: pinned)
             }
             TextField("Headline for the day", text: $title, axis: .vertical).font(.system(.title2, design: .serif).weight(.semibold))
-                .environment(\.layoutDirection, isRTL(title) ? .rightToLeft : .leftToRight)
+                .textDirection(title)
                 .onSubmit(persist)
             Text("MOOD").font(.caption2.weight(.bold)).tracking(1.5).foregroundStyle(theme.muted)
             HStack(spacing: 6) {
@@ -107,7 +112,7 @@ struct DayPage: View {
             }
             TextField("Highlight of the day", text: $highlight).font(.subheadline)
                 .padding(10).background(RoundedRectangle(cornerRadius: 12).fill(theme.tint("butter").opacity(0.10)))
-                .environment(\.layoutDirection, isRTL(highlight) ? .rightToLeft : .leftToRight)
+                .textDirection(highlight)
                 .onSubmit(persist)
             Divider()
             if editing {
@@ -143,7 +148,7 @@ struct DayPage: View {
 }
 
 struct Footprint: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     var day: String
     var body: some View {
@@ -163,7 +168,7 @@ struct Footprint: View {
                 line("calendar", "peach", e["title"], s.map { v in m.map { "\(fmtScore(v))/\(fmtScore($0))" } ?? fmtScore(v) } ?? pretty(e["status"]))
             }
             if !sessions.isEmpty {
-                line("timer", "teal", "Focused \(sessions.reduce(0) { $0 + $1.data.int("duration_sec") } / 60) min", "\(sessions.count) sessions")
+                line("timer", "teal", "Focused \(sessions.reduce(0) { $0 + $1.data.int("duration_sec") } / 60) min", "\(sessions.count) session\(sessions.count == 1 ? "" : "s")")
                 ForEach(bySubject, id: \.0) { item in
                     HStack { Text(model.subject(item.0)?["name"] ?? "Unlinked").font(.caption); Spacer(); Text("\(item.1) min").font(.caption).monospacedDigit() }
                         .foregroundStyle(theme.muted).padding(.leading, 52)
@@ -187,7 +192,7 @@ struct Footprint: View {
 }
 
 struct JourneyTimeline: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     var onOpen: (String) -> Void
     @State private var search = ""
@@ -209,7 +214,7 @@ struct JourneyTimeline: View {
             .accessibilityLabel("Starred only")
         }
         if entries.isEmpty {
-            EmptyCard(title: "No pages found", detail: starred ? "Star a day to find it here." : "Write today's page to start your journey.", icon: "book.closed", color: "butter")
+            EmptyLine(text: starred ? "Star a day to find it here." : "Write today's page to start your journey.", icon: "book.closed")
         }
         VStack(alignment: .leading, spacing: 0) {
             ForEach(entries) { e in
