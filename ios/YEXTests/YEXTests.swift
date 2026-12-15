@@ -1,0 +1,188 @@
+import CryptoKit
+import XCTest
+@testable import YEX
+
+final class CryptoTests: XCTestCase {
+    let key = SymmetricKey(size: .bits256)
+
+    func testWireFormatLayout() throws {
+        let plaintext = Data("hello yex".utf8)
+        let sealed = try WireCrypto.seal(plaintext, key: key, aad: "task:abc")
+        XCTAssertEqual(sealed.first, 0x01)
+        XCTAssertEqual(sealed.count, 1 + 12 + plaintext.count + 16)
+        let box = try ChaChaPoly.SealedBox(combined: sealed.dropFirst())
+        XCTAssertEqual(box.nonce.withUnsafeBytes { Data($0) }, sealed[1..<13])
+        XCTAssertEqual(box.ciphertext, sealed[13..<(13 + plaintext.count)])
+        XCTAssertEqual(box.tag, sealed.suffix(16))
+        XCTAssertEqual(try WireCrypto.open(sealed, key: key, aad: "task:abc"), plaintext)
+    }
+
+    func testAADTamperingRejected() throws {
+        let sealed = try WireCrypto.seal(Data("x".utf8), key: key, aad: "task:1")
+        XCTAssertThrowsError(try WireCrypto.open(sealed, key: key, aad: "task:2"))
+        XCTAssertThrowsError(try WireCrypto.open(sealed, key: SymmetricKey(size: .bits256), aad: "task:1"))
+        var flipped = sealed
+        flipped[20] ^= 0xFF
+        XCTAssertThrowsError(try WireCrypto.open(flipped, key: key, aad: "task:1"))
+        var version = sealed
+        version[0] = 0x02
+        XCTAssertThrowsError(try WireCrypto.open(version, key: key, aad: "task:1"))
+    }
+
+    func testEnvelopeRoundTripAndMismatch() throws {
+        let env = Envelope(entity: "task", id: "id1", updated_at: "2026-01-01T00:00:00.000Z", data: ["title": .text("Read")])
+        let wire = try WireRow(env, key: key)
+        XCTAssertEqual(try wire.envelope(key: key).data["title"], .text("Read"))
+        var swapped = wire
+        swapped.id = "id2"
+        XCTAssertThrowsError(try swapped.envelope(key: key))
+    }
+
+    func testMultiChunkAttachmentVerification() throws {
+        var bytes = Data(count: WireCrypto.chunkSize * 2 + 1234)
+        for i in 0..<bytes.count { bytes[i] = UInt8(truncatingIfNeeded: i &* 31) }
+        let chunks = try WireCrypto.sealChunks(bytes, name: "a.jpg", key: key)
+        XCTAssertEqual(chunks.count, 3)
+        let sha = WireCrypto.sha(bytes)
+        XCTAssertEqual(try WireCrypto.openChunks(chunks, name: "a.jpg", key: key, sha256: sha), bytes)
+        XCTAssertThrowsError(try WireCrypto.openChunks([chunks[1], chunks[0], chunks[2]], name: "a.jpg", key: key, sha256: sha))
+        XCTAssertThrowsError(try WireCrypto.openChunks(chunks, name: "b.jpg", key: key, sha256: sha))
+        XCTAssertThrowsError(try WireCrypto.openChunks(chunks, name: "a.jpg", key: key, sha256: String(repeating: "0", count: 64)))
+    }
+
+    func testPairingValidation() throws {
+        let k = Data(repeating: 7, count: 32).base64EncodedString()
+        XCTAssertNoThrow(try Pairing(v: 1, url: "https://relay.example.com", token: "tok", key: k).validate())
+        XCTAssertThrowsError(try Pairing(v: 1, url: "http://relay.example.com", token: "tok", key: k).validate())
+        XCTAssertThrowsError(try Pairing(v: 1, url: "https://relay.example.com", token: "tok", key: "short").validate())
+    }
+
+    func testPOSIXDates() {
+        let d = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertEqual(Dates.stamp(d), "2027-01-15T08:00:00.000Z")
+        XCTAssertTrue(Dates.day(d).allSatisfy { $0.isASCII })
+    }
+}
+
+final class DatabaseTests: XCTestCase {
+    var dirs: [URL] = []
+    func makeDB() throws -> Database {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        dirs.append(dir)
+        return try Database(directory: dir)
+    }
+    override func tearDown() { dirs.forEach { try? FileManager.default.removeItem(at: $0) } }
+
+    func testMigrationNoSeedAndCRUD() throws {
+        let db = try makeDB()
+        XCTAssertEqual(db.entities.count, 11)
+        XCTAssertTrue(try db.list("subject").isEmpty)
+        let s = try db.save("subject", ["name": .text("Physics"), "icon": .text("atom")])
+        XCTAssertEqual(s.data["color"], .text("sky"))
+        let c = try db.save("chapter", ["subject_id": .text(s.id), "name": .text("Waves")])
+        let l = try db.save("lesson", ["chapter_id": .text(c.id), "name": .text("Sound")])
+        XCTAssertEqual(l["subject_id"], s.id, "inherit fills subject_id")
+        _ = try db.save("lesson", id: l.id, ["notes": .text("# Notes")])
+        XCTAssertFalse(try db.raw("lesson", id: l.id)!.text("notes_updated_at").isEmpty)
+        try db.delete("subject", id: s.id)
+        XCTAssertTrue(try db.list("lesson").isEmpty, "cascade soft-deletes children")
+        try db.restore("subject", id: s.id)
+        XCTAssertEqual(try db.list("lesson").count, 1)
+        XCTAssertThrowsError(try db.save("task", ["title": .text("")]))
+    }
+
+    func testRepeatingWeekdayTaskSkipsFriday() throws {
+        let db = try makeDB()
+        // 2026-12-17 is a Thursday; next weekday occurrence must skip Friday to Saturday.
+        let thursday = Dates.parseDay("2026-12-17")!
+        let t = try db.save("task", ["title": .text("Revise"), "repeat": .text("weekdays"), "due_date": .text("2026-12-17")], today: thursday)
+        _ = try db.save("task", id: t.id, ["done": .bool(true)], today: thursday)
+        XCTAssertFalse(try db.raw("task", id: t.id)!.text("done_at").isEmpty)
+        let open = try db.list("task").filter { !$0.data.flag("done") }
+        XCTAssertEqual(open.count, 1)
+        XCTAssertEqual(open[0]["due_date"], "2026-12-19")
+        XCTAssertEqual(Database.nextOccurrence("daily", from: thursday).map { Dates.day($0) }, "2026-12-18")
+        _ = try db.save("task", id: t.id, ["done": .bool(false)])
+        XCTAssertEqual(try db.raw("task", id: t.id)!["done_at"], .null)
+    }
+
+    func testExamScoreMarksDone() throws {
+        let db = try makeDB()
+        let e = try db.save("exam", ["title": .text("Trial"), "date": .text("2026-12-01")])
+        XCTAssertEqual(e["status"], "upcoming")
+        _ = try db.save("exam", id: e.id, ["score": .real(45), "max_score": .real(50)])
+        XCTAssertEqual(try db.raw("exam", id: e.id)!.text("status"), "done")
+    }
+
+    func testMistakeReviewLadder() throws {
+        let db = try makeDB()
+        let today = Dates.parseDay("2026-12-15")!
+        let m = try db.save("mistake", ["question": .text("Sign error"), "format": .text("mcq"), "choices": .array([.text("a"), .text("b")]), "correct_choice": .int(1)], today: today)
+        XCTAssertEqual(m["next_review_at"], "2026-12-16")
+        XCTAssertThrowsError(try db.save("mistake", id: m.id, ["my_choice": .int(5)]))
+        func check(_ grade: String, count: Int, day: String) throws {
+            let r = try db.review(m.id, grade: grade, today: today)
+            XCTAssertEqual(r.data.int("review_count"), count, grade)
+            XCTAssertEqual(r["next_review_at"], day, grade)
+        }
+        try check("good", count: 1, day: "2026-12-16")   // stage(0)=1
+        try check("good", count: 2, day: "2026-12-18")   // stage(1)=3
+        try check("hard", count: 2, day: "2026-12-18")   // min(stage(2), 3)
+        try check("easy", count: 4, day: "2026-12-29")   // stage(3)
+        XCTAssertEqual(try db.raw("mistake", id: m.id)?.text("status"), "mastered")
+        try check("again", count: 0, day: "2026-12-16")
+        XCTAssertEqual(try db.raw("mistake", id: m.id)?.text("status"), "reviewing")
+        XCTAssertThrowsError(try db.review(m.id, grade: "meh"))
+    }
+
+    func testJournalRules() throws {
+        let db = try makeDB()
+        _ = try db.save("journal_entry", ["date": .text("2026-12-15"), "energy": .int(3)])
+        XCTAssertThrowsError(try db.save("journal_entry", ["date": .text("2026-12-15")]))
+        XCTAssertThrowsError(try db.save("journal_entry", ["date": .text("2026-12-16"), "energy": .int(6)]))
+    }
+
+    func testDirtyTracking() throws {
+        let db = try makeDB()
+        let t = try db.save("task", ["title": .text("A")])
+        try db.setSetting("profile.name", .text("Youssef"))
+        let dirty = try db.query("SELECT entity,id FROM sync_dirty").map { "\($0.text("entity")):\($0.text("id"))" }
+        XCTAssertEqual(Set(dirty), ["task:\(t.id)", "kv:profile.name"])
+    }
+
+    func testTwoDeviceEncryptedSyncRoundTrip() throws {
+        let key = SymmetricKey(size: .bits256)
+        let a = try makeDB(), b = try makeDB()
+        let s = try a.save("subject", ["name": .text("Arabic"), "icon": .text("arabic")])
+        let t = try a.save("task", ["title": .text("اقرأ الدرس"), "subject_id": .text(s.id)])
+        try a.setSetting("focus.state", .object(["status": .text("idle")]))
+        // A pushes to relay (simulated as an in-memory log); B pulls.
+        var relay: [WireRow] = []
+        let push = try a.pushBatch(key: key)
+        XCTAssertEqual(push.count, 3)
+        relay += push
+        try a.applyPage([], clearing: push, cursor: relay.count, key: key)
+        XCTAssertTrue(try a.query("SELECT 1 FROM sync_dirty").isEmpty)
+        try b.applyPage(relay, cursor: relay.count, key: key)
+        XCTAssertEqual(try b.raw("task", id: t.id)?.text("title"), "اقرأ الدرس")
+        XCTAssertEqual(try b.setting("focus.state")?.object.text("status"), "idle")
+        XCTAssertTrue(try b.query("SELECT 1 FROM sync_dirty").isEmpty, "pulled rows do not echo")
+        // B edits; LWW: newer wins, older is ignored.
+        _ = try b.save("task", id: t.id, ["done": .bool(true)])
+        let back = try b.pushBatch(key: key)
+        try a.applyPage(back, cursor: 99, key: key)
+        XCTAssertEqual(try a.raw("task", id: t.id)?.flag("done"), true)
+        try a.applyPage(push, cursor: 100, key: key)
+        XCTAssertEqual(try a.raw("task", id: t.id)?.flag("done"), true, "stale row must not overwrite")
+        XCTAssertEqual(try a.config("last_pull_seq"), "100")
+        // Unknown entity is preserved.
+        let unknown = try WireRow(Envelope(entity: "gym_set", id: "g1", updated_at: Dates.stamp(), data: ["reps": .int(5)]), key: key)
+        try a.applyPage([unknown], cursor: 101, key: key)
+        XCTAssertEqual(try a.query("SELECT entity FROM sync_unknown").first?.text("entity"), "gym_set")
+        // In-flight edit guard: a newer local edit stays dirty after clearing an older push.
+        let p1 = try a.pushBatch(key: key).filter { $0.entity == "task" }
+        _ = try a.save("task", id: t.id, ["title": .text("edited after push")])
+        try a.applyPage([], clearing: p1, cursor: 101, key: key)
+        XCTAssertEqual(try a.query("SELECT id FROM sync_dirty WHERE entity='task'").count, 1)
+    }
+}
