@@ -4,16 +4,20 @@ import SwiftUI
 private let weekdayNames = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"]
 private let noSubject = "_none"
 private let monthDayFormat = Dates.formatter("MMM d")
+private let clockFormat = Dates.formatter("h:mm a")
+private let ranges = ["Today", "7 days", "30 days", "90 days"]
+private func rangeDays(_ range: String) -> Int { range == "Today" ? 1 : Int(range.prefix { $0.isNumber }) ?? 30 }
 
 func fmtMinutes(_ m: Double) -> String {
+    guard m.isFinite, m > 0 else { return "0m" }
     let total = Int(m.rounded())
     if total < 60 { return "\(total)m" }
     return total % 60 == 0 ? "\(total / 60)h" : "\(total / 60)h \(total % 60)m"
 }
 
 /// Analytics for the selected range, mirroring the desktop Analytics page.
-/// A copy of the rows Stats needs, so the numbers can be crunched off the main thread.
-private struct StatsInput: @unchecked Sendable {
+/// The rows Stats reads.
+private struct StatsInput {
     let tables: [String: [Row]]
     @MainActor init(_ model: AppModel) {
         tables = Dictionary(uniqueKeysWithValues: ["focus_session", "exam", "subject", "mistake", "task"].map { ($0, model.records($0)) })
@@ -21,7 +25,7 @@ private struct StatsInput: @unchecked Sendable {
     func records(_ name: String) -> [Row] { tables[name] ?? [] }
 }
 
-private struct StatsData: @unchecked Sendable {
+private struct StatsData {
     struct Day: Identifiable { var date: String; var total = 0.0; var count = 0; var bySubject: [String: Double] = [:]; var id: String { date } }
     var days: [Day] = []
     var start = ""
@@ -44,6 +48,8 @@ private struct StatsData: @unchecked Sendable {
     var due = 0, reviews = 0, newMistakes = 0
     var planned = 0, done = 0, onTime = 0, overdue = 0
     var completions: [Int] = []
+    var hours = Array(repeating: 0.0, count: 24)
+    var sessions: [(start: Date, minutes: Double, subject: String)] = []
 
     init(input: StatsInput, range: Int) {
         let today = Dates.day()
@@ -54,8 +60,21 @@ private struct StatsData: @unchecked Sendable {
         for s in input.records("focus_session") where s["kind"] != "break" {
             let d = Dates.activityDay(s["started_at"])
             guard !d.isEmpty else { continue }
-            let minutes = Double(s.data.int("duration_sec")) / 60
+            let minutes = Double(max(0, s.data.int("duration_sec"))) / 60
             let key = s["subject_id"].isEmpty ? noSubject : s["subject_id"]
+            if d == today, let begin = Dates.parseStamp(s["started_at"]) {
+                sessions.append((begin, minutes, key))
+                var t = begin, left = minutes * 60
+                while left > 0 {
+                    let hour = Dates.calendar.component(.hour, from: t)
+                    let hourEnd = Dates.calendar.dateInterval(of: .hour, for: t)?.end ?? t.addingTimeInterval(3600)
+                    let chunk = min(left, max(1, hourEnd.timeIntervalSince(t)))
+                    hours[hour] += chunk / 60
+                    left -= chunk
+                    t = t.addingTimeInterval(chunk)
+                    if hour == 23 && left > 0 && Dates.calendar.component(.hour, from: t) == 0 { break }
+                }
+            }
             map[d, default: Day(date: d)].total += minutes
             map[d, default: Day(date: d)].count += 1
             map[d, default: Day(date: d)].bySubject[key, default: 0] += minutes
@@ -68,7 +87,8 @@ private struct StatsData: @unchecked Sendable {
         best = days.max { $0.total < $1.total }.flatMap { $0.total > 0 ? $0 : nil }
         var per: [String: Double] = [:]
         for d in days { for (k, m) in d.bySubject { per[k, default: 0] += m } }
-        slices = per.map { ($0.key, $0.value) }.sorted { $0.value > $1.value }
+        sessions.sort { $0.start < $1.start }
+        slices = per.filter { $0.value > 0 }.map { ($0.key, $0.value) }.sorted { $0.value > $1.value }
         var wd = Array(repeating: (sum: 0.0, n: 0), count: 7)
         for d in days {
             guard let date = Dates.parseDay(d.date) else { continue }
@@ -129,16 +149,17 @@ private struct StatsData: @unchecked Sendable {
 struct StatsPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    @State private var range = "30 days"
+    @AppStorage("stats.range") private var range = "30 days"
     @State private var bySubject = false
     @State private var cached: (key: String, data: StatsData)?
     var body: some View {
-        let r = Int(range.prefix { $0.isNumber }) ?? 30
+        let r = rangeDays(range)
         content(cached?.data ?? StatsData(input: StatsInput(model), range: r), r)
             .background { StatsRefresher(range: r, cached: $cached) }
             .debugDrive("stats") {
                 #if DEBUG || YEX_DEMO
-                range = ["7 days", "30 days", "90 days"][((["7 days", "30 days", "90 days"].firstIndex(of: range) ?? 0) + 1) % 3]
+                let next = ranges[((ranges.firstIndex(of: range) ?? 0) + 1) % ranges.count]
+                withAnimation(.snappy(duration: 0.25)) { range = next }
                 HitchMonitor.mark("stats \(range)")
                 #endif
             }
@@ -146,12 +167,19 @@ struct StatsPage: View {
     @ViewBuilder private func content(_ data: StatsData, _ r: Int) -> some View {
         let subjects = Dictionary(uniqueKeysWithValues: model.records("subject").map { ($0.id, $0) })
         let mastered = data.status["mastered"] ?? 0
-        Page(title: "Stats", subtitle: "\(fmtDay(data.start)) – \(fmtDay(Dates.day())) · " + (data.total > 0 ? "\(fmtMinutes(data.total)) focus over \(data.active) day\(data.active == 1 ? "" : "s")" : "no focus logged")) {
-            Segments(options: ["7 days", "30 days", "90 days"], selection: $range)
+        let today = r == 1
+        let span = today ? "Today, \(fmtDay(Dates.day()))" : "\(fmtDay(data.start)) – \(fmtDay(Dates.day()))"
+        let focus = data.total > 0 ? (today ? "\(fmtMinutes(data.total)) focus" : "\(fmtMinutes(data.total)) focus over \(data.active) day\(data.active == 1 ? "" : "s")") : "no focus logged"
+        Page(title: "Stats", subtitle: "\(span) · \(focus)") {
+            Segments(options: ranges, selection: $range)
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                stat("Focus time", "timer", fmtMinutes(data.total), delta: percentDelta(data.total, data.prev), unit: "%", sub: "\(data.count) sessions")
-                stat("Daily average", "clock", fmtMinutes(data.total / Double(r)), sub: data.best.map { "Best \(fmtMinutes($0.total)) · \(fmtDay($0.date))" } ?? "No sessions yet")
+                stat("Focus time", "timer", fmtMinutes(data.total), delta: percentDelta(data.total, data.prev), unit: "%", sub: today ? "vs yesterday" : "\(data.count) sessions")
+                if today {
+                    stat("Sessions", "clock", "\(data.count)", sub: data.sessions.map(\.minutes).max().map { "Longest \(fmtMinutes($0))" } ?? "None yet")
+                } else {
+                    stat("Daily average", "clock", fmtMinutes(data.total / Double(r)), sub: data.best.map { "Best \(fmtMinutes($0.total)) · \(fmtDay($0.date))" } ?? "No sessions yet")
+                }
                 stat("Exam average", "target", data.examAvg.map { "\($0)%" } ?? "—", delta: data.examDelta, unit: " pts", sub: data.examAvg == nil ? "No graded exams" : "")
                 stat("Mastered", "brain.head.profile", "\(mastered)/\(data.mistakeTotal)", sub: data.newMistakes > 0 ? "+\(data.newMistakes) logged in range" : "\(data.status["open"] ?? 0) still open")
             }
@@ -160,9 +188,28 @@ struct StatsPage: View {
                 HStack {
                     Label("Focus time", systemImage: "chart.bar.fill").font(.headline)
                     Spacer()
-                    Picker("Split", selection: $bySubject) { Text("Total").tag(false); Text("Subject").tag(true) }.pickerStyle(.segmented).frame(width: 150)
+                    if !today { Picker("Split", selection: $bySubject) { Text("Total").tag(false); Text("Subject").tag(true) }.pickerStyle(.segmented).frame(width: 150) }
                 }
-                if data.total > 0 {
+                if today && data.total > 0 {
+                    Chart(Array(data.hours.enumerated()), id: \.offset) { h, m in
+                        BarMark(x: .value("Hour", h), y: .value("Minutes", m)).foregroundStyle(theme.accent.gradient).cornerRadius(2)
+                    }
+                    .chartXScale(domain: 0...23)
+                    .chartXAxis { AxisMarks(values: [0, 6, 12, 18]) { v in AxisGridLine(); AxisValueLabel { if let h = v.as(Int.self) { Text(h == 0 ? "12a" : h == 12 ? "12p" : h < 12 ? "\(h)a" : "\(h - 12)p") } } } }
+                    .chartYAxis { AxisMarks(position: .leading) { v in AxisGridLine(); AxisValueLabel { if let m = v.as(Double.self) { Text(fmtMinutes(m)) } } } }
+                    .frame(height: 140)
+                    VStack(spacing: 8) {
+                        ForEach(Array(data.sessions.enumerated()), id: \.offset) { _, s in
+                            HStack(spacing: 8) {
+                                Circle().fill(theme.tint(subjects[s.subject]?["color"] ?? "sand")).frame(width: 8, height: 8)
+                                Text(clockFormat.string(from: s.start)).font(.caption).monospacedDigit().foregroundStyle(theme.muted).frame(width: 64, alignment: .leading)
+                                RowText(value: subjects[s.subject]?["name"] ?? "No subject").font(.caption.weight(.medium)).lineLimit(1)
+                                Spacer(minLength: 4)
+                                Text(fmtMinutes(s.minutes)).font(.caption).monospacedDigit().foregroundStyle(theme.muted)
+                            }
+                        }
+                    }
+                } else if data.total > 0 {
                     Chart {
                         ForEach(data.days) { d in
                             if bySubject {
@@ -218,15 +265,17 @@ struct StatsPage: View {
                 HStack(spacing: 0) {
                     metric("\(data.streak)d", "Current streak")
                     metric("\(data.longest)d", "Longest streak")
-                    metric("\(data.active)/\(r)", "Active days")
+                    if !today { metric("\(data.active)/\(r)", "Active days") }
                 }
-                Text("WEEKLY RHYTHM · AVG PER DAY").font(.system(size: 10, weight: .bold)).tracking(1).foregroundStyle(theme.muted)
-                let bestDay = data.rhythm.indices.max { data.rhythm[$0] < data.rhythm[$1] }
-                Chart(Array(data.rhythm.enumerated()), id: \.offset) { i, v in
-                    BarMark(x: .value("Day", weekdayNames[i]), y: .value("Minutes", v))
-                        .foregroundStyle(i == bestDay && v > 0 ? theme.accent : theme.ink.opacity(0.18)).cornerRadius(3)
+                if !today {
+                    Text("WEEKLY RHYTHM · AVG PER DAY").font(.system(size: 10, weight: .bold)).tracking(1).foregroundStyle(theme.muted)
+                    let bestDay = data.rhythm.indices.max { data.rhythm[$0] < data.rhythm[$1] }
+                    Chart(Array(data.rhythm.enumerated()), id: \.offset) { i, v in
+                        BarMark(x: .value("Day", weekdayNames[i]), y: .value("Minutes", v))
+                            .foregroundStyle(i == bestDay && v > 0 ? theme.accent : theme.ink.opacity(0.18)).cornerRadius(3)
+                    }
+                    .chartYAxis(.hidden).frame(height: 70)
                 }
-                .chartYAxis(.hidden).frame(height: 70)
             }
 
             Card {
@@ -243,11 +292,13 @@ struct StatsPage: View {
                     metric("\(data.done - data.onTime)", "Late")
                     metric("\(data.overdue)", "Overdue", color: data.overdue > 0 ? theme.tintInk("rose") : nil)
                 }
-                Text("COMPLETED PER DAY · \(data.completions.reduce(0, +))").font(.system(size: 10, weight: .bold)).tracking(1).foregroundStyle(theme.muted)
-                Chart(Array(data.completions.enumerated()), id: \.offset) { i, v in
-                    BarMark(x: .value("Day", i), y: .value("Tasks", v)).foregroundStyle(theme.tint("mint")).cornerRadius(2)
+                if !today {
+                    Text("COMPLETED PER DAY · \(data.completions.reduce(0, +))").font(.system(size: 10, weight: .bold)).tracking(1).foregroundStyle(theme.muted)
+                    Chart(Array(data.completions.enumerated()), id: \.offset) { i, v in
+                        BarMark(x: .value("Day", i), y: .value("Tasks", v)).foregroundStyle(theme.tint("mint")).cornerRadius(2)
+                    }
+                    .chartXAxis(.hidden).chartYAxis(.hidden).frame(height: 50)
                 }
-                .chartXAxis(.hidden).chartYAxis(.hidden).frame(height: 50)
             }
 
             Card {
@@ -322,7 +373,10 @@ struct StatsPage: View {
         }
     }
     private func fmtDay(_ day: String) -> String { Dates.parseDay(day).map { monthDayFormat.string(from: $0) } ?? day }
-    private func percentDelta(_ cur: Double, _ prev: Double) -> Int? { prev > 0 ? Int(((cur - prev) / prev * 100).rounded()) : nil }
+    private func percentDelta(_ cur: Double, _ prev: Double) -> Int? {
+        let pct = (cur - prev) / prev * 100
+        return prev > 0 && pct.isFinite ? Int(min(9999, max(-9999, pct)).rounded()) : nil
+    }
     private func stat(_ label: String, _ icon: String, _ value: String, delta: Int? = nil, unit: String = "", sub: String) -> some View {
         Card(padding: 14, spacing: 6) {
             Label(label, systemImage: icon).font(.caption.weight(.medium)).foregroundStyle(theme.muted).lineLimit(1)
@@ -369,7 +423,7 @@ struct DeltaText: View {
     }
 }
 
-/// Recomputes stats off the main thread after data changes while the tab is visible.
+/// Recomputes stats after data changes while the tab is visible (a few ms on the stress seed).
 /// Kept in its own view so tab switches and sync ticks don't redraw the charts.
 private struct StatsRefresher: View {
     @Environment(AppModel.self) private var model
@@ -380,9 +434,7 @@ private struct StatsRefresher: View {
         let key = active ? "\(range)|\(model.revision)" : ""
         Color.clear.task(id: key) {
             guard !key.isEmpty, cached?.key != key else { return }
-            let input = StatsInput(model)
-            let data = await Task.detached(priority: .userInitiated) { StatsData(input: input, range: range) }.value
-            if !Task.isCancelled { cached = (key, data) }
+            cached = (key, StatsData(input: StatsInput(model), range: range))
         }
     }
 }
@@ -398,13 +450,14 @@ struct Heatmap: View {
         let accent = theme.accent, empty = theme.ink.opacity(0.06)
         Canvas { ctx, size in
             let cell = (size.width - 19 * 3) / 20
+            guard cell > 1 else { return }
             for w in 0..<20 {
                 for d in 0..<7 {
                     let date = dates[w * 7 + d]
                     guard date <= today else { continue }
                     let v = values[date] ?? 0
                     let rect = CGRect(x: CGFloat(w) * (cell + 3), y: CGFloat(d) * (cell + 3), width: cell, height: cell)
-                    ctx.fill(Path(roundedRect: rect, cornerRadius: 2.5, style: .continuous),
+                    ctx.fill(Path(roundedRect: rect, cornerRadius: min(2.5, cell / 2), style: .continuous),
                              with: .color(v > 0 ? accent.opacity(0.25 + 0.75 * min(1, v / peak)) : empty))
                 }
             }

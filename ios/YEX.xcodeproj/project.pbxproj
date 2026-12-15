@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		05E2142AABBEE033D2C87968 /* Database.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D99FED88E9655EB662C911F /* Database.swift */; };
 		0D68B65C1AFFE8AE6AE7C0D4 /* Sync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65202F461EA6670552778DB0 /* Sync.swift */; };
+		12EBE27BC7D2DB59B8C17631 /* StatsRangeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A935AC03126B35D36C099E /* StatsRangeUITests.swift */; };
 		14E4A9F01DE6A669B8E153E5 /* PerfTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B50EAA12324ECB2255DD0AF1 /* PerfTests.swift */; };
 		1C60FC3AFADA56899F74A4C4 /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1D2DCFECDACC234E4303BD1 /* Notifications.swift */; };
 		23355883555E4691E6CB2E6E /* StatsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0AE7811B7161065346D3B70 /* StatsPage.swift */; };
@@ -66,6 +67,7 @@
 		228FE594908787F0C64B71FB /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		4F5EE8E394F35D6B6067D37F /* pop.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = pop.wav; sourceTree = "<group>"; };
 		521CA936DF14B5133825B8FC /* swish.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = swish.wav; sourceTree = "<group>"; };
+		59A935AC03126B35D36C099E /* StatsRangeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsRangeUITests.swift; sourceTree = "<group>"; };
 		5B9119C637A2F51C1B73BA32 /* chime.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = chime.wav; sourceTree = "<group>"; };
 		5BCFCD1ACD1DF00608DC711B /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
 		5E863E9072507505AD4146A1 /* YEXTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YEXTests.swift; sourceTree = "<group>"; };
@@ -182,6 +184,7 @@
 			isa = PBXGroup;
 			children = (
 				D127EE47B55D3AA910417FD3 /* PerfUITests.swift */,
+				59A935AC03126B35D36C099E /* StatsRangeUITests.swift */,
 			);
 			path = YEXUITests;
 			sourceTree = "<group>";
@@ -362,6 +365,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9837D1E35EF844511F049C9E /* PerfUITests.swift in Sources */,
+				12EBE27BC7D2DB59B8C17631 /* StatsRangeUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -434,7 +438,7 @@
 				"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = YES;
 				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -448,7 +452,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.1.1;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -496,7 +500,7 @@
 				"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = YES;
 				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -516,7 +520,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.1.1;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
