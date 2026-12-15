@@ -4,7 +4,7 @@
  * Used for `npm run dev` in a normal browser and for automated screenshots.
  */
 import type { Backend } from "./backend";
-import type { EntityName, ListQuery, Mistake, Overview, ReviewGrade, Task } from "./types";
+import type { EntityName, ListQuery, Mistake, Overview, ReviewGrade, SyncStatus, Task } from "./types";
 import schemaJson from "./schema.json";
 import { seedDemo } from "./demo-seed";
 import { addDays, toDateStr } from "./dates";
@@ -33,6 +33,39 @@ function cmp(a: unknown, b: unknown) {
   return a < b ? -1 : 1;
 }
 
+
+/** Deterministic pseudo-QR SVG for visual verification in the browser mock. */
+function mockQrSvg(payload: string): string {
+  const n = 29;
+  let seed = 0;
+  for (let i = 0; i < payload.length; i++) seed = (seed * 31 + payload.charCodeAt(i)) >>> 0;
+  const rand = () => {
+    seed = (seed * 1103515245 + 12345) >>> 0;
+    return seed / 0xffffffff;
+  };
+  const cells: string[] = [];
+  const finder = (x: number, y: number) =>
+    `<rect x="${x}" y="${y}" width="7" height="7" fill="#0A101B"/><rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#FFFFFF"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3" fill="#0A101B"/>`;
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const inFinder = (x < 8 && y < 8) || (x >= n - 8 && y < 8) || (x < 8 && y >= n - 8);
+      if (!inFinder && rand() > 0.55) cells.push(`<rect x="${x}" y="${y}" width="1" height="1" fill="#0A101B"/>`);
+    }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 ${n + 8} ${n + 8}" width="220" height="220" shape-rendering="crispEdges"><rect x="-4" y="-4" width="${n + 8}" height="${n + 8}" fill="#FFFFFF"/>${finder(0, 0)}${finder(n - 7, 0)}${finder(0, n - 7)}${cells.join("")}</svg>`;
+}
+
+const mockRand = (len: number, alphabet: string) => Array.from({ length: len }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
+
+interface MockSyncState {
+  enabled: boolean;
+  relay_url: string;
+  auth_token: string;
+  e2e_key: string;
+  last_pull_seq: number;
+  last_sync_at: string | null;
+  last_error: string | null;
+}
+
 export function createMockBackend(): Backend {
   const params = new URLSearchParams(location.search);
   let store: Store;
@@ -48,6 +81,31 @@ export function createMockBackend(): Backend {
   };
   const table = (e: string) => (store.rows[e] ??= []);
   const live = (e: string, id: unknown) => table(e).find((r) => r.id === id && !r.deleted_at);
+
+  const syncState: MockSyncState = {
+    enabled: false,
+    relay_url: "",
+    auth_token: "",
+    e2e_key: "",
+    last_pull_seq: 0,
+    last_sync_at: null,
+    last_error: null,
+  };
+  let syncListeners: ((s: SyncStatus) => void)[] = [];
+  const syncStatusNow = (syncing = false): SyncStatus => ({
+    enabled: syncState.enabled,
+    configured: !!(syncState.relay_url && syncState.auth_token && syncState.e2e_key),
+    syncing,
+    device_id: "mock-device-browser",
+    relay_url: syncState.relay_url,
+    has_token: !!syncState.auth_token,
+    has_key: !!syncState.e2e_key,
+    last_pull_seq: syncState.last_pull_seq,
+    last_sync_at: syncState.last_sync_at,
+    last_error: syncState.last_error,
+    pending_count: 0,
+  });
+  const emitSync = (s: SyncStatus) => syncListeners.forEach((cb) => cb(s));
 
   function list(entity: string, q: ListQuery = {}): Rec[] {
     const e = def(entity);
@@ -276,5 +334,66 @@ export function createMockBackend(): Backend {
     fileUrl: (rel) => rel,
     appInfo: async () => ({ version: "0.1.0-web", data_dir: "(browser storage)", db_path: "(browser storage)", mcp_path: null, mcp_expected_path: "C:\\Program Files\\YEX\\yex-mcp.exe" }),
     onExternalChange: () => () => {},
+    syncStatus: () => Promise.resolve(syncStatusNow()),
+    syncConfigure: ({ relay_url, enabled, auth_token, e2e_key }) =>
+      wrap(() => {
+        syncState.relay_url = relay_url.trim().replace(/\/+$/, "");
+        syncState.enabled = enabled;
+        if (auth_token !== undefined) syncState.auth_token = auth_token;
+        if (e2e_key !== undefined) syncState.e2e_key = e2e_key;
+        if (enabled && (!syncState.auth_token || !syncState.e2e_key)) throw new Error("generate encryption keys before enabling sync");
+        return syncStatusNow();
+      }),
+    syncGenerateKeys: (rotateTokenOnly) =>
+      wrap(() => {
+        syncState.auth_token = mockRand(43, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_");
+        if (!rotateTokenOnly || !syncState.e2e_key) syncState.e2e_key = btoa(String.fromCharCode(...Array.from({ length: 32 }, () => Math.floor(Math.random() * 256))));
+        return { auth_token: syncState.auth_token, e2e_key: syncState.e2e_key };
+      }),
+    syncGetToken: () =>
+      wrap(() => {
+        if (!syncState.auth_token) throw new Error("generate keys first");
+        return syncState.auth_token;
+      }),
+    syncGetPairing: () =>
+      wrap(() => {
+        if (!syncState.relay_url || !syncState.auth_token || !syncState.e2e_key) throw new Error("configure the relay URL and generate keys first");
+        const payload = JSON.stringify({ v: 1, url: syncState.relay_url, token: syncState.auth_token, key: syncState.e2e_key });
+        return { qr_svg: mockQrSvg(payload), payload_json: payload, url: syncState.relay_url, token: syncState.auth_token, key: syncState.e2e_key };
+      }),
+    syncNow: () =>
+      new Promise<SyncStatus>((resolve) => {
+        emitSync(syncStatusNow(true));
+        setTimeout(() => {
+          if (!syncState.enabled || !syncState.relay_url) {
+            syncState.last_error = "sync is not configured";
+          } else {
+            syncState.last_error = null;
+            syncState.last_sync_at = new Date().toISOString();
+            syncState.last_pull_seq += 1;
+          }
+          const final = syncStatusNow();
+          emitSync(final);
+          resolve(final);
+        }, 900);
+      }),
+    syncTestRelay: (relayUrl) =>
+      new Promise((resolve, reject) => {
+        setTimeout(() => {
+          if (/^https?:\/\/.+\./.test(relayUrl.trim())) resolve({ ok: true, version: 1, server_time: new Date().toISOString() });
+          else reject("health check failed: invalid relay URL");
+        }, 700);
+      }),
+    syncResetCursor: () =>
+      wrap(() => {
+        syncState.last_pull_seq = 0;
+        return syncStatusNow();
+      }),
+    onSyncStatus(cb) {
+      syncListeners.push(cb);
+      return () => {
+        syncListeners = syncListeners.filter((x) => x !== cb);
+      };
+    },
   };
 }

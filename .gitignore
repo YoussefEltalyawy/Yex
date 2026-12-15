@@ -5,3 +5,4 @@ target
 *.log
 src-tauri/gen
 src-tauri/binaries
+.wrangler

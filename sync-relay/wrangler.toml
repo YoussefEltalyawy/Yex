@@ -1,0 +1,14 @@
+name = "yex-sync"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+# Create the database once with:
+#   npx wrangler d1 create yex-sync-db
+# then paste the printed database_id below.
+[[d1_databases]]
+binding = "DB"
+database_name = "yex-sync-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+# Set the shared bearer token with:
+#   npx wrangler secret put YEX_SYNC_TOKEN

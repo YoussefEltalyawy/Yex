@@ -2,6 +2,7 @@ import { Add01Icon, AiMagicIcon, Calendar03Icon, Copy01Icon, Folder01Icon, Keybo
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
+import SyncSection from "@/modules/settings/SyncSection";
 import { backend, isTauri } from "@/lib/backend";
 import { useSetting } from "@/lib/query";
 import { type ColorPalette, type ThemePref, useApp, type WindowMaterial } from "@/lib/store";
@@ -263,6 +264,8 @@ export default function SettingsPage({ params }: PageProps) {
               </Button>
             </Row>
           </Section>
+
+          <SyncSection />
 
           <Section id="agents" icon={AiMagicIcon} title="AI agents (MCP)" desc="Let Claude, Cursor or any MCP-capable agent read and organise your YEX data — log mistakes from a photo, plan your week, build a chapter's lessons, summarise your progress.">
             <Row label="MCP server" hint={<span className="selectable break-all font-mono">{mcpPath}</span>}>

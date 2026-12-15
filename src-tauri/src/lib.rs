@@ -4,9 +4,12 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{Emitter, Manager, State};
 use yex_core::crud::{self, ListQuery};
-use yex_core::{db, hooks, overview, schema, Result};
+use yex_core::{db, hooks, overview, schema, sync, Result};
 
 mod reminders;
+mod sync_worker;
+
+use sync_worker::{SyncHandle, SyncPairing, SyncStatus};
 
 pub struct Db(pub Mutex<db::Connection>);
 
@@ -31,28 +34,38 @@ fn db_get(state: State<Db>, entity: String, id: String) -> Result<Value> {
 }
 
 #[tauri::command]
-fn db_create(state: State<Db>, entity: String, data: Map<String, Value>) -> Result<Value> {
-    with(&state, |c| crud::create(c, &entity, data))
+fn db_create(state: State<Db>, handle: State<SyncHandle>, entity: String, data: Map<String, Value>) -> Result<Value> {
+    let out = with(&state, |c| crud::create(c, &entity, data))?;
+    handle.wake();
+    Ok(out)
 }
 
 #[tauri::command]
-fn db_update(state: State<Db>, entity: String, id: String, patch: Map<String, Value>) -> Result<Value> {
-    with(&state, |c| crud::update(c, &entity, &id, patch))
+fn db_update(state: State<Db>, handle: State<SyncHandle>, entity: String, id: String, patch: Map<String, Value>) -> Result<Value> {
+    let out = with(&state, |c| crud::update(c, &entity, &id, patch))?;
+    handle.wake();
+    Ok(out)
 }
 
 #[tauri::command]
-fn db_delete(state: State<Db>, entity: String, id: String) -> Result<()> {
-    with(&state, |c| crud::delete(c, &entity, &id))
+fn db_delete(state: State<Db>, handle: State<SyncHandle>, entity: String, id: String) -> Result<()> {
+    with(&state, |c| crud::delete(c, &entity, &id))?;
+    handle.wake();
+    Ok(())
 }
 
 #[tauri::command]
-fn db_restore(state: State<Db>, entity: String, id: String) -> Result<Value> {
-    with(&state, |c| crud::restore(c, &entity, &id))
+fn db_restore(state: State<Db>, handle: State<SyncHandle>, entity: String, id: String) -> Result<Value> {
+    let out = with(&state, |c| crud::restore(c, &entity, &id))?;
+    handle.wake();
+    Ok(out)
 }
 
 #[tauri::command]
-fn mistake_review(state: State<Db>, id: String, grade: String) -> Result<Value> {
-    with(&state, |c| hooks::review_mistake(c, &id, &grade))
+fn mistake_review(state: State<Db>, handle: State<SyncHandle>, id: String, grade: String) -> Result<Value> {
+    let out = with(&state, |c| hooks::review_mistake(c, &id, &grade))?;
+    handle.wake();
+    Ok(out)
 }
 
 #[tauri::command]
@@ -66,8 +79,10 @@ fn settings_all(state: State<Db>) -> Result<Map<String, Value>> {
 }
 
 #[tauri::command]
-fn setting_set(state: State<Db>, key: String, value: Value) -> Result<()> {
-    with(&state, |c| crud::set_setting(c, &key, &value))
+fn setting_set(state: State<Db>, handle: State<SyncHandle>, key: String, value: Value) -> Result<()> {
+    with(&state, |c| crud::set_setting(c, &key, &value))?;
+    handle.wake();
+    Ok(())
 }
 
 fn data_dir() -> PathBuf {
@@ -76,7 +91,7 @@ fn data_dir() -> PathBuf {
 
 /// Raw-body command: bytes in, relative path (`attachments/<id>.<ext>`) out.
 #[tauri::command]
-fn save_attachment(request: tauri::ipc::Request) -> std::result::Result<String, String> {
+fn save_attachment(request: tauri::ipc::Request, handle: State<SyncHandle>) -> std::result::Result<String, String> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
         return Err("expected raw bytes".into());
     };
@@ -93,7 +108,104 @@ fn save_attachment(request: tauri::ipc::Request) -> std::result::Result<String, 
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let name = format!("{}.{}", crud::new_id(), if ext.is_empty() { "bin" } else { &ext });
     std::fs::write(dir.join(&name), bytes).map_err(|e| e.to_string())?;
+    handle.wake();
     Ok(format!("attachments/{name}"))
+}
+
+// ---------------------------------------------------------------------------
+// Sync commands
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+fn sync_status(state: State<Db>, handle: State<SyncHandle>) -> Result<SyncStatus> {
+    with(&state, |c| sync_worker::status_of(c, &handle))
+}
+
+#[tauri::command]
+fn sync_configure(
+    state: State<Db>,
+    handle: State<SyncHandle>,
+    relay_url: String,
+    enabled: bool,
+    auth_token: Option<String>,
+    e2e_key: Option<String>,
+) -> Result<SyncStatus> {
+    let url = relay_url.trim().trim_end_matches('/').to_string();
+    if !url.is_empty() && !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err(yex_core::Error::Invalid("relay URL must start with https:// (or http://)".into()));
+    }
+    with(&state, |c| {
+        let mut cfg = sync::get_config(c)?;
+        cfg.relay_url = url;
+        cfg.enabled = enabled;
+        if let Some(t) = auth_token {
+            cfg.auth_token = t.trim().to_string();
+        }
+        if let Some(k) = e2e_key {
+            cfg.e2e_key = k.trim().to_string();
+        }
+        if cfg.enabled && cfg.relay_url.is_empty() {
+            return Err(yex_core::Error::Invalid("save your relay URL before enabling sync".into()));
+        }
+        if cfg.enabled && (cfg.auth_token.is_empty() || cfg.e2e_key.is_empty()) {
+            return Err(yex_core::Error::Invalid("generate encryption keys before enabling sync".into()));
+        }
+        sync::save_config(c, &cfg)
+    })?;
+    if enabled {
+        handle.wake();
+    }
+    with(&state, |c| sync_worker::status_of(c, &handle))
+}
+
+#[tauri::command]
+fn sync_generate_keys(state: State<Db>, rotate_token_only: Option<bool>) -> Result<Value> {
+    with(&state, |c| {
+        let mut cfg = sync::get_config(c)?;
+        cfg.auth_token = sync::generate_token();
+        if rotate_token_only != Some(true) || cfg.e2e_key.is_empty() {
+            cfg.e2e_key = sync::generate_key_b64();
+        }
+        sync::save_config(c, &cfg)?;
+        Ok(json!({ "auth_token": cfg.auth_token, "e2e_key": cfg.e2e_key }))
+    })
+}
+
+#[tauri::command]
+fn sync_get_token(state: State<Db>) -> Result<String> {
+    let cfg = with(&state, sync::get_config)?;
+    if cfg.auth_token.is_empty() {
+        return Err(yex_core::Error::Invalid("generate keys first".into()));
+    }
+    Ok(cfg.auth_token)
+}
+
+#[tauri::command]
+fn sync_get_pairing(state: State<Db>) -> std::result::Result<SyncPairing, String> {
+    let cfg = with(&state, sync::get_config).map_err(|e| e.to_string())?;
+    sync_worker::build_pairing_qr(&cfg)
+}
+
+#[tauri::command]
+async fn sync_now(app: tauri::AppHandle, handle: State<'_, SyncHandle>) -> std::result::Result<SyncStatus, String> {
+    let handle = handle.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || sync_worker::run_sync_once(&app, &handle))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn sync_test_relay(relay_url: String) -> std::result::Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || sync_worker::test_relay_health(&relay_url))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn sync_reset_cursor(state: State<Db>, handle: State<SyncHandle>) -> Result<SyncStatus> {
+    with(&state, sync::reset_cursor)?;
+    handle.wake();
+    with(&state, |c| sync_worker::status_of(c, &handle))
 }
 
 #[tauri::command]
@@ -111,7 +223,7 @@ fn app_info(app: tauri::AppHandle) -> Value {
 
 /// Polls SQLite's data_version on its own connection; fires when another
 /// process (e.g. the MCP server) commits, so the UI can refresh.
-fn spawn_db_watcher(app: tauri::AppHandle) {
+fn spawn_db_watcher(app: tauri::AppHandle, handle: SyncHandle) {
     std::thread::spawn(move || {
         let Ok(conn) = db::open(&db::default_db_path()) else { return };
         let mut last = db::data_version(&conn).unwrap_or(0);
@@ -120,6 +232,7 @@ fn spawn_db_watcher(app: tauri::AppHandle) {
             if let Ok(v) = db::data_version(&conn) {
                 if v != last {
                     last = v;
+                    handle.wake();
                     let _ = app.emit("db-changed", ());
                 }
             }
@@ -155,6 +268,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Db(Mutex::new(conn)))
+        .manage(SyncHandle::default())
         .on_window_event(|window, event| {
             #[cfg(windows)]
             if let tauri::WindowEvent::Resized(_) = event {
@@ -165,7 +279,9 @@ pub fn run() {
         })
         .setup(|app| {
             let _ = app.asset_protocol_scope().allow_directory(data_dir(), true);
-            spawn_db_watcher(app.handle().clone());
+            let sync_handle = app.state::<SyncHandle>().inner().clone();
+            spawn_db_watcher(app.handle().clone(), sync_handle.clone());
+            sync_worker::spawn(app.handle().clone(), sync_handle);
             reminders::spawn(app.handle().clone());
             Ok(())
         })
@@ -182,6 +298,14 @@ pub fn run() {
             settings_all,
             setting_set,
             save_attachment,
+            sync_status,
+            sync_configure,
+            sync_generate_keys,
+            sync_get_token,
+            sync_get_pairing,
+            sync_now,
+            sync_test_relay,
+            sync_reset_cursor,
             app_info
         ])
         .run(tauri::generate_context!())

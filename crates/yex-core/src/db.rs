@@ -72,6 +72,32 @@ pub fn migrate(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL);",
     )?;
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS sync_config (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS sync_dirty (
+          entity TEXT NOT NULL,
+          id TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (entity, id)
+        );
+        CREATE TABLE IF NOT EXISTS sync_unknown (
+          entity TEXT NOT NULL,
+          id TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          deleted_at TEXT,
+          data_json TEXT NOT NULL,
+          PRIMARY KEY (entity, id)
+        );
+        CREATE TABLE IF NOT EXISTS sync_attachments_synced (
+          name TEXT PRIMARY KEY,
+          sha256 TEXT NOT NULL,
+          size_bytes INTEGER NOT NULL,
+          synced_at TEXT NOT NULL
+        );",
+    )?;
     for e in ENTITIES {
         let mut cols = vec![
             "id TEXT PRIMARY KEY".to_string(),

@@ -24,5 +24,23 @@ export async function createTauriBackend(): Promise<Backend> {
       const un = listen("db-changed", cb);
       return () => void un.then((f) => f());
     },
+    syncStatus: () => invoke("sync_status"),
+    syncConfigure: ({ relay_url, enabled, auth_token, e2e_key }) =>
+      invoke("sync_configure", {
+        relayUrl: relay_url,
+        enabled,
+        authToken: auth_token ?? null,
+        e2eKey: e2e_key ?? null,
+      }),
+    syncGenerateKeys: (rotateTokenOnly) => invoke("sync_generate_keys", { rotateTokenOnly: rotateTokenOnly ?? null }),
+    syncGetToken: () => invoke("sync_get_token"),
+    syncGetPairing: () => invoke("sync_get_pairing"),
+    syncNow: () => invoke("sync_now"),
+    syncTestRelay: (relayUrl) => invoke("sync_test_relay", { relayUrl }),
+    syncResetCursor: () => invoke("sync_reset_cursor"),
+    onSyncStatus(cb) {
+      const un = listen("sync-status", (e) => cb(e.payload as never));
+      return () => void un.then((f) => f());
+    },
   };
 }

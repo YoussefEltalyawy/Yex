@@ -1,0 +1,11 @@
+{
+  "name": "yex-sync-relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "deploy": "wrangler deploy",
+    "db:migrate": "wrangler d1 execute yex-sync-db --file=schema.sql"
+  }
+}

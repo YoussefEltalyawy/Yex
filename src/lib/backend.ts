@@ -1,4 +1,4 @@
-import type { AppInfo, EntityMap, EntityName, Id, ListQuery, Overview, ReviewGrade } from "./types";
+import type { AppInfo, EntityMap, EntityName, Id, ListQuery, Overview, ReviewGrade, SyncPairing, SyncStatus } from "./types";
 
 /** Everything the UI needs from storage. Implemented by Tauri (real) and an in-browser mock (dev/tests). */
 export interface Backend {
@@ -19,6 +19,16 @@ export interface Backend {
   appInfo(): Promise<AppInfo>;
   /** Fires when data changed outside this window (e.g. an AI agent via MCP). */
   onExternalChange(cb: () => void): () => void;
+  syncStatus(): Promise<SyncStatus>;
+  syncConfigure(opts: { relay_url: string; enabled: boolean; auth_token?: string; e2e_key?: string }): Promise<SyncStatus>;
+  syncGenerateKeys(rotateTokenOnly?: boolean): Promise<{ auth_token: string; e2e_key: string }>;
+  syncGetToken(): Promise<string>;
+  syncGetPairing(): Promise<SyncPairing>;
+  syncNow(): Promise<SyncStatus>;
+  syncTestRelay(relayUrl: string): Promise<unknown>;
+  syncResetCursor(): Promise<SyncStatus>;
+  /** Live sync-status pushes from the background worker. */
+  onSyncStatus(cb: (s: SyncStatus) => void): () => void;
 }
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;

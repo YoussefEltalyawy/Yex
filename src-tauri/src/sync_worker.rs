@@ -1,0 +1,383 @@
+//! Background sync worker: pushes/pulls E2E-encrypted rows and attachments
+//! through the Cloudflare relay without ever blocking the UI database mutex.
+use serde::Serialize;
+use serde_json::Value;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
+use tauri::Emitter;
+use yex_core::sync::{self, SyncConfig, SyncRequest, SyncResponse};
+use yex_core::{crud, db};
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SyncStatus {
+    pub enabled: bool,
+    pub configured: bool,
+    pub syncing: bool,
+    pub device_id: String,
+    pub relay_url: String,
+    pub has_token: bool,
+    pub has_key: bool,
+    pub last_pull_seq: i64,
+    pub last_sync_at: Option<String>,
+    pub last_error: Option<String>,
+    pub pending_count: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SyncPairing {
+    pub qr_svg: String,
+    pub payload_json: String,
+    pub url: String,
+    pub token: String,
+    pub key: String,
+}
+
+#[derive(Clone)]
+pub struct SyncHandle {
+    pub trigger: Arc<(Mutex<bool>, Condvar)>,
+    pub run_lock: Arc<Mutex<()>>,
+    pub syncing: Arc<AtomicBool>,
+}
+
+impl Default for SyncHandle {
+    fn default() -> Self {
+        Self {
+            trigger: Arc::new((Mutex::new(false), Condvar::new())),
+            run_lock: Arc::new(Mutex::new(())),
+            syncing: Arc::new(AtomicBool::new(false)),
+        }
+    }
+}
+
+impl SyncHandle {
+    /// Wake the background thread so pending edits sync immediately.
+    pub fn wake(&self) {
+        let (lock, cvar) = &*self.trigger;
+        if let Ok(mut pending) = lock.lock() {
+            *pending = true;
+            cvar.notify_one();
+        }
+    }
+}
+
+pub fn configured(cfg: &SyncConfig) -> bool {
+    !cfg.relay_url.is_empty() && !cfg.auth_token.is_empty() && !cfg.e2e_key.is_empty()
+}
+
+pub fn status_of(conn: &db::Connection, handle: &SyncHandle) -> yex_core::Result<SyncStatus> {
+    let cfg = sync::get_config(conn)?;
+    Ok(SyncStatus {
+        enabled: cfg.enabled,
+        configured: configured(&cfg),
+        syncing: handle.syncing.load(Ordering::Relaxed),
+        device_id: cfg.device_id,
+        relay_url: cfg.relay_url,
+        has_token: !cfg.auth_token.is_empty(),
+        has_key: !cfg.e2e_key.is_empty(),
+        last_pull_seq: cfg.last_pull_seq,
+        last_sync_at: cfg.last_sync_at,
+        last_error: cfg.last_error,
+        pending_count: sync::dirty_count(conn)?,
+    })
+}
+
+fn base_url(cfg_url: &str) -> String {
+    cfg_url.trim().trim_end_matches('/').to_string()
+}
+
+fn emit_status(app: &tauri::AppHandle, handle: &SyncHandle) {
+    if let Ok(conn) = db::open(&db::default_db_path()) {
+        if let Ok(status) = status_of(&conn, handle) {
+            let _ = app.emit("sync-status", status);
+        }
+    }
+}
+
+struct SyncingGuard<'a> {
+    app: &'a tauri::AppHandle,
+    handle: &'a SyncHandle,
+}
+
+impl Drop for SyncingGuard<'_> {
+    fn drop(&mut self) {
+        self.handle.syncing.store(false, Ordering::Relaxed);
+        emit_status(self.app, self.handle);
+    }
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct RemoteAttachment {
+    name: String,
+    chunks: i64,
+    size_bytes: i64,
+    sha256: String,
+}
+
+fn http_error(context: &str, err: impl std::fmt::Display) -> String {
+    format!("{context}: {err}")
+}
+
+/// One full push+pull+attachments cycle. Blocking — call off the UI thread.
+pub fn run_sync_once(app: &tauri::AppHandle, handle: &SyncHandle) -> std::result::Result<SyncStatus, String> {
+    let _run_guard = handle.run_lock.lock().unwrap_or_else(|e| e.into_inner());
+    handle.syncing.store(true, Ordering::Relaxed);
+    emit_status(app, handle);
+    let _guard = SyncingGuard { app, handle };
+
+    let result = run_sync_inner();
+    let conn = db::open(&db::default_db_path()).map_err(|e| e.to_string())?;
+    match result {
+        Ok((applied, downloaded)) => {
+            if applied > 0 || downloaded > 0 {
+                let _ = app.emit("db-changed", ());
+            }
+            status_of(&conn, handle).map_err(|e| e.to_string())
+        }
+        Err(msg) => {
+            if let Ok(cfg) = sync::get_config(&conn) {
+                let _ = sync::set_status(&conn, cfg.last_pull_seq, None, Some(&msg));
+            }
+            Err(msg)
+        }
+    }
+}
+
+fn run_sync_inner() -> std::result::Result<(usize, usize), String> {
+    let conn = db::open(&db::default_db_path()).map_err(|e| e.to_string())?;
+    sync::ensure_initial_seed(&conn).map_err(|e| e.to_string())?;
+    let mut cfg = sync::get_config(&conn).map_err(|e| e.to_string())?;
+    if !configured(&cfg) {
+        return Err("configure the relay URL and generate keys first".into());
+    }
+    let base = base_url(&cfg.relay_url);
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .build()
+        .map_err(|e| http_error("http client", e))?;
+
+    let mut total_applied = 0usize;
+    // Rows: push what's dirty, pull what's new — repeat until both quiesce.
+    for _ in 0..100 {
+        let push = sync::collect_push_batch(&conn, &cfg.e2e_key, 200).map_err(|e| e.to_string())?;
+        let pushed_keys: Vec<(String, String, String)> = push
+            .iter()
+            .map(|r| (r.entity.clone(), r.id.clone(), r.updated_at.clone()))
+            .collect();
+        let req = SyncRequest {
+            device_id: cfg.device_id.clone(),
+            since_seq: cfg.last_pull_seq,
+            limit: 200,
+            push,
+        };
+        let resp = client
+            .post(format!("{base}/sync"))
+            .header("Authorization", format!("Bearer {}", cfg.auth_token))
+            .json(&req)
+            .send()
+            .map_err(|e| http_error("sync request failed", e))?;
+        let status = resp.status();
+        if status.as_u16() == 401 {
+            return Err("relay rejected the auth token (401) — check YEX_SYNC_TOKEN on the worker".into());
+        }
+        if !status.is_success() {
+            let body = resp.text().unwrap_or_default();
+            return Err(format!("relay /sync returned HTTP {}: {}", status.as_u16(), &body[..body.len().min(200)]));
+        }
+        let resp: SyncResponse = resp.json().map_err(|e| http_error("bad sync response", e))?;
+
+        sync::clear_pushed_dirty(&conn, &pushed_keys).map_err(|e| e.to_string())?;
+        if !resp.pull.is_empty() {
+            let stats = sync::apply_remote_batch(&conn, &cfg.e2e_key, &resp.pull).map_err(|e| e.to_string())?;
+            total_applied += stats.applied;
+        }
+        cfg.last_pull_seq = resp.next_seq;
+        sync::set_status(&conn, cfg.last_pull_seq, None, None).map_err(|e| e.to_string())?;
+        if !resp.has_more && sync::dirty_count(&conn).map_err(|e| e.to_string())? == 0 {
+            break;
+        }
+    }
+
+    // Attachments
+    let downloaded = sync_attachments(&conn, &client, &cfg, &base)?;
+
+    sync::set_status(&conn, cfg.last_pull_seq, Some(&crud::now_iso()), None).map_err(|e| e.to_string())?;
+    Ok((total_applied, downloaded))
+}
+
+fn sync_attachments(
+    conn: &db::Connection,
+    client: &reqwest::blocking::Client,
+    cfg: &SyncConfig,
+    base: &str,
+) -> std::result::Result<usize, String> {
+    let resp = client
+        .get(format!("{base}/attachments"))
+        .header("Authorization", format!("Bearer {}", cfg.auth_token))
+        .send()
+        .map_err(|e| http_error("attachments list failed", e))?;
+    if !resp.status().is_success() {
+        return Err(format!("relay /attachments returned HTTP {}", resp.status().as_u16()));
+    }
+    #[derive(serde::Deserialize)]
+    struct FileList {
+        files: Vec<RemoteAttachment>,
+    }
+    let list: FileList = resp.json().map_err(|e| http_error("bad attachments response", e))?;
+
+    let data_dir = db::default_db_path().parent().map(PathBuf::from).unwrap_or_default();
+    let locals = sync::list_local_attachments(&data_dir).map_err(|e| e.to_string())?;
+    let auth = || format!("Bearer {}", cfg.auth_token);
+
+    // Upload local files the relay doesn't have (in this exact version).
+    for loc in &locals {
+        let remote_has = list.files.iter().any(|r| r.name == loc.name && r.sha256 == loc.sha256);
+        if remote_has {
+            let _ = sync::mark_attachment_synced(conn, &loc.name, &loc.sha256, loc.size_bytes);
+            continue;
+        }
+        let path = data_dir.join("attachments").join(&loc.name);
+        let bytes = std::fs::read(&path).map_err(|e| format!("read {}: {e}", loc.name))?;
+        let chunks = sync::encrypt_attachment_chunks(&cfg.e2e_key, &loc.name, &bytes).map_err(|e| e.to_string())?;
+        for (i, chunk) in chunks.iter().enumerate() {
+            let r = client
+                .put(format!("{base}/attachments/{}/{i}", loc.name))
+                .header("Authorization", auth())
+                .header("Content-Type", "application/octet-stream")
+                .body(chunk.clone())
+                .send()
+                .map_err(|e| http_error("chunk upload failed", e))?;
+            if !r.status().is_success() {
+                return Err(format!("chunk upload {}:{} returned HTTP {}", loc.name, i, r.status().as_u16()));
+            }
+        }
+        let r = client
+            .put(format!("{base}/attachments/{}/meta", loc.name))
+            .header("Authorization", auth())
+            .json(&serde_json::json!({
+                "chunks": chunks.len(),
+                "size_bytes": loc.size_bytes,
+                "sha256": loc.sha256,
+            }))
+            .send()
+            .map_err(|e| http_error("meta upload failed", e))?;
+        if !r.status().is_success() {
+            return Err(format!("meta upload {} returned HTTP {}", loc.name, r.status().as_u16()));
+        }
+        sync::mark_attachment_synced(conn, &loc.name, &loc.sha256, loc.size_bytes).map_err(|e| e.to_string())?;
+    }
+
+    // Download remote files we don't have locally in this exact version.
+    let mut downloaded = 0usize;
+    for rem in &list.files {
+        if !sync::is_valid_attachment_name(&rem.name) {
+            continue;
+        }
+        let local_has = locals.iter().any(|l| l.name == rem.name && l.sha256 == rem.sha256);
+        if local_has {
+            continue;
+        }
+        let mut chunks: Vec<Vec<u8>> = Vec::with_capacity(rem.chunks.max(0) as usize);
+        let mut failed = false;
+        for i in 0..rem.chunks {
+            let r = client
+                .get(format!("{base}/attachments/{}/{i}", rem.name))
+                .header("Authorization", auth())
+                .send()
+                .map_err(|e| http_error("chunk download failed", e))?;
+            if !r.status().is_success() {
+                failed = true;
+                break;
+            }
+            chunks.push(r.bytes().map_err(|e| http_error("chunk read failed", e))?.to_vec());
+        }
+        if failed {
+            continue; // incomplete upload on the relay — skip, don't fail the cycle
+        }
+        let plain = sync::decrypt_attachment_chunks(&cfg.e2e_key, &rem.name, &chunks, &rem.sha256)
+            .map_err(|e| format!("decrypt {}: {e}", rem.name))?;
+        let dir = data_dir.join("attachments");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let tmp = dir.join(format!(".{}.tmp", rem.name));
+        std::fs::write(&tmp, &plain).map_err(|e| e.to_string())?;
+        std::fs::rename(&tmp, dir.join(&rem.name)).map_err(|e| e.to_string())?;
+        sync::mark_attachment_synced(conn, &rem.name, &rem.sha256, rem.size_bytes.max(0) as u64)
+            .map_err(|e| e.to_string())?;
+        downloaded += 1;
+    }
+    Ok(downloaded)
+}
+
+/// Background thread: wakes every 10s (or immediately when triggered).
+pub fn spawn(app: tauri::AppHandle, handle: SyncHandle) {
+    std::thread::spawn(move || loop {
+        {
+            let (lock, cvar) = &*handle.trigger;
+            let mut pending = lock.lock().unwrap_or_else(|e| e.into_inner());
+            // Drain one wait cycle; a wake() sets pending=true and notifies.
+            let (p, _timeout) = cvar
+                .wait_timeout(pending, Duration::from_secs(10))
+                .unwrap_or_else(|e| e.into_inner());
+            pending = p;
+            *pending = false;
+        }
+        let Ok(conn) = db::open(&db::default_db_path()) else { continue };
+        let Ok(cfg) = sync::get_config(&conn) else { continue };
+        drop(conn);
+        if cfg.enabled && configured(&cfg) {
+            let _ = run_sync_once(&app, &handle);
+        }
+    });
+}
+
+pub fn test_relay_health(relay_url: &str) -> std::result::Result<Value, String> {
+    let base = base_url(relay_url);
+    if !(base.starts_with("https://") || base.starts_with("http://")) {
+        return Err("relay URL must start with https:// (or http://)".into());
+    }
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let resp = client
+        .get(format!("{base}/health"))
+        .send()
+        .map_err(|e| format!("health check failed: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("/health returned HTTP {}", resp.status().as_u16()));
+    }
+    let json: Value = resp.json().map_err(|e| e.to_string())?;
+    if json["ok"] != Value::Bool(true) {
+        return Err("/health did not return ok".into());
+    }
+    Ok(json)
+}
+
+pub fn build_pairing_qr(cfg: &SyncConfig) -> std::result::Result<SyncPairing, String> {
+    if cfg.relay_url.is_empty() || cfg.auth_token.is_empty() || cfg.e2e_key.is_empty() {
+        return Err("configure the relay URL and generate keys first".into());
+    }
+    let payload = sync::PairingPayload {
+        v: 1,
+        url: base_url(&cfg.relay_url),
+        token: cfg.auth_token.clone(),
+        key: cfg.e2e_key.clone(),
+    };
+    let payload_json = serde_json::to_string(&payload).map_err(|e| e.to_string())?;
+    let code = qrcode::QrCode::new(payload_json.as_bytes()).map_err(|e| e.to_string())?;
+    let svg = code
+        .render::<qrcode::render::svg::Color>()
+        .min_dimensions(220, 220)
+        .quiet_zone(true)
+        .dark_color(qrcode::render::svg::Color("#0A101B"))
+        .light_color(qrcode::render::svg::Color("#FFFFFF"))
+        .build();
+    Ok(SyncPairing {
+        qr_svg: svg,
+        payload_json,
+        url: base_url(&cfg.relay_url),
+        token: cfg.auth_token.clone(),
+        key: cfg.e2e_key.clone(),
+    })
+}

@@ -219,3 +219,25 @@ export interface AppInfo {
 }
 
 export type ReviewGrade = "again" | "hard" | "good" | "easy";
+
+export interface SyncStatus {
+  enabled: boolean;
+  configured: boolean;
+  syncing: boolean;
+  device_id: string;
+  relay_url: string;
+  has_token: boolean;
+  has_key: boolean;
+  last_pull_seq: number;
+  last_sync_at: string | null;
+  last_error: string | null;
+  pending_count: number;
+}
+
+export interface SyncPairing {
+  qr_svg: string;
+  payload_json: string;
+  url: string;
+  token: string;
+  key: string;
+}

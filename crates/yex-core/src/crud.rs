@@ -80,7 +80,7 @@ fn kind_of(e: &Entity, name: &str) -> Result<Kind> {
 }
 
 /// Convert a JSON value into an SQL value for a column of `kind`.
-fn convert(name: &str, kind: Kind, v: &Value) -> Result<Sql> {
+pub(crate) fn convert(name: &str, kind: Kind, v: &Value) -> Result<Sql> {
     let bad = || Error::Invalid(format!("field '{name}' expects {kind:?}, got {v}"));
     Ok(match (kind, v) {
         (_, Value::Null) => Sql::Null,
@@ -256,7 +256,7 @@ pub fn list(conn: &Connection, entity_name: &str, q: &ListQuery) -> Result<Vec<V
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-fn get_raw(conn: &Connection, e: &Entity, id: &str, include_deleted: bool) -> Result<Option<Value>> {
+pub(crate) fn get_raw(conn: &Connection, e: &Entity, id: &str, include_deleted: bool) -> Result<Option<Value>> {
     let sql = format!(
         "SELECT {} FROM {} WHERE id = ?{}",
         columns(e),
@@ -348,7 +348,7 @@ pub fn create(conn: &Connection, entity_name: &str, mut data: Map<String, Value>
     check_refs(&tx, e, &data)?;
     let now = now_iso();
     let mut cols = vec!["id".to_string(), "created_at".into(), "updated_at".into()];
-    let mut vals = vec![Sql::Text(id.clone()), Sql::Text(now.clone()), Sql::Text(now)];
+    let mut vals = vec![Sql::Text(id.clone()), Sql::Text(now.clone()), Sql::Text(now.clone())];
     for (k, v) in &data {
         let f = e.field(k).unwrap();
         if v.is_null() && f.default.is_some() {
@@ -366,6 +366,7 @@ pub fn create(conn: &Connection, entity_name: &str, mut data: Map<String, Value>
         ),
         params_from_iter(vals),
     )?;
+    crate::sync::mark_dirty(&tx, e.name, &id, &now)?;
     let out = get(&tx, e.name, &id)?;
     tx.commit()?;
     Ok(out)
@@ -383,8 +384,9 @@ pub fn update(conn: &Connection, entity_name: &str, id: &str, mut patch: Map<Str
     apply_inherit(&tx, e, &mut patch, &explicit)?;
     hooks::before_write(&tx, e, &mut patch, before.as_object())?;
     check_refs(&tx, e, &patch)?;
+    let now = now_iso();
     let mut sets = vec!["updated_at = ?".to_string()];
-    let mut vals = vec![Sql::Text(now_iso())];
+    let mut vals = vec![Sql::Text(now.clone())];
     for (k, v) in &patch {
         sets.push(format!("\"{k}\" = ?"));
         vals.push(to_sql(e.field(k).unwrap(), v)?);
@@ -396,6 +398,8 @@ pub fn update(conn: &Connection, entity_name: &str, id: &str, mut patch: Map<Str
     )?;
     let after = get(&tx, e.name, id)?;
     hooks::after_update(&tx, e, &before, &after)?;
+    let written_ts = after["updated_at"].as_str().unwrap_or(now.as_str()).to_string();
+    crate::sync::mark_dirty(&tx, e.name, id, &written_ts)?;
     tx.commit()?;
     Ok(after)
 }
@@ -405,9 +409,10 @@ fn set_deleted(conn: &Connection, e: &Entity, id: &str, ts: Option<&str>, match_
         Some(t) => ("deleted_at = ?", vec![Sql::Text(t.into())]),
         None => ("deleted_at IS NULL", vec![]),
     };
+    let ts_updated = now_iso();
     let mut params = vec![
         ts.map_or(Sql::Null, |t| Sql::Text(t.into())),
-        Sql::Text(now_iso()),
+        Sql::Text(ts_updated.clone()),
         Sql::Text(id.into()),
     ];
     params.extend(extra);
@@ -416,6 +421,7 @@ fn set_deleted(conn: &Connection, e: &Entity, id: &str, ts: Option<&str>, match_
         params_from_iter(params),
     )?;
     if n > 0 {
+        crate::sync::mark_dirty(conn, e.name, id, &ts_updated)?;
         for child in ENTITIES {
             for f in child.fields.iter().filter(|f| f.cascade && f.refs == Some(e.name)) {
                 let ids: Vec<String> = conn
@@ -476,11 +482,13 @@ pub fn get_setting(conn: &Connection, key: &str) -> Result<Option<Value>> {
 }
 
 pub fn set_setting(conn: &Connection, key: &str, value: &Value) -> Result<()> {
+    let now = now_iso();
     conn.execute(
         "INSERT INTO kv (key, value, updated_at) VALUES (?1, ?2, ?3)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-        rusqlite::params![key, value.to_string(), now_iso()],
+        rusqlite::params![key, value.to_string(), now.clone()],
     )?;
+    crate::sync::mark_dirty(conn, "kv", key, &now)?;
     Ok(())
 }
 

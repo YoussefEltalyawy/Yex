@@ -7,6 +7,7 @@ pub mod hooks;
 pub mod overview;
 pub mod schema;
 pub mod seed;
+pub mod sync;
 
 pub use error::{Error, Result};
 
