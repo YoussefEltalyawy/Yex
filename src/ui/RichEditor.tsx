@@ -1,6 +1,7 @@
 import { Cancel01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
+import { TableKit } from "@tiptap/extension-table";
 import TaskItem from "@tiptap/extension-task-item";
 import TaskList from "@tiptap/extension-task-list";
 import { Markdown } from "@tiptap/markdown";
@@ -189,6 +190,7 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
       TaskList,
       TaskItem.configure({ nested: true }),
       YexImage,
+      TableKit.configure({ table: { resizable: false } }),
       Markdown,
     ],
     content: value ?? "",

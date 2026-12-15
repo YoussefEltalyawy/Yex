@@ -1,0 +1,57 @@
+name: YEX
+options:
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ""
+    MARKETING_VERSION: "1.1.2"
+    CURRENT_PROJECT_VERSION: 4
+    CODE_SIGNING_ALLOWED: NO
+    "CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]": YES
+    "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+targets:
+  YEX:
+    type: application
+    platform: iOS
+    sources:
+      - YEX
+      - path: ../src/lib/schema.json
+        buildPhase: resources
+    dependencies:
+      - sdk: libsqlite3.tbd
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.yex.companion
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: YEX
+        INFOPLIST_KEY_NSCameraUsageDescription: Scan your YEX pairing QR code and photograph study notes.
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+  YEXTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [YEXTests]
+    dependencies:
+      - target: YEX
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+  YEXUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [YEXUITests]
+    dependencies:
+      - target: YEX
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+schemes:
+  YEX:
+    build:
+      targets:
+        YEX: all
+    test:
+      targets: [YEXTests, YEXUITests]
+      gatherCoverageData: false

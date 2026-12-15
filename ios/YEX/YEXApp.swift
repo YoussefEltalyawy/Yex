@@ -1,0 +1,165 @@
+import SwiftUI
+import UserNotifications
+
+@main
+struct YEXApp: App {
+    @State private var model: AppModel?
+    @State private var startupError: String?
+    var body: some Scene {
+        WindowGroup {
+            Group {
+                if let model { RootView().environment(model) }
+                else if let startupError { ContentUnavailableView("Could not open YEX", systemImage: "externaldrive.badge.exclamationmark", description: Text(startupError)) }
+                else { ProgressView("Opening YEX…") }
+            }.task {
+                guard model == nil, startupError == nil else { return }
+                do {
+                    let directory = URL.applicationSupportDirectory.appendingPathComponent("YEX", isDirectory: true)
+                    model = try AppModel(db: Database(directory: directory))
+                } catch { startupError = error.localizedDescription }
+            }
+        }
+    }
+}
+
+enum AppTab: String, CaseIterable {
+    case home, plan, study, stats, more
+    var title: String { rawValue.capitalized }
+    var icon: String {
+        switch self {
+        case .home: "house"
+        case .plan: "checklist"
+        case .study: "books.vertical"
+        case .stats: "chart.bar.xaxis"
+        case .more: "ellipsis.circle"
+        }
+    }
+}
+
+enum Route: Hashable {
+    case subject(String)
+    case lesson(String, mistakes: Bool)
+    case journal, timeline, sync, appearance, countdown, profile, notifications
+}
+
+enum ReviewScope: Identifiable, Hashable {
+    case due, subject(String), lesson(String)
+    var id: Self { self }
+}
+
+@MainActor @Observable
+final class Router {
+    var tab: AppTab = .home
+    var plan = "Tasks"
+    var paths: [AppTab: [Route]] = [:]
+    var review: ReviewScope?
+    func open(_ route: Route, in tab: AppTab) {
+        self.tab = tab
+        paths[tab] = [route]
+    }
+    func path(_ tab: AppTab) -> Binding<[Route]> {
+        Binding(get: { self.paths[tab] ?? [] }, set: { self.paths[tab] = $0 })
+    }
+}
+
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("appearance") private var appearance = "System"
+    @AppStorage("palette") private var palette = "Navy & Cream"
+    @State private var router = Router()
+    var body: some View {
+        ThemeRoot(palette: palette) {
+            TabView(selection: $router.tab) {
+                ForEach(AppTab.allCases, id: \.self) { tab in
+                    Tab(tab.title, systemImage: tab.icon, value: tab) {
+                        NavigationStack(path: router.path(tab)) {
+                            screen(tab).navigationDestination(for: Route.self) { RouteView(route: $0) }
+                        }
+                        .environment(\.tabActive, router.tab == tab)
+                    }
+                }
+            }
+            .minimizingTabBar()
+            .fullScreenCover(item: $router.review) { ReviewSession(scope: $0) }
+        }
+        .environment(router)
+        #if DEBUG || YEX_DEMO
+        .onChange(of: router.tab) { _, t in HitchMonitor.mark("tab \(t.rawValue)") }
+        #endif
+        .preferredColorScheme(appearance == "Dark" ? .dark : appearance == "Light" ? .light : nil)
+        .onChange(of: phase, initial: true) { _, phase in model.scene(phase == .active) }
+        .task {
+            UNUserNotificationCenter.current().delegate = Reminders.delegate
+            Feedback.prepare()
+        }
+        .alert("YEX", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+            Button("OK") { model.error = nil }
+        } message: { Text(model.error ?? "") }
+        .onAppear {
+            #if DEBUG || YEX_DEMO
+            HitchMonitor.shared.startIfRequested()
+            DebugDrive.start(router: router)
+            model.seedDemoIfRequested()
+            debugRoute()
+            #endif
+        }
+    }
+    @ViewBuilder private func screen(_ tab: AppTab) -> some View {
+        switch tab {
+        case .home: HomePage()
+        case .plan: PlanPage()
+        case .study: StudyPage()
+        case .stats: StatsPage()
+        case .more: MorePage()
+        }
+    }
+    #if DEBUG || YEX_DEMO
+    /// Screenshot helpers: `-yex-tab <tab>` and `-yex-open <route>`.
+    private func debugRoute() {
+        let args = ProcessInfo.processInfo.arguments
+        func value(_ flag: String) -> String? {
+            guard let i = args.firstIndex(of: flag), args.indices.contains(i + 1) else { return nil }
+            return args[i + 1]
+        }
+        if let t = value("-yex-tab"), let tab = AppTab(rawValue: t) { router.tab = tab }
+        if value("-yex-plan") == "exams" { router.plan = "Exams" }
+        let lesson = model.records("lesson").first { !$0["notes"].isEmpty } ?? model.records("lesson").first
+        switch value("-yex-open") {
+        case "subject": if let s = model.records("subject").first { router.open(.subject(s.id), in: .study) }
+        case "lesson": if let lesson { router.open(.lesson(lesson.id, mistakes: false), in: .study) }
+        case "lesson-ar": if let l = model.records("lesson").first(where: { isRTL($0["name"]) }) { router.open(.lesson(l.id, mistakes: false), in: .study) }
+        case "mistakes-ar": if let l = model.records("lesson").first(where: { isRTL($0["name"]) }) { router.open(.lesson(l.id, mistakes: true), in: .study) }
+        case "subject-ar": if let s = model.records("subject").first(where: { isRTL($0["name"]) }) { router.open(.subject(s.id), in: .study) }
+        case "mistakes": if let lesson { router.open(.lesson(lesson.id, mistakes: true), in: .study) }
+        case "review": router.review = .due
+        case "journal": router.open(.journal, in: .more)
+        case "sync": router.open(.sync, in: .more)
+        default: break
+        }
+    }
+    #endif
+}
+
+struct RouteView: View {
+    var route: Route
+    var body: some View {
+        switch route {
+        case .subject(let id): SubjectPage(subjectID: id)
+        case .lesson(let id, let mistakes): LessonPage(lessonID: id, startOnMistakes: mistakes)
+        case .journal: JournalPage()
+        case .timeline: TimelinePage()
+        case .sync: SyncSettings()
+        case .appearance: AppearanceSettings()
+        case .countdown: CountdownSettings()
+        case .profile: ProfileSettings()
+        case .notifications: NotificationSettings()
+        }
+    }
+}
+
+extension View {
+    @ViewBuilder func minimizingTabBar() -> some View {
+        if #available(iOS 26, *) { tabBarMinimizeBehavior(.onScrollDown) } else { self }
+    }
+}
