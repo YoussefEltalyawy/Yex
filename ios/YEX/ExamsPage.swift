@@ -58,8 +58,7 @@ struct ExamsContent: View {
                 Divider().frame(height: 30)
                 metric(pcts.isEmpty ? "—" : "\(Int((pcts.reduce(0, +) / Double(pcts.count)).rounded()))%", "Average")
             }
-            .padding(.vertical, 12).background(theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .shadow(color: .black.opacity(theme.dark ? 0.25 : 0.05), radius: 10, y: 3)
+            .padding(.vertical, 12).cardSurface()
             if exams.isEmpty { EmptyLine(text: "No exams yet. Tap + to add a quiz, trial or exam.", icon: "calendar") }
             section("Awaiting score", awaiting)
             section("This week", thisWeek)
@@ -188,7 +187,9 @@ struct ScoreSheet: View {
             guard let s = Double(score.replacingOccurrences(of: ",", with: ".")) else { model.error = "Enter a score."; return false }
             var data: Record = ["score": .real(s), "status": .text("done")]
             if let m = Double(max.replacingOccurrences(of: ",", with: ".")), m > 0 { data["max_score"] = .real(m) }
-            return model.save("exam", exam.id, data)
+            guard model.save("exam", exam.id, data) else { return false }
+            Feedback.play(.chime)
+            return true
         }) {
             Section(exam["title"]) {
                 TextField("Score", text: $score).keyboardType(.decimalPad)

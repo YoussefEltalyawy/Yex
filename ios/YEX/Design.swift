@@ -93,7 +93,7 @@ struct Page<Actions: View, Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            LazyVStack(alignment: .leading, spacing: 22) {
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(title).font(.system(size: 32, weight: .bold, design: .serif)).accessibilityAddTraits(.isHeader)
@@ -132,6 +132,24 @@ struct SubPage<Content: View>: View {
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
     }
 }
+/// White rounded card background. The shadow is drawn from the shape only, so card contents are not rendered offscreen.
+struct CardSurface: ViewModifier {
+    @Environment(\.theme) private var theme
+    var radius: CGFloat = 20
+    func body(content: Content) -> some View {
+        content.background {
+            RoundedRectangle(cornerRadius: radius, style: .continuous).fill(theme.surface)
+                .shadow(color: .black.opacity(theme.dark ? 0.25 : 0.05), radius: 10, y: 3)
+        }
+    }
+}
+extension View {
+    func cardSurface(radius: CGFloat = 20) -> some View { modifier(CardSurface(radius: radius)) }
+}
+extension EnvironmentValues {
+    /// False while the view's tab is not the selected one.
+    @Entry var tabActive = true
+}
 struct Card<Content: View>: View {
     @Environment(\.theme) private var theme
     var padding: CGFloat = 16
@@ -140,8 +158,7 @@ struct Card<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: spacing) { content }
             .padding(padding).frame(maxWidth: .infinity, alignment: .leading)
-            .background(theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .shadow(color: .black.opacity(theme.dark ? 0.25 : 0.05), radius: 10, y: 3)
+            .cardSurface()
     }
 }
 /// A card holding a list of rows separated by hairlines.
@@ -156,8 +173,7 @@ struct ListCard<Data: RandomAccessCollection, RowContent: View>: View where Data
                 if item.id != items.last?.id { Divider().padding(.leading, 14) }
             }
         }
-        .background(theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .shadow(color: .black.opacity(theme.dark ? 0.25 : 0.05), radius: 10, y: 3)
+        .cardSurface()
     }
 }
 struct SectionHeader<Trailing: View>: View {

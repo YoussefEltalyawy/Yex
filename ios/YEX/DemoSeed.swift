@@ -1,4 +1,4 @@
-#if DEBUG
+#if DEBUG || YEX_DEMO
 import Foundation
 
 extension AppModel {
@@ -55,8 +55,49 @@ extension AppModel {
         for d in 1..<14 {
             _ = try db.save("task", ["title": .text("Review set \(d)"), "due_date": day(-d), "subject_id": .text(subjects[d % 3].id), "done": .bool(d % 4 != 0)])
         }
+        if ProcessInfo.processInfo.arguments.contains("-yex-stress") { try seedStress(lesson: ohm?.id ?? "") }
         try reloadAll()
         } catch { self.error = error.localizedDescription }
+    }
+}
+extension AppModel {
+    /// A heavy year of data: ~400 lessons, 700 mistakes, 1500 focus sessions, 600 tasks.
+    func seedStress(lesson: String) throws {
+        let note = String(repeating: "Some **bold** words and a [link](https://example.com) in a long paragraph.\n\n- point one\n- point two\n\n", count: 12)
+        let colors = ["sky", "mint", "butter", "peach", "lilac", "rose", "sand", "teal"]
+        var lessons: [String] = []
+        var subjects: [String] = []
+        for s in 0..<8 {
+            let subject = try db.save("subject", ["name": .text("Subject \(s + 1)"), "icon": .text("book"), "color": .text(colors[s])])
+            subjects.append(subject.id)
+            for c in 0..<6 {
+                let chapter = try db.save("chapter", ["subject_id": .text(subject.id), "name": .text("Chapter \(c + 1)")])
+                for l in 0..<8 {
+                    lessons.append(try db.save("lesson", ["chapter_id": .text(chapter.id), "name": .text("Lesson \(l + 1)"), "notes": .text(note),
+                                                          "status": .text(["not_started", "in_progress", "done", "revised"][(s + c + l) % 4])]).id)
+                }
+            }
+        }
+        for i in 0..<700 {
+            let target = i < 40 ? lesson : lessons[i % lessons.count]
+            _ = try db.save("mistake", ["title": .text("Mistake \(i)"), "question": .text("Question \(i) with **markdown** and a formula V = IR. " + String(repeating: "More context. ", count: 6)),
+                                      "format": .text(i % 3 == 0 ? "essay" : "mcq"), "lesson_id": .text(target),
+                                      "choices": .array([.text("Option one"), .text("Option two"), .text("Option three"), .text("Option four")]), "correct_choice": .int(i % 4), "my_choice": .int((i + 1) % 4),
+                                      "correct_answer": .text("Model answer with key idea."), "key_points": .array([.text("Point A"), .text("Point B")]),
+                                      "explanation": .text("Because **reasons**."), "kind": .text(["concept", "careless", "calculation", "memory"][i % 4]),
+                                      "status": .text(["open", "reviewing", "mastered"][i % 3]), "next_review_at": .text(Dates.day(Dates.add(i % 10 - 3)))])
+        }
+        for i in 0..<1500 {
+            _ = try db.save("focus_session", ["started_at": .text(Dates.stamp(Date().addingTimeInterval(Double(-i * 21000)))), "duration_sec": .int(900 + i % 40 * 60),
+                                            "mode": .text("pomodoro"), "kind": .text("focus"), "subject_id": .text(subjects[i % 8]), "completed": .bool(true)])
+        }
+        for i in 0..<600 {
+            _ = try db.save("task", ["title": .text("Task \(i)"), "due_date": .text(Dates.day(Dates.add(i % 60 - 40))), "subject_id": .text(subjects[i % 8]), "done": .bool(i % 3 != 0)])
+        }
+        for i in 0..<60 {
+            _ = try db.save("exam", ["title": .text("Exam \(i)"), "kind": .text("quiz"), "subject_id": .text(subjects[i % 8]), "date": .text(Dates.day(Dates.add(i * 3 - 120))),
+                                     "score": i * 3 < 120 ? .real(Double(25 + i % 25)) : .null, "max_score": .real(50)])
+        }
     }
 }
 #endif

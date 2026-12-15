@@ -1,4 +1,4 @@
 build/
-YEX.ipa
+*.ipa
 YEX.xcodeproj/xcuserdata/
 YEX.xcodeproj/project.xcworkspace/xcuserdata/

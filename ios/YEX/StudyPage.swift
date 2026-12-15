@@ -35,8 +35,7 @@ struct StudyPage: View {
                         Spacer()
                         Text("Review").font(.subheadline.weight(.semibold)).foregroundStyle(theme.accent)
                     }
-                    .padding(14).background(theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .shadow(color: .black.opacity(theme.dark ? 0.25 : 0.05), radius: 10, y: 3)
+                    .padding(14).cardSurface()
                 }.buttonStyle(.plain)
             }
             if subjects.isEmpty {
@@ -221,8 +220,7 @@ struct ChapterCard: View {
                 .padding(.horizontal, 14).padding(.vertical, 12)
             }
         }
-        .background(theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .shadow(color: .black.opacity(theme.dark ? 0.25 : 0.05), radius: 10, y: 3)
+        .cardSurface()
         .textDirection(chapter["name"])
         .alert("Rename chapter", isPresented: $renaming) {
             TextField("Name", text: $name)
@@ -268,10 +266,14 @@ struct LessonRow: View {
         HStack(spacing: 12) {
             Button {
                 let next = ["not_started": "in_progress", "in_progress": "done", "done": "revised", "revised": "not_started"][status] ?? "in_progress"
-                model.save("lesson", lesson.id, ["status": .text(next)])
-            } label: { StatusDot(status: status).frame(width: 18, height: 30).contentShape(Rectangle()) }
+                if model.save("lesson", lesson.id, ["status": .text(next)]) { Feedback.play(next == "done" || next == "revised" ? .chime : .pop) }
+            } label: {
+                StatusDot(status: status).frame(width: 18, height: 30).contentShape(Rectangle())
+                    .keyframeAnimator(initialValue: 1.0, trigger: status) { v, s in v.scaleEffect(s) } keyframes: { _ in
+                        SpringKeyframe(1.35, duration: 0.12); SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
+                    }
+            }
             .buttonStyle(.plain)
-            .sensoryFeedback(.selection, trigger: status)
             .accessibilityLabel("\(progressLabel[status] ?? status). Tap to advance")
             NavigationLink(value: Route.lesson(lesson.id, mistakes: false)) {
                 HStack(spacing: 8) {
@@ -605,7 +607,8 @@ struct MistakeCard: View {
                         let got = m.data["marks"]?.number ?? 0
                         Badge(title: "\(marksText(got))/\(marksText(max))", color: got / Swift.max(max, 1) >= 0.85 ? "mint" : got / Swift.max(max, 1) >= 0.5 ? "butter" : "rose")
                     }
-                    HStack(spacing: 4) { Circle().fill(theme.tint(status.tint)).frame(width: 6, height: 6); Text(status.label) }
+                    HStack(spacing: 4) { Circle().fill(theme.tint(status.tint)).frame(width: 6, height: 6); Text(status.label).contentTransition(.interpolate) }
+                        .animation(.snappy, value: m["status"])
                         .font(.caption2.weight(.medium)).foregroundStyle(theme.muted)
                     Spacer(minLength: 0)
                     Menu {
@@ -613,7 +616,7 @@ struct MistakeCard: View {
                         if m["status"] == "mastered" {
                             Button("Mark as reviewing", systemImage: "eye") { model.save("mistake", m.id, ["status": .text("reviewing")]) }
                         } else {
-                            Button("Mark as mastered", systemImage: "checkmark") { model.save("mistake", m.id, ["status": .text("mastered")]) }
+                            Button("Mark as mastered", systemImage: "checkmark") { if model.save("mistake", m.id, ["status": .text("mastered")]) { Feedback.play(.chime) } }
                         }
                         Divider()
                         Button("Delete", systemImage: "trash", role: .destructive) { model.remove("mistake", m.id) }
@@ -627,7 +630,12 @@ struct MistakeCard: View {
                     ChoiceList(choices: choices, correct: correct, mine: m.data["my_choice"]?.int, revealed: open)
                 }
                 if hasAnswer {
-                    Button { withAnimation(.snappy) { open.toggle() } } label: {
+                    Button {
+                        #if DEBUG || YEX_DEMO
+                        HitchMonitor.mark(open ? "hide answer" : "show answer")
+                        #endif
+                        open.toggle()
+                    } label: {
                         Label(open ? "Hide answer" : "Show answer", systemImage: open ? "eye.slash" : "eye").font(.subheadline.weight(.medium)).foregroundStyle(theme.muted)
                     }.buttonStyle(.plain)
                 }
@@ -658,11 +666,16 @@ struct MistakeCard: View {
             }
             .font(.caption2).foregroundStyle(theme.muted).padding(.horizontal, 16).padding(.vertical, 10)
         }
-        .background(theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .shadow(color: .black.opacity(theme.dark ? 0.25 : 0.05), radius: 10, y: 3)
+        .cardSurface()
         .textDirection(m["title"] + m["question"])
-        .contentShape(Rectangle())
-        .onTapGesture(count: 2) { editing = true }
+        .debugDrive("answer") {
+            #if DEBUG || YEX_DEMO
+            if DebugDrive.claimed == nil { DebugDrive.claimed = m.id }
+            guard DebugDrive.claimed == m.id, hasAnswer else { return }
+            HitchMonitor.mark(open ? "hide answer" : "show answer")
+            open.toggle()
+            #endif
+        }
         .sheet(isPresented: $editing) { MistakeSheet(mistake: m, lessonID: m["lesson_id"]) }
     }
 }
@@ -681,6 +694,8 @@ struct ReviewSession: View {
     @State private var attempt = ""
     @State private var covered: [Bool] = []
     @State private var tally: [String: Int] = [:]
+    @State private var wrongs: CGFloat = 0
+    @State private var rights = 0
     private let ladder = [1, 3, 7, 14, 30, 60]
     private let grades: [(id: String, tint: String)] = [("again", "rose"), ("hard", "peach"), ("good", "sky"), ("easy", "mint")]
     var body: some View {
@@ -754,8 +769,11 @@ struct ReviewSession: View {
             if !m["question"].isEmpty { MarkdownView(text: m["question"]).font(.body) }
             if isMcq && !choices.isEmpty {
                 ChoiceList(choices: choices, correct: m.data["correct_choice"]?.int, mine: picked, revealed: revealed, large: true,
-                           onPick: interactive(m) ? { i in withAnimation(.snappy) { picked = i; revealed = true } } : nil)
-                    .sensoryFeedback(trigger: revealed) { _, now in now && interactive(m) ? (picked == m.data["correct_choice"]?.int ? .success : .error) : nil }
+                           onPick: interactive(m) ? { i in pick(m, i) } : nil)
+                    .modifier(Shake(animatableData: wrongs))
+                    .keyframeAnimator(initialValue: 1.0, trigger: rights) { v, s in v.scaleEffect(s) } keyframes: { _ in
+                        SpringKeyframe(1.025, duration: 0.12); SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
+                    }
                 if interactive(m) && !revealed { Text("Tap your answer").font(.caption).foregroundStyle(theme.muted) }
             }
             if !isMcq {
@@ -803,8 +821,15 @@ struct ReviewSession: View {
             }.yexButton(prominent: true)
         }
     }
+    private func pick(_ m: Row, _ i: Int) {
+        let right = i == m.data["correct_choice"]?.int
+        Feedback.play(right ? .correct : .wrong)
+        withAnimation(.snappy(duration: 0.25)) { picked = i; revealed = true }
+        if right { rights += 1 } else { withAnimation(.linear(duration: 0.4)) { wrongs += 1 } }
+    }
     private func grade(_ m: Row, _ g: String) {
         guard model.review(m.id, g) else { return }
+        Feedback.play(.swish)
         tally[g, default: 0] += 1
         withAnimation(.snappy) { index += 1; revealed = false; picked = nil; attempt = ""; covered = [] }
     }
@@ -825,6 +850,9 @@ struct ReviewSession: View {
             Text("Mistakes come back on a 1, 3, 7, 14, 30, 60 day ladder.").font(.footnote).foregroundStyle(theme.muted).multilineTextAlignment(.center)
             Button("Done") { dismiss() }.font(.headline).yexButton(prominent: true).padding(.top, 8)
         }.padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay { if count > 0 { Confetti() } }
+        .onAppear { if count > 0 { Feedback.play(.success) } }
     }
 }
 

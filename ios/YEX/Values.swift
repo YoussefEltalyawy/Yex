@@ -85,7 +85,15 @@ enum Dates {
     }()
     private static let iso = ISO8601DateFormatter()
     static func day(_ date: Date = Date()) -> String { dayFormat.string(from: date) }
-    static func parseDay(_ text: String) -> Date? { dayFormat.date(from: String(text.prefix(10))) }
+    private static let dayCache = NSCache<NSString, NSDate>()
+    /// Cached: charts and lists parse the same few hundred days on every render.
+    static func parseDay(_ text: String) -> Date? {
+        let key = String(text.prefix(10)) as NSString
+        if let hit = dayCache.object(forKey: key) { return hit as Date }
+        guard let date = dayFormat.date(from: key as String) else { return nil }
+        dayCache.setObject(date as NSDate, forKey: key)
+        return date
+    }
     static func stamp(_ date: Date = Date()) -> String { stampFormat.string(from: date) }
     static func parseStamp(_ text: String) -> Date? { isoFractional.date(from: text) ?? iso.date(from: text) }
     static func add(_ count: Int, to date: Date = Date()) -> Date { calendar.date(byAdding: .day, value: count, to: date) ?? date }

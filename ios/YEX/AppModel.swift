@@ -17,6 +17,8 @@ final class AppModel {
     private(set) var settings: Record = [:]
     /// Bumped when synced photos arrive so image views retry missing files.
     private(set) var attachmentsVersion = 0
+    /// Bumped whenever any table's rows change.
+    private(set) var revision = 0
     @ObservationIgnored let db: Database
     @ObservationIgnored let deviceID: String
     @ObservationIgnored private let syncDB: Database
@@ -26,6 +28,16 @@ final class AppModel {
     @ObservationIgnored private var cycle: Task<Void, Never>?
     @ObservationIgnored private var rerun = false
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var reminders: Task<Void, Never>?
+    /// Debounced rebuild of local notifications after exam, task or mistake changes.
+    func scheduleReminders() {
+        reminders?.cancel()
+        reminders = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
+            guard let self else { return }
+            await Reminders.reschedule(self)
+        }
+    }
 
     init(db: Database) throws {
         self.db = db
@@ -55,7 +67,11 @@ final class AppModel {
                 if next != settings { settings = next }
             } else if let table = tables[name] {
                 let next = try db.list(name)
-                if next != table.rows { table.rows = next }
+                if next != table.rows {
+                    table.rows = next
+                    revision &+= 1
+                    if ["exam", "task", "mistake"].contains(name) { scheduleReminders() }
+                }
             }
         }
     }
@@ -87,6 +103,7 @@ final class AppModel {
         loop?.cancel()
         if isActive {
             requestSync()
+            scheduleReminders()
             loop = Task { [weak self] in
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .seconds(15)) } catch { return }

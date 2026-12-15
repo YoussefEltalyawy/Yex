@@ -51,6 +51,17 @@
                ReferencedContainer = "container:YEX.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "0465279F28100527A8BCF1C9"
+               BuildableName = "YEXUITests.xctest"
+               BlueprintName = "YEXUITests"
+               ReferencedContainer = "container:YEX.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>

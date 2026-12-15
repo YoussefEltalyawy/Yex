@@ -26,13 +26,14 @@ struct MorePage: View {
                     Text("\(entries.count)").font(.system(.title3, design: .serif).weight(.semibold)).monospacedDigit().foregroundStyle(theme.muted)
                     Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(theme.muted.opacity(0.6))
                 }
-                .padding(16).background(theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .shadow(color: .black.opacity(theme.dark ? 0.25 : 0.05), radius: 10, y: 3)
+                .padding(16).cardSurface()
             }.buttonStyle(.plain)
 
             SectionHeader(title: "Settings")
             VStack(spacing: 0) {
                 row(.sync, "arrow.triangle.2.circlepath", model.paired ? "mint" : "sky", "Sync with PC", model.paired ? model.syncStatus : "Not paired", dot: statusColor)
+                Divider().padding(.leading, 62)
+                row(.notifications, "bell.badge", "rose", "Notifications", notificationsSummary)
                 Divider().padding(.leading, 62)
                 row(.appearance, "paintbrush", "lilac", "Appearance", appearance)
                 Divider().padding(.leading, 62)
@@ -40,12 +41,18 @@ struct MorePage: View {
                 Divider().padding(.leading, 62)
                 row(.profile, "person.crop.circle", "teal", "Profile", model.stringSetting("profile.name", "Add your name"))
             }
-            .background(theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .shadow(color: .black.opacity(theme.dark ? 0.25 : 0.05), radius: 10, y: 3)
+            .cardSurface()
 
             Text("YEX \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") · end-to-end encrypted sync")
                 .font(.caption2).foregroundStyle(theme.muted).frame(maxWidth: .infinity)
         }
+    }
+    @AppStorage("notify.exams") private var notifyExams = true
+    @AppStorage("notify.reviews") private var notifyReviews = true
+    @AppStorage("notify.tasks") private var notifyTasks = true
+    private var notificationsSummary: String {
+        let n = [notifyExams, notifyReviews, notifyTasks].filter { $0 }.count
+        return n == 0 ? "Off" : n == 3 ? "On" : "\(n) of 3"
     }
     private var statusColor: Color? {
         guard model.paired else { return nil }
@@ -158,10 +165,18 @@ struct SyncSettings: View {
 
 struct AppearanceSettings: View {
     @Environment(\.theme) private var theme
+    @AppStorage("feedback.sounds") private var sounds = true
+    @AppStorage("feedback.haptics") private var haptics = true
     @AppStorage("appearance") private var appearance = "System"
     @AppStorage("palette") private var palette = "Navy & Cream"
     var body: some View {
         SubPage(title: "Appearance") {
+            Card {
+                Toggle("Sound effects", isOn: $sounds).onChange(of: sounds) { _, on in if on { Feedback.play(.tick) } }
+                Divider()
+                Toggle("Haptics", isOn: $haptics)
+                Text("Sounds follow the silent switch.").font(.caption).foregroundStyle(theme.muted)
+            }
             Card {
                 Text("Theme").font(.headline)
                 Segments(options: ["System", "Light", "Dark"], selection: $appearance)

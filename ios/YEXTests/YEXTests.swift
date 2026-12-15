@@ -186,3 +186,36 @@ final class DatabaseTests: XCTestCase {
         XCTAssertEqual(try a.query("SELECT id FROM sync_dirty WHERE entity='task'").count, 1)
     }
 }
+
+@MainActor
+final class ReminderTests: XCTestCase {
+    func testScheduleCoversExamsReviewsAndTasks() throws {
+        ["notify.exams", "notify.reviews", "notify.tasks", "notify.reviewTime", "notify.taskTime"].forEach { UserDefaults.standard.removeObject(forKey: $0) }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let model = try AppModel(db: Database(directory: dir))
+        let now = Dates.calendar.startOfDay(for: Date()).addingTimeInterval(60)
+        let today = Dates.day(now), tomorrow = Dates.day(Dates.add(1, to: now))
+        XCTAssertTrue(model.save("exam", nil, ["title": .text("Physics trial"), "date": .text(tomorrow), "time": .text("09:00"), "kind": .text("trial")]))
+        XCTAssertTrue(model.save("exam", nil, ["title": .text("No reminder"), "date": .text(tomorrow), "remind": .bool(false)]))
+        XCTAssertTrue(model.save("subject", nil, ["name": .text("Physics")]))
+        let subject = model.records("subject")[0].id
+        XCTAssertTrue(model.save("chapter", nil, ["name": .text("Waves"), "subject_id": .text(subject)]))
+        XCTAssertTrue(model.save("lesson", nil, ["name": .text("Doppler"), "chapter_id": .text(model.records("chapter")[0].id)]))
+        XCTAssertTrue(model.save("mistake", nil, ["question": .text("Why?"), "lesson_id": .text(model.records("lesson")[0].id), "next_review_at": .text(tomorrow)]))
+        XCTAssertTrue(model.save("task", nil, ["title": .text("Solve sheet"), "due_date": .text(today)]))
+
+        let ids = Reminders.requests(model, now: now).map(\.identifier)
+        let exam = model.records("exam").first { $0["title"] == "Physics trial" }!.id
+        XCTAssertTrue(ids.contains("yex.exam.\(exam).before"))
+        XCTAssertTrue(ids.contains("yex.exam.\(exam).day"))
+        XCTAssertEqual(ids.filter { $0.hasPrefix("yex.exam.") }.count, 2)
+        XCTAssertFalse(ids.contains("yex.review.\(today)"))
+        XCTAssertEqual(ids.filter { $0.hasPrefix("yex.review.") }.count, 6)
+        XCTAssertEqual(ids.filter { $0.hasPrefix("yex.tasks.") }, ["yex.tasks.\(today)"])
+
+        UserDefaults.standard.set(false, forKey: "notify.reviews")
+        defer { UserDefaults.standard.removeObject(forKey: "notify.reviews") }
+        XCTAssertTrue(Reminders.requests(model, now: now).allSatisfy { !$0.identifier.hasPrefix("yex.review.") })
+    }
+}

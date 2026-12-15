@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct YEXApp: App {
@@ -38,7 +39,7 @@ enum AppTab: String, CaseIterable {
 enum Route: Hashable {
     case subject(String)
     case lesson(String, mistakes: Bool)
-    case journal, timeline, sync, appearance, countdown, profile
+    case journal, timeline, sync, appearance, countdown, profile, notifications
 }
 
 enum ReviewScope: Identifiable, Hashable {
@@ -75,6 +76,7 @@ struct RootView: View {
                         NavigationStack(path: router.path(tab)) {
                             screen(tab).navigationDestination(for: Route.self) { RouteView(route: $0) }
                         }
+                        .environment(\.tabActive, router.tab == tab)
                     }
                 }
             }
@@ -82,13 +84,22 @@ struct RootView: View {
             .fullScreenCover(item: $router.review) { ReviewSession(scope: $0) }
         }
         .environment(router)
+        #if DEBUG || YEX_DEMO
+        .onChange(of: router.tab) { _, t in HitchMonitor.mark("tab \(t.rawValue)") }
+        #endif
         .preferredColorScheme(appearance == "Dark" ? .dark : appearance == "Light" ? .light : nil)
         .onChange(of: phase, initial: true) { _, phase in model.scene(phase == .active) }
+        .task {
+            UNUserNotificationCenter.current().delegate = Reminders.delegate
+            Feedback.prepare()
+        }
         .alert("YEX", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK") { model.error = nil }
         } message: { Text(model.error ?? "") }
         .onAppear {
-            #if DEBUG
+            #if DEBUG || YEX_DEMO
+            HitchMonitor.shared.startIfRequested()
+            DebugDrive.start(router: router)
             model.seedDemoIfRequested()
             debugRoute()
             #endif
@@ -103,7 +114,7 @@ struct RootView: View {
         case .more: MorePage()
         }
     }
-    #if DEBUG
+    #if DEBUG || YEX_DEMO
     /// Screenshot helpers: `-yex-tab <tab>` and `-yex-open <route>`.
     private func debugRoute() {
         let args = ProcessInfo.processInfo.arguments
@@ -142,6 +153,7 @@ struct RouteView: View {
         case .appearance: AppearanceSettings()
         case .countdown: CountdownSettings()
         case .profile: ProfileSettings()
+        case .notifications: NotificationSettings()
         }
     }
 }

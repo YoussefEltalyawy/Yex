@@ -52,8 +52,7 @@ struct HomePage: View {
                 }
                 .padding(.horizontal, 14).padding(.vertical, 12)
             }
-            .background(theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .shadow(color: .black.opacity(theme.dark ? 0.25 : 0.05), radius: 10, y: 3)
+            .cardSurface()
 
             SectionHeader(title: "Upcoming exams", detail: exams.isEmpty ? "" : "\(exams.count)") {
                 Button("All") { router.plan = "Exams"; router.tab = .plan }
@@ -75,8 +74,7 @@ struct HomePage: View {
                         Spacer()
                         Text("Review").font(.subheadline.weight(.semibold)).foregroundStyle(theme.accent)
                     }
-                    .padding(14).background(theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .shadow(color: .black.opacity(theme.dark ? 0.25 : 0.05), radius: 10, y: 3)
+                    .padding(14).cardSurface()
                 }.buttonStyle(.plain)
             }
         }
@@ -168,7 +166,7 @@ struct CountdownCard: View {
             .padding(.horizontal, 18).padding(.vertical, 14)
         }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .shadow(color: .black.opacity(0.16), radius: 12, y: 5)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.black.opacity(0.4)).shadow(color: .black.opacity(0.16), radius: 12, y: 5))
         .accessibilityElement(children: .combine)
         .task {
             while !Task.isCancelled {

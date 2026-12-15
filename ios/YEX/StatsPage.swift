@@ -12,7 +12,16 @@ func fmtMinutes(_ m: Double) -> String {
 }
 
 /// Analytics for the selected range, mirroring the desktop Analytics page.
-private struct StatsData {
+/// A copy of the rows Stats needs, so the numbers can be crunched off the main thread.
+private struct StatsInput: @unchecked Sendable {
+    let tables: [String: [Row]]
+    @MainActor init(_ model: AppModel) {
+        tables = Dictionary(uniqueKeysWithValues: ["focus_session", "exam", "subject", "mistake", "task"].map { ($0, model.records($0)) })
+    }
+    func records(_ name: String) -> [Row] { tables[name] ?? [] }
+}
+
+private struct StatsData: @unchecked Sendable {
     struct Day: Identifiable { var date: String; var total = 0.0; var count = 0; var bySubject: [String: Double] = [:]; var id: String { date } }
     var days: [Day] = []
     var start = ""
@@ -36,13 +45,13 @@ private struct StatsData {
     var planned = 0, done = 0, onTime = 0, overdue = 0
     var completions: [Int] = []
 
-    @MainActor init(model: AppModel, range: Int) {
+    init(input: StatsInput, range: Int) {
         let today = Dates.day()
         let now = Date()
         let dates = (0..<range).map { Dates.day(Dates.add($0 - range + 1, to: now)) }
         start = dates[0]
         var map: [String: Day] = [:]
-        for s in model.records("focus_session") where s["kind"] != "break" {
+        for s in input.records("focus_session") where s["kind"] != "break" {
             let d = Dates.activityDay(s["started_at"])
             guard !d.isEmpty else { continue }
             let minutes = Double(s.data.int("duration_sec")) / 60
@@ -79,7 +88,7 @@ private struct StatsData {
             longest = max(longest, run)
         }
 
-        let scored = model.records("exam").compactMap { e -> (Row, Double)? in
+        let scored = input.records("exam").compactMap { e -> (Row, Double)? in
             guard e["status"] == "done", let s = e.data["score"]?.number, let m = e.data["max_score"]?.number, m > 0 else { return nil }
             return (e, (s / m * 100).rounded())
         }.sorted { $0.0["date"] < $1.0["date"] }
@@ -87,7 +96,7 @@ private struct StatsData {
         func avg(_ xs: [(Row, Double)]) -> Int? { xs.isEmpty ? nil : Int((xs.reduce(0) { $0 + $1.1 } / Double(xs.count)).rounded()) }
         examAvg = avg(scored.filter { $0.0["date"] >= start })
         if let cur = examAvg, let p = avg(scored.filter { $0.0["date"] >= prevStart && $0.0["date"] < start }) { examDelta = cur - p }
-        let order = model.records("subject").map(\.id) + [noSubject]
+        let order = input.records("subject").map(\.id) + [noSubject]
         trends = Dictionary(grouping: scored) { $0.0["subject_id"].isEmpty ? noSubject : $0.0["subject_id"] }
             .sorted { (order.firstIndex(of: $0.key) ?? 99) < (order.firstIndex(of: $1.key) ?? 99) }
             .map { key, xs in
@@ -96,7 +105,7 @@ private struct StatsData {
             }
         recentExams = scored.suffix(4).reversed().map { ($0.0, Int($0.1)) }
 
-        let mistakes = model.records("mistake")
+        let mistakes = input.records("mistake")
         mistakeTotal = mistakes.count
         status = Dictionary(grouping: mistakes) { $0["status"].isEmpty ? "open" : $0["status"] }.mapValues(\.count)
         kinds = Dictionary(grouping: mistakes) { $0["kind"].isEmpty ? "concept" : $0["kind"] }.mapValues(\.count).sorted { $0.value > $1.value }
@@ -105,7 +114,7 @@ private struct StatsData {
         reviews = mistakes.reduce(0) { $0 + $1.data.int("review_count") }
         newMistakes = mistakes.filter { String($0["created_at"].prefix(10)) >= start }.count
 
-        let tasks = model.records("task")
+        let tasks = input.records("task")
         let plannedTasks = tasks.filter { !$0["due_date"].isEmpty && $0["due_date"] >= start && $0["due_date"] <= today }
         let doneTasks = plannedTasks.filter { $0.data.flag("done") }
         planned = plannedTasks.count
@@ -122,9 +131,19 @@ struct StatsPage: View {
     @Environment(\.theme) private var theme
     @State private var range = "30 days"
     @State private var bySubject = false
+    @State private var cached: (key: String, data: StatsData)?
     var body: some View {
         let r = Int(range.prefix { $0.isNumber }) ?? 30
-        let data = StatsData(model: model, range: r)
+        content(cached?.data ?? StatsData(input: StatsInput(model), range: r), r)
+            .background { StatsRefresher(range: r, cached: $cached) }
+            .debugDrive("stats") {
+                #if DEBUG || YEX_DEMO
+                range = ["7 days", "30 days", "90 days"][((["7 days", "30 days", "90 days"].firstIndex(of: range) ?? 0) + 1) % 3]
+                HitchMonitor.mark("stats \(range)")
+                #endif
+            }
+    }
+    @ViewBuilder private func content(_ data: StatsData, _ r: Int) -> some View {
         let subjects = Dictionary(uniqueKeysWithValues: model.records("subject").map { ($0.id, $0) })
         let mastered = data.status["mastered"] ?? 0
         Page(title: "Stats", subtitle: "\(fmtDay(data.start)) – \(fmtDay(Dates.day())) · " + (data.total > 0 ? "\(fmtMinutes(data.total)) focus over \(data.active) day\(data.active == 1 ? "" : "s")" : "no focus logged")) {
@@ -350,6 +369,24 @@ struct DeltaText: View {
     }
 }
 
+/// Recomputes stats off the main thread after data changes while the tab is visible.
+/// Kept in its own view so tab switches and sync ticks don't redraw the charts.
+private struct StatsRefresher: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.tabActive) private var active
+    var range: Int
+    @Binding var cached: (key: String, data: StatsData)?
+    var body: some View {
+        let key = active ? "\(range)|\(model.revision)" : ""
+        Color.clear.task(id: key) {
+            guard !key.isEmpty, cached?.key != key else { return }
+            let input = StatsInput(model)
+            let data = await Task.detached(priority: .userInitiated) { StatsData(input: input, range: range) }.value
+            if !Task.isCancelled { cached = (key, data) }
+        }
+    }
+}
+
 /// 20-week focus heatmap, Saturday-first columns.
 struct Heatmap: View {
     @Environment(\.theme) private var theme
@@ -358,19 +395,17 @@ struct Heatmap: View {
     var body: some View {
         let today = Dates.day()
         let peak = max(30, dates.compactMap { values[$0] }.max() ?? 0)
-        GeometryReader { g in
-            let cell = (g.size.width - 19 * 3) / 20
-            HStack(alignment: .top, spacing: 3) {
-                ForEach(0..<20, id: \.self) { w in
-                    VStack(spacing: 3) {
-                        ForEach(0..<7, id: \.self) { d in
-                            let date = dates[w * 7 + d]
-                            let v = values[date] ?? 0
-                            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                                .fill(date > today ? Color.clear : v > 0 ? theme.accent.opacity(0.25 + 0.75 * min(1, v / peak)) : theme.ink.opacity(0.06))
-                                .frame(width: cell, height: cell)
-                        }
-                    }
+        let accent = theme.accent, empty = theme.ink.opacity(0.06)
+        Canvas { ctx, size in
+            let cell = (size.width - 19 * 3) / 20
+            for w in 0..<20 {
+                for d in 0..<7 {
+                    let date = dates[w * 7 + d]
+                    guard date <= today else { continue }
+                    let v = values[date] ?? 0
+                    let rect = CGRect(x: CGFloat(w) * (cell + 3), y: CGFloat(d) * (cell + 3), width: cell, height: cell)
+                    ctx.fill(Path(roundedRect: rect, cornerRadius: 2.5, style: .continuous),
+                             with: .color(v > 0 ? accent.opacity(0.25 + 0.75 * min(1, v / peak)) : empty))
                 }
             }
         }

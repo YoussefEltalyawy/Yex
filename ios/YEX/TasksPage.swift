@@ -84,27 +84,25 @@ struct TaskRow: View {
     @Environment(\.theme) private var theme
     var task: Row
     var showDue = false
-    @State private var bump = false
+    @State private var completing = false
     var body: some View {
-        let done = task.data.flag("done")
+        let done = task.data.flag("done") || completing
         let subject = model.subject(task["subject_id"])
         let priority = task["priority"]
         let overdue = !done && !task["due_date"].isEmpty && task["due_date"] < Dates.day()
         HStack(alignment: .center, spacing: 12) {
-            Button {
-                bump.toggle()
-                model.save("task", task.id, ["done": .bool(!done)])
-            } label: {
+            Button(action: toggle) {
                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 22)).foregroundStyle(done ? theme.tint("mint") : priority == "high" ? theme.tint("rose") : theme.muted)
-                    .symbolEffect(.bounce, value: bump)
+                    .contentTransition(.symbolEffect(.replace))
+                    .symbolEffect(.bounce, value: done)
             }
             .buttonStyle(.plain)
-            .sensoryFeedback(.success, trigger: bump)
             .accessibilityLabel(done ? "Mark not done" : "Mark done")
             VStack(alignment: .leading, spacing: 3) {
                 RowText(value: task["title"]).font(.subheadline.weight(.medium))
-                    .strikethrough(done).foregroundStyle(done ? theme.muted : theme.ink)
+                    .foregroundStyle(done ? theme.muted : theme.ink)
+                    .strike(done, color: theme.muted)
                 let meta = [subject?["name"] ?? "", showDue || overdue ? relativeDay(task["due_date"]) : "",
                             task["repeat"] != "none" && !task["repeat"].isEmpty ? pretty(task["repeat"]) : ""].filter { !$0.isEmpty }
                 if !meta.isEmpty {
@@ -123,6 +121,21 @@ struct TaskRow: View {
             }
         }
         .textDirection(task["title"])
+    }
+    /// Completing plays the tick and draws the strike first, then saves so the row can leave.
+    private func toggle() {
+        if task.data.flag("done") {
+            Feedback.play(.pop)
+            model.save("task", task.id, ["done": .bool(false)])
+        } else if !completing {
+            Feedback.play(.tick)
+            withAnimation(.snappy(duration: 0.2)) { completing = true }
+            Task {
+                try? await Task.sleep(for: .milliseconds(500))
+                withAnimation(.easeOut(duration: 0.25)) { _ = model.save("task", task.id, ["done": .bool(true)]) }
+                completing = false
+            }
+        }
     }
 }
 

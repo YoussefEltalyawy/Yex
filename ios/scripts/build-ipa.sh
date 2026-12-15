@@ -10,8 +10,12 @@ xcodebuild -project YEX.xcodeproj -scheme YEX -configuration Release -sdk iphone
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 3
 APP="$BUILD/dd/Build/Products/Release-iphoneos/YEX.app"
 [ -x "$APP/YEX" ] || { echo "YEX.app was not produced" >&2; exit 1; }
+VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Info.plist")
+BUILD_NUMBER=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$APP/Info.plist")
+IPA="YEX-$VERSION-unsigned.ipa"
 mkdir -p "$BUILD/Payload"
 cp -R "$APP" "$BUILD/Payload/"
-(cd "$BUILD" && zip -qry ../../YEX.ipa Payload)
-unzip -l YEX.ipa | grep "Payload/YEX.app/Info.plist" >/dev/null || { echo "invalid IPA" >&2; exit 1; }
-echo "Built $(pwd)/YEX.ipa ($(du -h YEX.ipa | cut -f1))"
+rm -f YEX-*-unsigned.ipa YEX.ipa
+(cd "$BUILD" && zip -qry "../../$IPA" Payload)
+unzip -l "$IPA" | grep "Payload/YEX.app/Info.plist" >/dev/null || { echo "invalid IPA" >&2; exit 1; }
+echo "Built $(pwd)/$IPA (version $VERSION, build $BUILD_NUMBER, $(du -h "$IPA" | cut -f1))"
