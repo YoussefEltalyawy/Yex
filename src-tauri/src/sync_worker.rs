@@ -1,5 +1,6 @@
 //! Background sync worker: pushes/pulls E2E-encrypted rows and attachments
 //! through the Cloudflare relay without ever blocking the UI database mutex.
+use futures_util::{SinkExt, StreamExt};
 use serde::Serialize;
 use serde_json::Value;
 use std::path::PathBuf;
@@ -7,6 +8,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 use tauri::Emitter;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::http::HeaderValue;
+use tokio_tungstenite::tungstenite::Message;
 use yex_core::sync::{self, SyncConfig, SyncRequest, SyncResponse};
 use yex_core::{crud, db};
 
@@ -39,6 +43,7 @@ pub struct SyncHandle {
     pub trigger: Arc<(Mutex<bool>, Condvar)>,
     pub run_lock: Arc<Mutex<()>>,
     pub syncing: Arc<AtomicBool>,
+    pub ws_connected: Arc<AtomicBool>,
 }
 
 impl Default for SyncHandle {
@@ -47,6 +52,7 @@ impl Default for SyncHandle {
             trigger: Arc::new((Mutex::new(false), Condvar::new())),
             run_lock: Arc::new(Mutex::new(())),
             syncing: Arc::new(AtomicBool::new(false)),
+            ws_connected: Arc::new(AtomicBool::new(false)),
         }
     }
 }
@@ -255,6 +261,7 @@ fn sync_attachments(
         let r = client
             .put(format!("{base}/attachments/{}/meta", loc.name))
             .header("Authorization", auth())
+            .header("X-Device-Id", &cfg.device_id)
             .json(&serde_json::json!({
                 "chunks": chunks.len(),
                 "size_bytes": loc.size_bytes,
@@ -309,15 +316,117 @@ fn sync_attachments(
     Ok(downloaded)
 }
 
-/// Background thread: wakes every 10s (or immediately when triggered).
+fn ws_url_for(relay_url: &str, device_id: &str) -> Option<String> {
+    let base = base_url(relay_url);
+    let ws_base = if let Some(rest) = base.strip_prefix("https://") {
+        format!("wss://{rest}")
+    } else if let Some(rest) = base.strip_prefix("http://") {
+        format!("ws://{rest}")
+    } else {
+        return None;
+    };
+    Some(format!("{ws_base}/ws?device_id={device_id}"))
+}
+
+fn is_wake_payload(text: &str) -> bool {
+    serde_json::from_str::<Value>(text)
+        .ok()
+        .and_then(|v| v.get("type").and_then(Value::as_str).map(|t| t == "wake"))
+        .unwrap_or(false)
+}
+
+async fn run_ws_loop(handle: SyncHandle) {
+    let mut backoff_secs = 1u64;
+    let mut dropped = false;
+    loop {
+        let cfg = db::open(&db::default_db_path())
+            .ok()
+            .and_then(|c| sync::get_config(&c).ok());
+        let Some(cfg) = cfg.filter(|c| c.enabled && configured(c)) else {
+            handle.ws_connected.store(false, Ordering::Relaxed);
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            continue;
+        };
+        let Some(ws_url) = ws_url_for(&cfg.relay_url, &cfg.device_id) else {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            continue;
+        };
+        let mut req = match ws_url.into_client_request() {
+            Ok(r) => r,
+            Err(_) => {
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                continue;
+            }
+        };
+        if let Ok(val) = HeaderValue::from_str(&format!("Bearer {}", cfg.auth_token)) {
+            req.headers_mut().insert("Authorization", val);
+        }
+
+        let connected = tokio::time::timeout(
+            Duration::from_secs(15),
+            tokio_tungstenite::connect_async(req),
+        )
+        .await;
+        if let Ok(Ok((mut ws, _))) = connected {
+            handle.ws_connected.store(true, Ordering::Relaxed);
+            backoff_secs = 1;
+            if dropped {
+                handle.wake();
+            }
+            let mut ping = tokio::time::interval(Duration::from_secs(30));
+            ping.tick().await;
+            loop {
+                tokio::select! {
+                    msg = ws.next() => match msg {
+                        Some(Ok(Message::Text(txt))) => {
+                            if is_wake_payload(txt.as_str()) {
+                                handle.wake();
+                            }
+                        }
+                        Some(Ok(Message::Ping(p))) => {
+                            if ws.send(Message::Pong(p)).await.is_err() { break; }
+                        }
+                        Some(Ok(Message::Pong(_))) | Some(Ok(Message::Binary(_))) => {}
+                        _ => break,
+                    },
+                    _ = ping.tick() => {
+                        let still_same = db::open(&db::default_db_path())
+                            .ok()
+                            .and_then(|c| sync::get_config(&c).ok())
+                            .map(|c| c.enabled && c.relay_url == cfg.relay_url && c.auth_token == cfg.auth_token)
+                            .unwrap_or(false);
+                        if !still_same || ws.send(Message::Text("ping".into())).await.is_err() {
+                            break;
+                        }
+                    }
+                }
+            }
+            let _ = ws.close(None).await;
+        }
+        handle.ws_connected.store(false, Ordering::Relaxed);
+        dropped = true;
+        tokio::time::sleep(Duration::from_secs(backoff_secs)).await;
+        backoff_secs = (backoff_secs * 2).min(15);
+    }
+}
+
+/// Background sync: WebSocket wake-up for <1s pulls + fallback poll (60s connected, 10s offline).
 pub fn spawn(app: tauri::AppHandle, handle: SyncHandle) {
+    let ws_handle = handle.clone();
+    tauri::async_runtime::spawn(run_ws_loop(ws_handle));
+
     std::thread::spawn(move || loop {
         {
             let (lock, cvar) = &*handle.trigger;
             let mut pending = lock.lock().unwrap_or_else(|e| e.into_inner());
+            let wait = if handle.ws_connected.load(Ordering::Relaxed) {
+                Duration::from_secs(60)
+            } else {
+                Duration::from_secs(10)
+            };
             // Drain one wait cycle; a wake() sets pending=true and notifies.
             let (p, _timeout) = cvar
-                .wait_timeout(pending, Duration::from_secs(10))
+                .wait_timeout(pending, wait)
                 .unwrap_or_else(|e| e.into_inner());
             pending = p;
             *pending = false;
@@ -380,4 +489,24 @@ pub fn build_pairing_qr(cfg: &SyncConfig) -> std::result::Result<SyncPairing, St
         token: cfg.auth_token.clone(),
         key: cfg.e2e_key.clone(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn builds_ws_url_and_parses_wake() {
+        assert_eq!(
+            ws_url_for("https://sync.example.com/", "dev-pc").as_deref(),
+            Some("wss://sync.example.com/ws?device_id=dev-pc")
+        );
+        assert_eq!(
+            ws_url_for("http://127.0.0.1:8787", "dev-pc").as_deref(),
+            Some("ws://127.0.0.1:8787/ws?device_id=dev-pc")
+        );
+        assert!(is_wake_payload(r#"{"type":"wake","seq":3,"device_id":"phone"}"#));
+        assert!(!is_wake_payload("pong"));
+        assert!(!is_wake_payload(r#"{"type":"other"}"#));
+    }
 }

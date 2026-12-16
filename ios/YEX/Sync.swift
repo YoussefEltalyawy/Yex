@@ -204,12 +204,13 @@ struct Relay {
     private static let session = URLSession(configuration: .ephemeral, delegate: RejectRedirects(), delegateQueue: nil)
     var base: URL
     var token: String? = nil
-    func send(_ path: [String], method: String = "GET", body: Data? = nil, json: Bool = true) async throws -> Data {
+    func send(_ path: [String], method: String = "GET", body: Data? = nil, json: Bool = true, device: String? = nil) async throws -> Data {
         let url = path.reduce(base) { $0.appendingPathComponent($1) }
         var req = URLRequest(url: url, timeoutInterval: 20)
         req.httpMethod = method
         req.httpBody = body
         if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if let device { req.setValue(device, forHTTPHeaderField: "X-Device-Id") }
         if body != nil { req.setValue(json ? "application/json" : "application/octet-stream", forHTTPHeaderField: "Content-Type") }
         let (data, response) = try await Self.session.data(for: req)
         guard let code = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(code) else {
@@ -225,7 +226,34 @@ struct Relay {
     func sync(_ page: SyncRequest) async throws -> SyncResponse {
         try JSONDecoder().decode(SyncResponse.self, from: await send(["sync"], method: "POST", body: JSONEncoder().encode(page)))
     }
-    func transferAttachments(at directory: URL, key: SymmetricKey) async throws -> [File] {
+    func webSocketURL(device: String) -> URL? {
+        guard var c = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return nil }
+        switch c.scheme?.lowercased() {
+        case "https": c.scheme = "wss"
+        case "http": c.scheme = "ws"
+        default: return nil
+        }
+        c.path = "/ws"
+        c.queryItems = [URLQueryItem(name: "device_id", value: device)]
+        return c.url
+    }
+    func openSocket(device: String) -> URLSessionWebSocketTask? {
+        guard let url = webSocketURL(device: device) else { return nil }
+        var req = URLRequest(url: url)
+        if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        return Self.session.webSocketTask(with: req)
+    }
+    static func isWakeMessage(_ message: URLSessionWebSocketTask.Message) -> Bool {
+        let data: Data
+        switch message {
+        case .string(let s): data = Data(s.utf8)
+        case .data(let d): data = d
+        @unknown default: return false
+        }
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        return (obj["type"] as? String) == "wake"
+    }
+    func transferAttachments(at directory: URL, key: SymmetricKey, device: String? = nil) async throws -> [File] {
         let files = try JSONDecoder().decode(FileList.self, from: await send(["attachments"])).files
         var remaining = Dictionary(files.compactMap { f in f.name.map { ($0, f) } }, uniquingKeysWith: { a, _ in a })
         let local = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isRegularFileKey])
@@ -247,7 +275,7 @@ struct Relay {
                 _ = try await send(["attachments", name, String(i)], method: "PUT", body: chunk, json: false)
             }
             let meta = File(name: nil, chunks: chunks.count, size_bytes: bytes.count, sha256: digest)
-            _ = try await send(["attachments", name, "meta"], method: "PUT", body: JSONEncoder().encode(meta))
+            _ = try await send(["attachments", name, "meta"], method: "PUT", body: JSONEncoder().encode(meta), device: device)
             synced.append(File(name: name, chunks: meta.chunks, size_bytes: meta.size_bytes, sha256: digest))
         }
         for (name, meta) in remaining where WireCrypto.validName(name) {
@@ -284,7 +312,7 @@ func runSync(db: Database, relay: Relay, key: SymmetricKey, device: String,
         if !r.has_more && dirty.isEmpty { break }
         if r.has_more && r.next_seq <= cursor { throw YEXError.message("Relay pagination stopped advancing.") }
     }
-    let attached = try await relay.transferAttachments(at: db.attachments, key: key)
+    let attached = try await relay.transferAttachments(at: db.attachments, key: key, device: device)
     try Task.checkCancellation()
     try db.transaction {
         for f in attached {

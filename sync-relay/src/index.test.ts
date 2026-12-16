@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { handleRequest } from "./index";
-import type { D1Database, D1PreparedStatement, D1Result, Env } from "./types";
+import { SyncHub, handleRequest } from "./index";
+import type { D1Database, D1PreparedStatement, D1Result, DurableObjectNamespace, DurableObjectState, Env, HibernatingWebSocket } from "./types";
 
 /** In-memory mock of the exact SQL statements the worker uses. */
 function makeD1(): D1Database {
@@ -295,5 +295,88 @@ describe("sync relay", () => {
     // chunk index out of range → 400
     res = await handleRequest(authed("/attachments/note.pdf/1001", { method: "PUT", body: c0 }), env);
     expect(res.status).toBe(400);
+  });
+
+  it("wakes SyncHub on accepted pushes and attachment meta, and skips sender device", async () => {
+    const sockets: Array<{ ws: HibernatingWebSocket; tags: string[]; sent: string[]; closed: boolean }> = [];
+    const state: DurableObjectState = {
+      acceptWebSocket(ws, tags = []) {
+        sockets.push({ ws, tags, sent: [], closed: false });
+      },
+      getWebSockets() {
+        return sockets.filter((s) => !s.closed).map((s) => s.ws);
+      },
+      getTags(ws) {
+        return sockets.find((s) => s.ws === ws)?.tags ?? [];
+      },
+    };
+    const makeSocket = (tag: string) => {
+      const entry = {
+        tags: [tag],
+        sent: [] as string[],
+        closed: false,
+        ws: {
+          send(m: string | ArrayBuffer | ArrayBufferView) {
+            entry.sent.push(String(m));
+          },
+          close() {
+            entry.closed = true;
+          },
+        },
+      };
+      sockets.push(entry);
+      return entry;
+    };
+    const pc = makeSocket("dev-pc");
+    const phone = makeSocket("dev-phone");
+    const hub = new SyncHub(state);
+    const ns: DurableObjectNamespace = {
+      idFromName: (name) => ({ toString: () => name }),
+      get: () => ({ fetch: (input, init) => hub.fetch(typeof input === "string" ? new Request(input, init) : input) }),
+    };
+    const env: Env = { DB: makeD1(), YEX_SYNC_TOKEN: TOKEN, SYNC_HUB: ns };
+
+    // /health advertises realtime: true when SYNC_HUB is bound
+    const health = await (await handleRequest(new Request("https://relay.test/health"), env)).json() as { realtime: boolean };
+    expect(health.realtime).toBe(true);
+
+    // /ws rejects unauthenticated or non-upgrade requests
+    expect((await handleRequest(new Request("https://relay.test/ws"), env)).status).toBe(401);
+    expect((await handleRequest(authed("/ws"), env)).status).toBe(426);
+
+    // Pull-only /sync does NOT wake anyone
+    await handleRequest(authed("/sync", {
+      method: "POST",
+      body: JSON.stringify({ device_id: "dev-pc", since_seq: 0, push: [] }),
+    }), env);
+    expect(pc.sent).toEqual([]);
+    expect(phone.sent).toEqual([]);
+
+    // Push from dev-pc wakes dev-phone only (not dev-pc)
+    await handleRequest(authed("/sync", {
+      method: "POST",
+      body: JSON.stringify({
+        device_id: "dev-pc",
+        since_seq: 0,
+        push: [{ entity: "task", id: "t1", updated_at: "2026-01-01T00:00:00Z", deleted: false, payload_b64: "abc" }],
+      }),
+    }), env);
+    expect(pc.sent).toEqual([]);
+    expect(phone.sent).toHaveLength(1);
+    expect(JSON.parse(phone.sent[0])).toEqual({ type: "wake", seq: 1, device_id: "dev-pc" });
+
+    // Attachment meta PUT from dev-phone wakes dev-pc only
+    const sha = "a".repeat(64);
+    await handleRequest(authed("/attachments/pic.png/meta", {
+      method: "PUT",
+      headers: { "X-Device-Id": "dev-phone" },
+      body: JSON.stringify({ chunks: 1, size_bytes: 10, sha256: sha }),
+    }), env);
+    expect(pc.sent).toHaveLength(1);
+    expect(phone.sent).toHaveLength(1);
+
+    // Ping/pong
+    hub.webSocketMessage(phone.ws, "ping");
+    expect(phone.sent[1]).toBe("pong");
   });
 });

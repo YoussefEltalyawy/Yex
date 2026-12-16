@@ -25,6 +25,8 @@ final class AppModel {
     @ObservationIgnored private var tables: [String: Table] = [:]
     @ObservationIgnored private var active = false
     @ObservationIgnored private var loop: Task<Void, Never>?
+    @ObservationIgnored private var socketLoop: Task<Void, Never>?
+    @ObservationIgnored private var realtimeConnected = false
     @ObservationIgnored private var cycle: Task<Void, Never>?
     @ObservationIgnored private var rerun = false
     @ObservationIgnored private var generation = 0
@@ -103,14 +105,72 @@ final class AppModel {
         loop?.cancel()
         if isActive {
             requestSync()
+            restartRealtime()
             scheduleReminders()
             loop = Task { [weak self] in
                 while !Task.isCancelled {
-                    do { try await Task.sleep(for: .seconds(15)) } catch { return }
+                    let wait = (self?.realtimeConnected == true) ? 60 : 15
+                    do { try await Task.sleep(for: .seconds(wait)) } catch { return }
                     self?.requestSync()
                 }
             }
-        } else { cancelCycle() }
+        } else {
+            stopRealtime()
+            cancelCycle()
+        }
+    }
+    private func stopRealtime() {
+        socketLoop?.cancel()
+        socketLoop = nil
+        realtimeConnected = false
+    }
+    private func restartRealtime() {
+        stopRealtime()
+        guard active, enabled, paired else { return }
+        let url = relayURL, device = deviceID
+        socketLoop = Task { [weak self] in
+            var backoff = 1
+            var dropped = false
+            while !Task.isCancelled {
+                guard let self, self.active, self.enabled, self.paired else { return }
+                guard let pairing = try? Vault.load(url: url),
+                      let base = try? Pairing.relayURL(pairing.url),
+                      let ws = Relay(base: base, token: pairing.token).openSocket(device: device) else {
+                    return
+                }
+                ws.resume()
+                let pingTask = Task {
+                    while !Task.isCancelled {
+                        do {
+                            try await Task.sleep(for: .seconds(30))
+                            try await ws.send(.string("ping"))
+                        } catch { return }
+                    }
+                }
+                do {
+                    try await ws.send(.string("ping"))
+                    self.realtimeConnected = true
+                    backoff = 1
+                    if dropped {
+                        dropped = false
+                        self.requestSync()
+                    }
+                    while !Task.isCancelled {
+                        let msg = try await ws.receive()
+                        if Relay.isWakeMessage(msg) { self.requestSync() }
+                    }
+                } catch {
+                    // Socket closed or relay doesn't support /ws yet; retry with backoff.
+                }
+                pingTask.cancel()
+                ws.cancel(with: .goingAway, reason: nil)
+                self.realtimeConnected = false
+                dropped = true
+                if Task.isCancelled { return }
+                do { try await Task.sleep(for: .seconds(backoff)) } catch { return }
+                backoff = min(15, backoff * 2)
+            }
+        }
     }
     private func cancelCycle() {
         generation += 1
@@ -166,6 +226,7 @@ final class AppModel {
             enabled = true
             syncStatus = "Paired"
             requestSync()
+            restartRealtime()
             return true
         } catch {
             self.error = "Pairing failed. Check the desktop pairing JSON, relay URL and encryption key."
@@ -176,8 +237,8 @@ final class AppModel {
         do {
             try db.setConfig("enabled", on ? "1" : "0")
             enabled = on
-            if on { requestSync() }
-            else { cancelCycle(); syncStatus = "Sync off" }
+            if on { requestSync(); restartRealtime() }
+            else { stopRealtime(); cancelCycle(); syncStatus = "Sync off" }
         } catch { self.error = error.localizedDescription }
     }
     func updateRelay(_ text: String) -> Bool {
@@ -189,6 +250,7 @@ final class AppModel {
                 try db.resetSync()
                 relayURL = url
                 requestSync()
+                restartRealtime()
             }
             return true
         } catch { self.error = error.localizedDescription; return false }
@@ -204,6 +266,7 @@ final class AppModel {
         do { try db.resetSync(); requestSync() } catch { self.error = error.localizedDescription }
     }
     func unpair() {
+        stopRealtime()
         cancelCycle()
         do {
             try Vault.remove()
