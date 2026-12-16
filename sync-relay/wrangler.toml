@@ -10,5 +10,14 @@ binding = "DB"
 database_name = "yex-sync-db"
 database_id = "REPLACE_WITH_D1_DATABASE_ID"
 
+# WebSocket wake-up hub (Cloudflare Durable Object with WebSocket hibernation).
+[[durable_objects.bindings]]
+name = "SYNC_HUB"
+class_name = "SyncHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SyncHub"]
+
 # Set the shared bearer token with:
 #   npx wrangler secret put YEX_SYNC_TOKEN

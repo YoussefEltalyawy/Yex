@@ -1,5 +1,12 @@
-/** YEX sync relay — encrypted-blob relay on Cloudflare Workers + D1. */
-import type { Env } from "./types";
+/** YEX sync relay — encrypted-blob relay on Cloudflare Workers + D1 + Durable Objects. */
+import type { DurableObjectState, Env, HibernatingWebSocket } from "./types";
+
+declare const WebSocketPair: {
+  new (): { 0: HibernatingWebSocket; 1: HibernatingWebSocket };
+};
+declare const WebSocketRequestResponsePair:
+  | { new (request: string, response: string): unknown }
+  | undefined;
 
 const NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/;
 const MAX_CHUNK_BYTES = 900_000;
@@ -135,6 +142,10 @@ async function handleSync(request: Request, env: Env): Promise<Response> {
       payload_b64: r.payload_b64,
     }));
 
+  if (accepted > 0) {
+    await notifyHub(env, deviceId, nextSeq);
+  }
+
   return json({
     server_time: new Date().toISOString(),
     accepted,
@@ -187,6 +198,7 @@ async function handleAttachments(request: Request, env: Env, url: URL): Promise<
          chunks = excluded.chunks, size_bytes = excluded.size_bytes,
          sha256 = excluded.sha256, created_at = excluded.created_at`,
     ).bind(name, body.chunks, body.size_bytes, body.sha256, new Date().toISOString()).run();
+    await notifyHub(env, request.headers.get("X-Device-Id") ?? "", 0);
     return json({ ok: true });
   }
 
@@ -227,14 +239,123 @@ async function handleAttachments(request: Request, env: Env, url: URL): Promise<
   return json({ error: "method not allowed" }, 405);
 }
 
+async function notifyHub(env: Env, deviceId: string, seq: number): Promise<void> {
+  if (!env.SYNC_HUB) return;
+  try {
+    const stub = env.SYNC_HUB.get(env.SYNC_HUB.idFromName("default"));
+    await stub.fetch("https://hub/notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ device_id: deviceId, seq }),
+    });
+  } catch {
+    // Best-effort wake; clients still converge via fallback poll.
+  }
+}
+
+export class SyncHub {
+  private ctx: DurableObjectState;
+
+  constructor(ctx: DurableObjectState) {
+    this.ctx = ctx;
+    if (typeof WebSocketRequestResponsePair !== "undefined" && ctx.setWebSocketAutoResponse) {
+      ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    }
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname === "/notify" && request.method === "POST") {
+      let body: { device_id?: unknown; seq?: unknown } = {};
+      try {
+        body = await request.json();
+      } catch {
+        return json({ error: "invalid JSON body" }, 400);
+      }
+      const sender = typeof body.device_id === "string" ? body.device_id : "";
+      const seq = typeof body.seq === "number" ? body.seq : 0;
+      const msg = JSON.stringify({ type: "wake", seq, device_id: sender });
+      let notified = 0;
+      for (const ws of this.ctx.getWebSockets()) {
+        const tags = this.ctx.getTags ? this.ctx.getTags(ws) : [];
+        if (sender && tags.includes(sender)) continue;
+        try {
+          ws.send(msg);
+          notified++;
+        } catch {
+          try {
+            ws.close(1011, "send failed");
+          } catch {
+            // already closed
+          }
+        }
+      }
+      return json({ ok: true, notified });
+    }
+
+    if (url.pathname === "/ws" && request.method === "GET") {
+      if ((request.headers.get("Upgrade") ?? "").toLowerCase() !== "websocket") {
+        return json({ error: "expected Upgrade: websocket" }, 426);
+      }
+      const deviceId = (url.searchParams.get("device_id") ?? "").trim().slice(0, 128);
+      const pair = new WebSocketPair();
+      const client = pair[0];
+      const server = pair[1];
+      this.ctx.acceptWebSocket(server, deviceId ? [deviceId] : []);
+      return new Response(null, { status: 101, webSocket: client } as ResponseInit);
+    }
+
+    return json({ error: "not found" }, 404);
+  }
+
+  webSocketMessage(ws: HibernatingWebSocket, message: string | ArrayBuffer): void {
+    if (message === "ping") {
+      try {
+        ws.send("pong");
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  webSocketClose(ws: HibernatingWebSocket, code: number, reason: string): void {
+    try {
+      ws.close(code, reason);
+    } catch {
+      // ignore
+    }
+  }
+
+  webSocketError(ws: HibernatingWebSocket): void {
+    try {
+      ws.close(1011, "error");
+    } catch {
+      // ignore
+    }
+  }
+}
+
 export async function handleRequest(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname === "/health" && request.method === "GET") {
-    return json({ ok: true, version: 1, server_time: new Date().toISOString() });
+    return json({
+      ok: true,
+      version: 1,
+      realtime: Boolean(env.SYNC_HUB),
+      server_time: new Date().toISOString(),
+    });
   }
   const authError = checkAuth(request, env);
   if (authError) return authError;
 
+  if (url.pathname === "/ws" && request.method === "GET") {
+    if (!env.SYNC_HUB) return json({ error: "realtime sync not configured" }, 501);
+    if ((request.headers.get("Upgrade") ?? "").toLowerCase() !== "websocket") {
+      return json({ error: "expected Upgrade: websocket" }, 426);
+    }
+    const stub = env.SYNC_HUB.get(env.SYNC_HUB.idFromName("default"));
+    return stub.fetch(request);
+  }
   if (url.pathname === "/sync" && request.method === "POST") {
     return handleSync(request, env);
   }

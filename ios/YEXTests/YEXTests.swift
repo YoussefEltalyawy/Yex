@@ -242,3 +242,13 @@ final class MarkdownTableTests: XCTestCase {
         XCTAssertEqual(blocks.last, .paragraph("| not a table"))
     }
 }
+
+final class RealtimeSyncTests: XCTestCase {
+    func testWebSocketURLAndWakeParsing() {
+        let relay = Relay(base: URL(string: "https://sync.example.com")!, token: "tok")
+        XCTAssertEqual(relay.webSocketURL(device: "dev-1")?.absoluteString, "wss://sync.example.com/ws?device_id=dev-1")
+        XCTAssertTrue(Relay.isWakeMessage(.string(#"{"type":"wake","seq":4,"device_id":"pc"}"#)))
+        XCTAssertFalse(Relay.isWakeMessage(.string("pong")))
+        XCTAssertFalse(Relay.isWakeMessage(.string(#"{"type":"other"}"#)))
+    }
+}
