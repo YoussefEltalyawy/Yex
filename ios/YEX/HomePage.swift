@@ -1,21 +1,5 @@
 import SwiftUI
 
-let defaultExamDate = "2027-06-05"
-let defaultStartDate = "2026-09-26"
-let countdownLines = [
-    "Do it for future you.",
-    "Do it for younger you.",
-    "Do it for your mom.",
-    "Do it for your dad.",
-    "It's always darkest before dawn.",
-    "Per aspera ad astra.",
-    "One page at a time.",
-    "The pain of discipline, or the pain of regret.",
-    "Nobody is coming. It's on you — and you can.",
-    "Someday, these will be the good old days.",
-    "The dawn is already on its way.",
-]
-
 struct HomePage: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router

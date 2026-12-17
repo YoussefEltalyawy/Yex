@@ -89,6 +89,8 @@ struct RootView: View {
         #endif
         .preferredColorScheme(appearance == "Dark" ? .dark : appearance == "Light" ? .light : nil)
         .onChange(of: phase, initial: true) { _, phase in model.scene(phase == .active) }
+        .onChange(of: palette) { WidgetBridge.schedule(model) }
+        .onOpenURL(perform: open)
         .task {
             UNUserNotificationCenter.current().delegate = Reminders.delegate
             Feedback.prepare()
@@ -103,6 +105,23 @@ struct RootView: View {
             model.seedDemoIfRequested()
             debugRoute()
             #endif
+        }
+    }
+    /// Widget deep links: yex://home, yex://tasks, yex://exams, yex://review.
+    private func open(_ url: URL) {
+        guard url.scheme == "yex" else { return }
+        router.review = nil
+        switch url.host() {
+        case "tasks", "exams":
+            router.plan = url.host() == "exams" ? "Exams" : "Tasks"
+            router.paths[.plan] = []
+            router.tab = .plan
+        case "review":
+            router.tab = .home
+            if !model.dueReviews.isEmpty { router.review = .due }
+        default:
+            router.paths[.home] = []
+            router.tab = .home
         }
     }
     @ViewBuilder private func screen(_ tab: AppTab) -> some View {

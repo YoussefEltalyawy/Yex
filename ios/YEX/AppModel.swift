@@ -63,19 +63,22 @@ final class AppModel {
     func reloadAll() throws { try reload(Set(db.entities.map(\.name) + ["kv"])) }
     /// Re-reads only the given tables ("kv" = settings) and skips unchanged ones.
     func reload(_ names: Set<String>) throws {
+        var widgetData = false
         for name in names {
             if name == "kv" {
                 let next = try Dictionary(uniqueKeysWithValues: db.query("SELECT * FROM kv").map { ($0.text("key"), try Value.parse($0.text("value"))) })
-                if next != settings { settings = next }
+                if next != settings { settings = next; widgetData = true }
             } else if let table = tables[name] {
                 let next = try db.list(name)
                 if next != table.rows {
                     table.rows = next
                     revision &+= 1
                     if ["exam", "task", "mistake"].contains(name) { scheduleReminders() }
+                    if ["exam", "task", "mistake", "subject"].contains(name) { widgetData = true }
                 }
             }
         }
+        if widgetData { WidgetBridge.schedule(self) }
     }
     @discardableResult func perform(_ touched: Set<String>, _ work: () throws -> Void) -> Bool {
         do {
@@ -107,6 +110,7 @@ final class AppModel {
             requestSync()
             restartRealtime()
             scheduleReminders()
+            WidgetBridge.schedule(self)
             loop = Task { [weak self] in
                 while !Task.isCancelled {
                     let wait = (self?.realtimeConnected == true) ? 60 : 15
@@ -117,6 +121,7 @@ final class AppModel {
         } else {
             stopRealtime()
             cancelCycle()
+            WidgetBridge.publish(self)
         }
     }
     private func stopRealtime() {

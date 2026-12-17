@@ -10,6 +10,7 @@
 		02A1F094F4513135346DDB79 /* SourceSerif4-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 80E91D20F6A2D8892C14259C /* SourceSerif4-Bold.ttf */; };
 		05E2142AABBEE033D2C87968 /* Database.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D99FED88E9655EB662C911F /* Database.swift */; };
 		0D68B65C1AFFE8AE6AE7C0D4 /* Sync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65202F461EA6670552778DB0 /* Sync.swift */; };
+		0EBA3D4EB1B00EAB4F3385B8 /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EFB3905B2F31A67C66D1A44 /* WidgetViews.swift */; };
 		12EBE27BC7D2DB59B8C17631 /* StatsRangeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A935AC03126B35D36C099E /* StatsRangeUITests.swift */; };
 		14E4A9F01DE6A669B8E153E5 /* PerfTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B50EAA12324ECB2255DD0AF1 /* PerfTests.swift */; };
 		1C60FC3AFADA56899F74A4C4 /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1D2DCFECDACC234E4303BD1 /* Notifications.swift */; };
@@ -21,11 +22,19 @@
 		4A4138DBDD072AC05CEE1850 /* SettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C92475228751AEBE0D76AC1E /* SettingsPage.swift */; };
 		4C342CCF660E12A6C3F0E6E0 /* HomePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CAEC1C17F6D7E60B327562F /* HomePage.swift */; };
 		4D7AC29885B41E603E15AC67 /* SourceSerif4-Semibold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0B7C513C116ACE62D9862279 /* SourceSerif4-Semibold.ttf */; };
+		4DBC6AA518F9C585B74112C2 /* WidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98D2442E8180F3701F745DA6 /* WidgetData.swift */; };
+		5038CA0F865BE63BB0751EBC /* WidgetBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAA5720A7FB2C593DDED8647 /* WidgetBridge.swift */; };
 		508B27C42E5D6A3CB7AA29D3 /* SourceSerif4-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 21CFE759B9F00651655C2550 /* SourceSerif4-Regular.ttf */; };
 		64B97A60D54500A750386343 /* swish.wav in Resources */ = {isa = PBXBuildFile; fileRef = 521CA936DF14B5133825B8FC /* swish.wav */; };
+		6832DD4B07010850A1AEAF70 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 09E4293382BF519C1E85B23D /* SwiftUI.framework */; };
+		714CEE3AD7C1903C2CB2AFD5 /* Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EBC338F71FB5D8C0D3C498B /* Style.swift */; };
 		7224F41FC53FBCBED74D726E /* JournalPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92FE3D8028882CCFAD34C35D /* JournalPage.swift */; };
+		75546C2EB88FAD123EF8BE9D /* YEXWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A172AFC7D50133EA433ED84 /* YEXWidgets.swift */; };
 		76DB651CEEC09BCAD05F41FF /* schema.json in Resources */ = {isa = PBXBuildFile; fileRef = BF2F0519C0269181200C037F /* schema.json */; };
+		802D11684A6A501B2F6D28A4 /* SourceSerif4-It.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7C18529C1C15244FB3CE8C75 /* SourceSerif4-It.ttf */; };
+		80EA4937AEC09B3AA483E534 /* SourceSerif4-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 21CFE759B9F00651655C2550 /* SourceSerif4-Regular.ttf */; };
 		854DB0EE91B62D03FBF6DC57 /* Values.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FF8BC4B2E5F992B6091E3F2 /* Values.swift */; };
+		87ED7C7C397777645DE95426 /* SourceSerif4-Semibold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0B7C513C116ACE62D9862279 /* SourceSerif4-Semibold.ttf */; };
 		9837D1E35EF844511F049C9E /* PerfUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D127EE47B55D3AA910417FD3 /* PerfUITests.swift */; };
 		9C45E6D7789772CF8728C062 /* TasksPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83E4A97FC56E2F4AB0D922 /* TasksPage.swift */; };
 		9E294DF772B9D4D95A95B2BD /* Feedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = B357913631EF5347C96AA606 /* Feedback.swift */; };
@@ -33,14 +42,20 @@
 		AB097FB563A0ADFA2C2C3EAC /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F97E574EB1822062B009654E /* AppModel.swift */; };
 		AC016A072B1BD2AC37F21C63 /* DemoSeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7D15C0EC2050D4D4C0860CF /* DemoSeed.swift */; };
 		B0C4C9F9EA75E35A11833612 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BCFCD1ACD1DF00608DC711B /* Design.swift */; };
+		B30DAD4DEF3C2C187B6DA238 /* SourceSerif4-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 80E91D20F6A2D8892C14259C /* SourceSerif4-Bold.ttf */; };
 		B8F78EAC237FE905FEC02365 /* tick.wav in Resources */ = {isa = PBXBuildFile; fileRef = FFA063F75474FEAC2BF1C865 /* tick.wav */; };
 		C5FBB38C57A482994C81EB26 /* wrong.wav in Resources */ = {isa = PBXBuildFile; fileRef = C255361284311D20A7449BD0 /* wrong.wav */; };
+		C6B5241AE5050B23FC7DD7E3 /* Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EBC338F71FB5D8C0D3C498B /* Style.swift */; };
 		D5ECC3CA02D2BB9D621DFCB8 /* SourceSerif4-It.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7C18529C1C15244FB3CE8C75 /* SourceSerif4-It.ttf */; };
 		DB8620C429353618BF966BD3 /* YEXTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E863E9072507505AD4146A1 /* YEXTests.swift */; };
 		DE4B518070305F5E3D7DB2CC /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 228FE594908787F0C64B71FB /* Components.swift */; };
+		E664371DA5198873295C78C6 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 55B61E4496DB45D21CE869A8 /* WidgetKit.framework */; };
 		E9F44011A36EBE404753D007 /* chime.wav in Resources */ = {isa = PBXBuildFile; fileRef = 5B9119C637A2F51C1B73BA32 /* chime.wav */; };
+		EE744B306E9451A8E19B7B11 /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EFB3905B2F31A67C66D1A44 /* WidgetViews.swift */; };
 		F352C23FF5F4D04C8B083FBC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0B88F2E28AAD9F3738C3A187 /* Assets.xcassets */; };
+		F5B28BBD88DA3FA7D4791129 /* YEXWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 1A328492A66A4C51100AB0E5 /* YEXWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F955FD333F7F375B3EA30BD9 /* correct.wav in Resources */ = {isa = PBXBuildFile; fileRef = B791A94C0286E08093F9B378 /* correct.wav */; };
+		FAB1957AA6E76E3E4C9860FD /* WidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98D2442E8180F3701F745DA6 /* WidgetData.swift */; };
 		FB5DC978A5289F165CD74302 /* StudyPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A60BAA16F4EA59B26DF71589 /* StudyPage.swift */; };
 		FECE366880E5E388D59F9CA4 /* success.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7B35EF003DE16E61EC980258 /* success.wav */; };
 /* End PBXBuildFile section */
@@ -60,20 +75,47 @@
 			remoteGlobalIDString = 906FB9A12482E4E3ACAF8620;
 			remoteInfo = YEX;
 		};
+		B0A85C39445FEE78FDEC5361 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6A081B07A4B8AD2EB41FDE73 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3D62FA50AE5D53CF275C7B08;
+			remoteInfo = YEXWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		1C02D0F3684316BDAB93ACB7 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				F5B28BBD88DA3FA7D4791129 /* YEXWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		044C73FC655D6481EDC9F004 /* YEX.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = YEX.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		09E4293382BF519C1E85B23D /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		0B7C513C116ACE62D9862279 /* SourceSerif4-Semibold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "SourceSerif4-Semibold.ttf"; sourceTree = "<group>"; };
 		0B88F2E28AAD9F3738C3A187 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		0E83E4A97FC56E2F4AB0D922 /* TasksPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksPage.swift; sourceTree = "<group>"; };
 		134CA0EAA480014B211841DC /* YEXTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = YEXTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		18C809F81D84394204FC497A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		1A328492A66A4C51100AB0E5 /* YEXWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = YEXWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		1CAEC1C17F6D7E60B327562F /* HomePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomePage.swift; sourceTree = "<group>"; };
+		1FD84CD5711176902899EBF4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		21CFE759B9F00651655C2550 /* SourceSerif4-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "SourceSerif4-Regular.ttf"; sourceTree = "<group>"; };
 		228FE594908787F0C64B71FB /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		3A172AFC7D50133EA433ED84 /* YEXWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YEXWidgets.swift; sourceTree = "<group>"; };
+		4EFB3905B2F31A67C66D1A44 /* WidgetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetViews.swift; sourceTree = "<group>"; };
 		4F5EE8E394F35D6B6067D37F /* pop.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = pop.wav; sourceTree = "<group>"; };
 		521CA936DF14B5133825B8FC /* swish.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = swish.wav; sourceTree = "<group>"; };
+		55B61E4496DB45D21CE869A8 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		59A935AC03126B35D36C099E /* StatsRangeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsRangeUITests.swift; sourceTree = "<group>"; };
 		5B9119C637A2F51C1B73BA32 /* chime.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = chime.wav; sourceTree = "<group>"; };
 		5BCFCD1ACD1DF00608DC711B /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
@@ -83,11 +125,15 @@
 		72DD2FFE2DCDCADA12DCAB52 /* YEXApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YEXApp.swift; sourceTree = "<group>"; };
 		7B35EF003DE16E61EC980258 /* success.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = success.wav; sourceTree = "<group>"; };
 		7C18529C1C15244FB3CE8C75 /* SourceSerif4-It.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "SourceSerif4-It.ttf"; sourceTree = "<group>"; };
+		7EBC338F71FB5D8C0D3C498B /* Style.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Style.swift; sourceTree = "<group>"; };
 		80E91D20F6A2D8892C14259C /* SourceSerif4-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "SourceSerif4-Bold.ttf"; sourceTree = "<group>"; };
 		8740AD8BFACAF8CECDB32C5C /* HitchMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HitchMonitor.swift; sourceTree = "<group>"; };
+		8A874855F12BF79ADAD5AF86 /* YEXWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = YEXWidgets.entitlements; sourceTree = "<group>"; };
 		8D99FED88E9655EB662C911F /* Database.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Database.swift; sourceTree = "<group>"; };
 		92FE3D8028882CCFAD34C35D /* JournalPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalPage.swift; sourceTree = "<group>"; };
+		98D2442E8180F3701F745DA6 /* WidgetData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetData.swift; sourceTree = "<group>"; };
 		A60BAA16F4EA59B26DF71589 /* StudyPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyPage.swift; sourceTree = "<group>"; };
+		AAA5720A7FB2C593DDED8647 /* WidgetBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetBridge.swift; sourceTree = "<group>"; };
 		AC66E17BC639FC3F3BBD4868 /* YEXUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = YEXUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B1D2DCFECDACC234E4303BD1 /* Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifications.swift; sourceTree = "<group>"; };
 		B357913631EF5347C96AA606 /* Feedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Feedback.swift; sourceTree = "<group>"; };
@@ -101,6 +147,7 @@
 		D127EE47B55D3AA910417FD3 /* PerfUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerfUITests.swift; sourceTree = "<group>"; };
 		D34877404191D841B7C61CFF /* ExamsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExamsPage.swift; sourceTree = "<group>"; };
 		E742DEE808DFC5639D1FCDB4 /* libsqlite3.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libsqlite3.tbd; path = usr/lib/libsqlite3.tbd; sourceTree = SDKROOT; };
+		F6782D1CC4242A3AB0924DA5 /* YEX.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = YEX.entitlements; sourceTree = "<group>"; };
 		F97E574EB1822062B009654E /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		FFA063F75474FEAC2BF1C865 /* tick.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = tick.wav; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -111,6 +158,15 @@
 			buildActionMask = 2147483647;
 			files = (
 				3F95B7D622AB5BD7CB478C80 /* libsqlite3.tbd in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DF10D396276A87AD50CBE534 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E664371DA5198873295C78C6 /* WidgetKit.framework in Frameworks */,
+				6832DD4B07010850A1AEAF70 /* SwiftUI.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -139,6 +195,8 @@
 				65202F461EA6670552778DB0 /* Sync.swift */,
 				0E83E4A97FC56E2F4AB0D922 /* TasksPage.swift */,
 				6FF8BC4B2E5F992B6091E3F2 /* Values.swift */,
+				AAA5720A7FB2C593DDED8647 /* WidgetBridge.swift */,
+				F6782D1CC4242A3AB0924DA5 /* YEX.entitlements */,
 				72DD2FFE2DCDCADA12DCAB52 /* YEXApp.swift */,
 				8841356AF8E3BB86907D5752 /* Fonts */,
 				7915AD9498CBAB58C0D71ACC /* Sounds */,
@@ -155,12 +213,33 @@
 			path = ../src/lib;
 			sourceTree = "<group>";
 		};
+		351244145FDED21509AC9FB6 /* YEXWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				1FD84CD5711176902899EBF4 /* Info.plist */,
+				8A874855F12BF79ADAD5AF86 /* YEXWidgets.entitlements */,
+				3A172AFC7D50133EA433ED84 /* YEXWidgets.swift */,
+			);
+			path = YEXWidgets;
+			sourceTree = "<group>";
+		};
+		53AFB36E5375518836EBF037 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				7EBC338F71FB5D8C0D3C498B /* Style.swift */,
+				98D2442E8180F3701F745DA6 /* WidgetData.swift */,
+				4EFB3905B2F31A67C66D1A44 /* WidgetViews.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		573EA53E1F99829131DDA3D9 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				044C73FC655D6481EDC9F004 /* YEX.app */,
 				134CA0EAA480014B211841DC /* YEXTests.xctest */,
 				AC66E17BC639FC3F3BBD4868 /* YEXUITests.xctest */,
+				1A328492A66A4C51100AB0E5 /* YEXWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -194,9 +273,11 @@
 			isa = PBXGroup;
 			children = (
 				26FA5AEC3B5708F14E27BDE9 /* lib */,
+				53AFB36E5375518836EBF037 /* Shared */,
 				0E001BFEE1C3543DB6905C16 /* YEX */,
 				FC538F8FF9065854CAB64F50 /* YEXTests */,
 				8C7FEE84EE1B7C1B7C8368F0 /* YEXUITests */,
+				351244145FDED21509AC9FB6 /* YEXWidgets */,
 				F19F1694DA6BDA311CA882BC /* Frameworks */,
 				573EA53E1F99829131DDA3D9 /* Products */,
 			);
@@ -215,6 +296,8 @@
 			isa = PBXGroup;
 			children = (
 				E742DEE808DFC5639D1FCDB4 /* libsqlite3.tbd */,
+				09E4293382BF519C1E85B23D /* SwiftUI.framework */,
+				55B61E4496DB45D21CE869A8 /* WidgetKit.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -249,6 +332,25 @@
 			productReference = AC66E17BC639FC3F3BBD4868 /* YEXUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		3D62FA50AE5D53CF275C7B08 /* YEXWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8C76D1A93DDAD456058DF624 /* Build configuration list for PBXNativeTarget "YEXWidgets" */;
+			buildPhases = (
+				EACDAC3ECE9517689B7FEEF0 /* Sources */,
+				88D08EDC886FFB8602A18A75 /* Resources */,
+				DF10D396276A87AD50CBE534 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = YEXWidgets;
+			packageProductDependencies = (
+			);
+			productName = YEXWidgets;
+			productReference = 1A328492A66A4C51100AB0E5 /* YEXWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		906FB9A12482E4E3ACAF8620 /* YEX */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 66990CF0527E4E551780721E /* Build configuration list for PBXNativeTarget "YEX" */;
@@ -256,10 +358,12 @@
 				6A2988E27DC3D022E616129E /* Sources */,
 				12422BF0E9E75AF5FC1FB6BE /* Resources */,
 				56204CECBCEA0C72C0E7BC77 /* Frameworks */,
+				1C02D0F3684316BDAB93ACB7 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				397AF8511771170533C52D26 /* PBXTargetDependency */,
 			);
 			name = YEX;
 			packageProductDependencies = (
@@ -299,6 +403,9 @@
 						DevelopmentTeam = "";
 						TestTargetID = 906FB9A12482E4E3ACAF8620;
 					};
+					3D62FA50AE5D53CF275C7B08 = {
+						DevelopmentTeam = "";
+					};
 					906FB9A12482E4E3ACAF8620 = {
 						DevelopmentTeam = "";
 					};
@@ -322,6 +429,7 @@
 			projectRoot = "";
 			targets = (
 				906FB9A12482E4E3ACAF8620 /* YEX */,
+				3D62FA50AE5D53CF275C7B08 /* YEXWidgets */,
 				F88C53D3A6C249288B80B41A /* YEXTests */,
 				0465279F28100527A8BCF1C9 /* YEXUITests */,
 			);
@@ -349,6 +457,17 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		88D08EDC886FFB8602A18A75 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B30DAD4DEF3C2C187B6DA238 /* SourceSerif4-Bold.ttf in Resources */,
+				802D11684A6A501B2F6D28A4 /* SourceSerif4-It.ttf in Resources */,
+				80EA4937AEC09B3AA483E534 /* SourceSerif4-Regular.ttf in Resources */,
+				87ED7C7C397777645DE95426 /* SourceSerif4-Semibold.ttf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -370,9 +489,13 @@
 				4A4138DBDD072AC05CEE1850 /* SettingsPage.swift in Sources */,
 				23355883555E4691E6CB2E6E /* StatsPage.swift in Sources */,
 				FB5DC978A5289F165CD74302 /* StudyPage.swift in Sources */,
+				C6B5241AE5050B23FC7DD7E3 /* Style.swift in Sources */,
 				0D68B65C1AFFE8AE6AE7C0D4 /* Sync.swift in Sources */,
 				9C45E6D7789772CF8728C062 /* TasksPage.swift in Sources */,
 				854DB0EE91B62D03FBF6DC57 /* Values.swift in Sources */,
+				5038CA0F865BE63BB0751EBC /* WidgetBridge.swift in Sources */,
+				FAB1957AA6E76E3E4C9860FD /* WidgetData.swift in Sources */,
+				EE744B306E9451A8E19B7B11 /* WidgetViews.swift in Sources */,
 				3371C0C0B199EC82B6799287 /* YEXApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -383,6 +506,17 @@
 			files = (
 				14E4A9F01DE6A669B8E153E5 /* PerfTests.swift in Sources */,
 				DB8620C429353618BF966BD3 /* YEXTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EACDAC3ECE9517689B7FEEF0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				714CEE3AD7C1903C2CB2AFD5 /* Style.swift in Sources */,
+				4DBC6AA518F9C585B74112C2 /* WidgetData.swift in Sources */,
+				0EBA3D4EB1B00EAB4F3385B8 /* WidgetViews.swift in Sources */,
+				75546C2EB88FAD123EF8BE9D /* YEXWidgets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -398,6 +532,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		397AF8511771170533C52D26 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3D62FA50AE5D53CF275C7B08 /* YEXWidgets */;
+			targetProxy = B0A85C39445FEE78FDEC5361 /* PBXContainerItemProxy */;
+		};
 		42DD28D0182B28FD582A2E46 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 906FB9A12482E4E3ACAF8620 /* YEX */;
@@ -464,7 +603,7 @@
 				"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = YES;
 				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -478,7 +617,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.2.2;
+				MARKETING_VERSION = 1.3.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -526,7 +665,7 @@
 				"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = YES;
 				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -546,7 +685,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.2.2;
+				MARKETING_VERSION = 1.3.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -562,6 +701,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = YEX/YEX.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_FILE = YEX/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -578,6 +718,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = YEX/YEX.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_FILE = YEX/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -585,6 +726,22 @@
 					"@executable_path/Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = app.yex.companion;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5FBFC9BEE196C696BE155ED6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = YEXWidgets/YEXWidgets.entitlements;
+				INFOPLIST_FILE = YEXWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.yex.companion.widgets;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -638,6 +795,22 @@
 			};
 			name = Release;
 		};
+		D712217A63CA749F7952922D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = YEXWidgets/YEXWidgets.entitlements;
+				INFOPLIST_FILE = YEXWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.yex.companion.widgets;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -646,6 +819,15 @@
 			buildConfigurations = (
 				370152F83E1FCFF2231B7024 /* Debug */,
 				36AECB5405417BEB7A8C9B8C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8C76D1A93DDAD456058DF624 /* Build configuration list for PBXNativeTarget "YEXWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5FBFC9BEE196C696BE155ED6 /* Debug */,
+				D712217A63CA749F7952922D /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

@@ -1,5 +1,7 @@
 import CryptoKit
 import XCTest
+import SwiftUI
+import WidgetKit
 @testable import YEX
 
 final class CryptoTests: XCTestCase {
@@ -257,6 +259,95 @@ final class FontTests: XCTestCase {
     func testSourceSerif4FontsAreRegistered() {
         for name in ["SourceSerif4-Regular", "SourceSerif4-Semibold", "SourceSerif4-Bold", "SourceSerif4-It"] {
             XCTAssertNotNil(UIFont(name: name, size: 20), "Missing bundled font \(name)")
+        }
+    }
+}
+
+@MainActor
+final class WidgetTests: XCTestCase {
+    func testSnapshotFromModelMatchesHome() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let model = try AppModel(db: Database(directory: dir))
+        let now = Date()
+        let today = Dates.day(now), yesterday = Dates.day(Dates.add(-1, to: now)), tomorrow = Dates.day(Dates.add(1, to: now))
+        XCTAssertTrue(model.save("subject", nil, ["name": .text("Physics"), "color": .text("sky")]))
+        let subject = model.records("subject")[0].id
+        XCTAssertTrue(model.save("task", nil, ["title": .text("Overdue"), "due_date": .text(yesterday), "subject_id": .text(subject)]))
+        XCTAssertTrue(model.save("task", nil, ["title": .text("مراجعة"), "due_date": .text(today)]))
+        XCTAssertTrue(model.save("task", nil, ["title": .text("Tomorrow"), "due_date": .text(tomorrow)]))
+        XCTAssertTrue(model.save("task", nil, ["title": .text("No date")]))
+        XCTAssertTrue(model.save("exam", nil, ["title": .text("Later"), "date": .text(Dates.day(Dates.add(5, to: now)))]))
+        XCTAssertTrue(model.save("exam", nil, ["title": .text("Soon"), "date": .text(tomorrow), "subject_id": .text(subject)]))
+        XCTAssertTrue(model.save("exam", nil, ["title": .text("Past"), "date": .text(yesterday)]))
+        XCTAssertTrue(model.save("chapter", nil, ["name": .text("Waves"), "subject_id": .text(subject)]))
+        XCTAssertTrue(model.save("lesson", nil, ["name": .text("Doppler"), "chapter_id": .text(model.records("chapter")[0].id)]))
+        let lesson = model.records("lesson")[0].id
+        XCTAssertTrue(model.save("mistake", nil, ["question": .text("Due"), "lesson_id": .text(lesson), "next_review_at": .text(today)]))
+        XCTAssertTrue(model.save("mistake", nil, ["question": .text("Later"), "lesson_id": .text(lesson), "next_review_at": .text(tomorrow)]))
+        model.setting("thanaweya.exam_date", .text(Dates.day(Dates.add(100, to: now))))
+
+        let s = WidgetSnapshot(model: model, now: now)
+        XCTAssertEqual(Set(s.tasks(on: today).map(\.title)), ["Overdue", "مراجعة"])
+        XCTAssertEqual(s.tasks(on: tomorrow).count, 3)
+        XCTAssertEqual(s.tasks.first { $0.title == "Overdue" }?.subject, "Physics")
+        XCTAssertEqual(s.exams(from: today).map(\.title), ["Soon", "Later"])
+        XCTAssertEqual(s.exams.first?.color, "sky")
+        XCTAssertEqual(s.reviewsDue(on: today), model.dueReviews.count)
+        XCTAssertEqual(s.reviewsDue(on: tomorrow), 2)
+        XCTAssertEqual(s.countdown(at: now).daysLeft, 100)
+        XCTAssertEqual(s.countdown(at: Dates.add(1, to: now)).daysLeft, 99)
+
+        let dir2 = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir2, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir2) }
+        XCTAssertTrue(s.save(to: dir2))
+        XCTAssertEqual(WidgetSnapshot.load(from: dir2), s)
+    }
+
+    func testCountdownAfterExamIsOver() {
+        var s = WidgetSnapshot()
+        s.examDate = "2020-01-01"
+        s.startDate = "2019-09-01"
+        let c = s.countdown(at: Date())
+        XCTAssertTrue(c.over)
+        XCTAssertEqual(c.progress, 1)
+    }
+
+    /// Renders every widget size to PNGs when TEST_RUNNER_YEX_WIDGET_SHOTS is set (visual check only).
+    func testRenderWidgets() throws {
+        guard let out = ProcessInfo.processInfo.environment["YEX_WIDGET_SHOTS"] else { throw XCTSkip("Set YEX_WIDGET_SHOTS to render widgets") }
+        let sizes: [WidgetFamily: CGSize] = [.systemSmall: CGSize(width: 170, height: 170), .systemMedium: CGSize(width: 364, height: 170),
+                                             .systemLarge: CGSize(width: 364, height: 382), .accessoryCircular: CGSize(width: 76, height: 76),
+                                             .accessoryRectangular: CGSize(width: 172, height: 76), .accessoryInline: CGSize(width: 257, height: 26)]
+        let now = Date()
+        var snapshot = WidgetSnapshot.sample(now: now)
+        snapshot.examDate = Dates.day(Dates.add(170, to: now))
+        snapshot.startDate = Dates.day(Dates.add(-80, to: now))
+        try FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+        for scheme in [ColorScheme.light, .dark] {
+            for kind in YEXKind.allCases {
+                for family in kind.families {
+                    for data in [snapshot, nil] as [WidgetSnapshot?] {
+                        if data == nil && (scheme == .dark || family.isAccessory) { continue }
+                        let entry = YEXEntry(date: now, snapshot: data)
+                        let size = sizes[family]!
+                        let view = ZStack {
+                            if family.isAccessory { Color(white: 0.22) }
+                            YEXWidgetBackground(kind: kind, family: family, entry: entry)
+                            YEXWidgetView(kind: kind, family: family, entry: entry).padding(family.isAccessory ? 0 : 16)
+                        }
+                        .frame(width: size.width, height: size.height)
+                        .clipShape(RoundedRectangle(cornerRadius: family.isAccessory ? 12 : 22, style: .continuous))
+                        .environment(\.colorScheme, family.isAccessory ? .dark : scheme)
+                        .foregroundStyle(family.isAccessory ? Color.white : Color.primary)
+                        let renderer = ImageRenderer(content: view)
+                        renderer.scale = 3
+                        let name = "\(kind.rawValue)-\(family)-\(scheme == .dark ? "dark" : "light")\(data == nil ? "-empty" : "").png"
+                        try XCTUnwrap(renderer.uiImage?.pngData()).write(to: URL(fileURLWithPath: out).appendingPathComponent(name))
+                    }
+                }
+            }
         }
     }
 }

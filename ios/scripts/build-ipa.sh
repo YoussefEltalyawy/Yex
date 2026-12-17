@@ -10,6 +10,10 @@ xcodebuild -project YEX.xcodeproj -scheme YEX -configuration Release -sdk iphone
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 3
 APP="$BUILD/dd/Build/Products/Release-iphoneos/YEX.app"
 [ -x "$APP/YEX" ] || { echo "YEX.app was not produced" >&2; exit 1; }
+# No certificate: ad-hoc signatures only carry the App Group entitlement so SideStore
+# can create the group shared by the app and its widgets when it re-signs.
+codesign -f -s - --entitlements YEXWidgets/YEXWidgets.entitlements "$APP/PlugIns/YEXWidgets.appex"
+codesign -f -s - --entitlements YEX/YEX.entitlements "$APP"
 VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Info.plist")
 BUILD_NUMBER=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$APP/Info.plist")
 IPA="YEX-$VERSION-unsigned.ipa"
