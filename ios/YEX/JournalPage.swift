@@ -44,7 +44,7 @@ struct CalendarStrip: View {
                         Button { withAnimation(.spring(response: 0.3)) { selection = d } } label: {
                             VStack(spacing: 4) {
                                 Text(date.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "en_US_POSIX")))).font(.caption2.weight(.medium)).foregroundStyle(sel ? theme.canvas.opacity(0.8) : theme.muted)
-                                Text(date.formatted(.dateTime.day().locale(Locale(identifier: "en_US_POSIX")))).font(.system(.headline, design: .serif)).monospacedDigit()
+                                Text(date.formatted(.dateTime.day().locale(Locale(identifier: "en_US_POSIX")))).font(.yexSerif(.headline, weight: .semibold)).monospacedDigit()
                                 HStack(spacing: 3) {
                                     Circle().fill(entries.contains(d) ? theme.tint("butter") : .clear).frame(width: 5, height: 5)
                                     Circle().fill(activity.contains(d) ? theme.tint("mint") : .clear).frame(width: 5, height: 5)
@@ -86,7 +86,7 @@ struct DayPage: View {
                     .buttonStyle(.plain).accessibilityLabel(pinned ? "Unstar" : "Star")
                     .sensoryFeedback(.selection, trigger: pinned)
             }
-            TextField("Headline for the day", text: $title, axis: .vertical).font(.system(.title2, design: .serif).weight(.semibold))
+            TextField("Headline for the day", text: $title, axis: .vertical).font(.yexSerif(.title2, weight: .semibold))
                 .textDirection(title)
                 .onSubmit(persist)
             Text("MOOD").font(.caption2.weight(.bold)).tracking(1.5).foregroundStyle(theme.muted)
@@ -230,7 +230,7 @@ struct JourneyTimeline: View {
                             if let m = moods.first(where: { $0.0 == e["mood"] }) { Image(systemName: m.1).foregroundStyle(theme.muted) }
                             if e.data.int("energy") > 0 { Text(String(repeating: "•", count: e.data.int("energy"))).foregroundStyle(theme.tint("butter")) }
                         }
-                        if !e["title"].isEmpty { RowText(value: e["title"]).font(.system(.headline, design: .serif)) }
+                        if !e["title"].isEmpty { RowText(value: e["title"]).font(.yexSerif(.headline, weight: .semibold)) }
                         if !e["highlight"].isEmpty { RowText(value: e["highlight"]).font(.subheadline).foregroundStyle(theme.muted) }
                         if !e["content"].isEmpty { RowText(value: e["content"].replacingOccurrences(of: #"!\[[^\]]*\]\([^)]*\)"#, with: "", options: .regularExpression)).font(.caption).foregroundStyle(theme.muted).lineLimit(3) }
                     }

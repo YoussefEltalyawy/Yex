@@ -252,3 +252,11 @@ final class RealtimeSyncTests: XCTestCase {
         XCTAssertFalse(Relay.isWakeMessage(.string(#"{"type":"other"}"#)))
     }
 }
+
+final class FontTests: XCTestCase {
+    func testSourceSerif4FontsAreRegistered() {
+        for name in ["SourceSerif4-Regular", "SourceSerif4-Semibold", "SourceSerif4-Bold", "SourceSerif4-It"] {
+            XCTAssertNotNil(UIFont(name: name, size: 20), "Missing bundled font \(name)")
+        }
+    }
+}

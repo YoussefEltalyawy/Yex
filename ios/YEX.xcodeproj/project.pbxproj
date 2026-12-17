@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		02A1F094F4513135346DDB79 /* SourceSerif4-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 80E91D20F6A2D8892C14259C /* SourceSerif4-Bold.ttf */; };
 		05E2142AABBEE033D2C87968 /* Database.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D99FED88E9655EB662C911F /* Database.swift */; };
 		0D68B65C1AFFE8AE6AE7C0D4 /* Sync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65202F461EA6670552778DB0 /* Sync.swift */; };
 		12EBE27BC7D2DB59B8C17631 /* StatsRangeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A935AC03126B35D36C099E /* StatsRangeUITests.swift */; };
@@ -19,6 +20,8 @@
 		3F95B7D622AB5BD7CB478C80 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = E742DEE808DFC5639D1FCDB4 /* libsqlite3.tbd */; };
 		4A4138DBDD072AC05CEE1850 /* SettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C92475228751AEBE0D76AC1E /* SettingsPage.swift */; };
 		4C342CCF660E12A6C3F0E6E0 /* HomePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CAEC1C17F6D7E60B327562F /* HomePage.swift */; };
+		4D7AC29885B41E603E15AC67 /* SourceSerif4-Semibold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0B7C513C116ACE62D9862279 /* SourceSerif4-Semibold.ttf */; };
+		508B27C42E5D6A3CB7AA29D3 /* SourceSerif4-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 21CFE759B9F00651655C2550 /* SourceSerif4-Regular.ttf */; };
 		64B97A60D54500A750386343 /* swish.wav in Resources */ = {isa = PBXBuildFile; fileRef = 521CA936DF14B5133825B8FC /* swish.wav */; };
 		7224F41FC53FBCBED74D726E /* JournalPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92FE3D8028882CCFAD34C35D /* JournalPage.swift */; };
 		76DB651CEEC09BCAD05F41FF /* schema.json in Resources */ = {isa = PBXBuildFile; fileRef = BF2F0519C0269181200C037F /* schema.json */; };
@@ -32,6 +35,7 @@
 		B0C4C9F9EA75E35A11833612 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BCFCD1ACD1DF00608DC711B /* Design.swift */; };
 		B8F78EAC237FE905FEC02365 /* tick.wav in Resources */ = {isa = PBXBuildFile; fileRef = FFA063F75474FEAC2BF1C865 /* tick.wav */; };
 		C5FBB38C57A482994C81EB26 /* wrong.wav in Resources */ = {isa = PBXBuildFile; fileRef = C255361284311D20A7449BD0 /* wrong.wav */; };
+		D5ECC3CA02D2BB9D621DFCB8 /* SourceSerif4-It.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7C18529C1C15244FB3CE8C75 /* SourceSerif4-It.ttf */; };
 		DB8620C429353618BF966BD3 /* YEXTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E863E9072507505AD4146A1 /* YEXTests.swift */; };
 		DE4B518070305F5E3D7DB2CC /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 228FE594908787F0C64B71FB /* Components.swift */; };
 		E9F44011A36EBE404753D007 /* chime.wav in Resources */ = {isa = PBXBuildFile; fileRef = 5B9119C637A2F51C1B73BA32 /* chime.wav */; };
@@ -60,10 +64,13 @@
 
 /* Begin PBXFileReference section */
 		044C73FC655D6481EDC9F004 /* YEX.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = YEX.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0B7C513C116ACE62D9862279 /* SourceSerif4-Semibold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "SourceSerif4-Semibold.ttf"; sourceTree = "<group>"; };
 		0B88F2E28AAD9F3738C3A187 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		0E83E4A97FC56E2F4AB0D922 /* TasksPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksPage.swift; sourceTree = "<group>"; };
 		134CA0EAA480014B211841DC /* YEXTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = YEXTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		18C809F81D84394204FC497A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		1CAEC1C17F6D7E60B327562F /* HomePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomePage.swift; sourceTree = "<group>"; };
+		21CFE759B9F00651655C2550 /* SourceSerif4-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "SourceSerif4-Regular.ttf"; sourceTree = "<group>"; };
 		228FE594908787F0C64B71FB /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		4F5EE8E394F35D6B6067D37F /* pop.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = pop.wav; sourceTree = "<group>"; };
 		521CA936DF14B5133825B8FC /* swish.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = swish.wav; sourceTree = "<group>"; };
@@ -75,6 +82,8 @@
 		6FF8BC4B2E5F992B6091E3F2 /* Values.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Values.swift; sourceTree = "<group>"; };
 		72DD2FFE2DCDCADA12DCAB52 /* YEXApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YEXApp.swift; sourceTree = "<group>"; };
 		7B35EF003DE16E61EC980258 /* success.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = success.wav; sourceTree = "<group>"; };
+		7C18529C1C15244FB3CE8C75 /* SourceSerif4-It.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "SourceSerif4-It.ttf"; sourceTree = "<group>"; };
+		80E91D20F6A2D8892C14259C /* SourceSerif4-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "SourceSerif4-Bold.ttf"; sourceTree = "<group>"; };
 		8740AD8BFACAF8CECDB32C5C /* HitchMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HitchMonitor.swift; sourceTree = "<group>"; };
 		8D99FED88E9655EB662C911F /* Database.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Database.swift; sourceTree = "<group>"; };
 		92FE3D8028882CCFAD34C35D /* JournalPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalPage.swift; sourceTree = "<group>"; };
@@ -121,6 +130,7 @@
 				B357913631EF5347C96AA606 /* Feedback.swift */,
 				8740AD8BFACAF8CECDB32C5C /* HitchMonitor.swift */,
 				1CAEC1C17F6D7E60B327562F /* HomePage.swift */,
+				18C809F81D84394204FC497A /* Info.plist */,
 				92FE3D8028882CCFAD34C35D /* JournalPage.swift */,
 				B1D2DCFECDACC234E4303BD1 /* Notifications.swift */,
 				C92475228751AEBE0D76AC1E /* SettingsPage.swift */,
@@ -130,6 +140,7 @@
 				0E83E4A97FC56E2F4AB0D922 /* TasksPage.swift */,
 				6FF8BC4B2E5F992B6091E3F2 /* Values.swift */,
 				72DD2FFE2DCDCADA12DCAB52 /* YEXApp.swift */,
+				8841356AF8E3BB86907D5752 /* Fonts */,
 				7915AD9498CBAB58C0D71ACC /* Sounds */,
 			);
 			path = YEX;
@@ -166,6 +177,17 @@
 				C255361284311D20A7449BD0 /* wrong.wav */,
 			);
 			path = Sounds;
+			sourceTree = "<group>";
+		};
+		8841356AF8E3BB86907D5752 /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				80E91D20F6A2D8892C14259C /* SourceSerif4-Bold.ttf */,
+				7C18529C1C15244FB3CE8C75 /* SourceSerif4-It.ttf */,
+				21CFE759B9F00651655C2550 /* SourceSerif4-Regular.ttf */,
+				0B7C513C116ACE62D9862279 /* SourceSerif4-Semibold.ttf */,
+			);
+			path = Fonts;
 			sourceTree = "<group>";
 		};
 		889CDADCFE0B96DFCA78150C = {
@@ -312,6 +334,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				F352C23FF5F4D04C8B083FBC /* Assets.xcassets in Resources */,
+				02A1F094F4513135346DDB79 /* SourceSerif4-Bold.ttf in Resources */,
+				D5ECC3CA02D2BB9D621DFCB8 /* SourceSerif4-It.ttf in Resources */,
+				508B27C42E5D6A3CB7AA29D3 /* SourceSerif4-Regular.ttf in Resources */,
+				4D7AC29885B41E603E15AC67 /* SourceSerif4-Semibold.ttf in Resources */,
 				E9F44011A36EBE404753D007 /* chime.wav in Resources */,
 				F955FD333F7F375B3EA30BD9 /* correct.wav in Resources */,
 				A39A22C1D03A2319730DF34D /* pop.wav in Resources */,
@@ -438,7 +464,7 @@
 				"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = YES;
 				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -452,7 +478,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.2.1;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -500,7 +526,7 @@
 				"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = YES;
 				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -520,7 +546,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.2.1;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -537,11 +563,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = YEX;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Scan your YEX pairing QR code and photograph study notes.";
-				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_FILE = YEX/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -557,11 +579,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = YEX;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Scan your YEX pairing QR code and photograph study notes.";
-				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_FILE = YEX/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

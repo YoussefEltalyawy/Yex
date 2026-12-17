@@ -116,7 +116,7 @@ struct SubjectPage: View {
                     HStack(spacing: 14) {
                         Tile(icon: subjectIcon(subject?["icon"] ?? ""), color: color, size: 58)
                         VStack(alignment: .leading, spacing: 4) {
-                            RowText(value: subject?["name"] ?? "Subject").font(.system(size: 28, weight: .bold, design: .serif))
+                            RowText(value: subject?["name"] ?? "Subject").font(.yexSerif(size: 28, weight: .bold))
                             Text("\(chapters.count) chapters · \(done)/\(lessons.count) lessons · \(open) open mistakes")
                                 .font(.caption).foregroundStyle(theme.muted)
                         }
@@ -323,7 +323,7 @@ struct LessonPage: View {
                         Text([subject?["name"] ?? "", chapter?["name"] ?? ""].filter { !$0.isEmpty }.joined(separator: "  ›  "))
                             .font(.caption.weight(.medium)).foregroundStyle(theme.muted).lineLimit(1)
                         TextField("Lesson name", text: $name, axis: .vertical)
-                            .font(.system(size: 28, weight: .bold, design: .serif)).focused($titleFocused).submitLabel(.done)
+                            .font(.yexSerif(size: 28, weight: .bold)).focused($titleFocused).submitLabel(.done)
                             .onChange(of: titleFocused) { _, f in if !f { saveName() } }
                             .onSubmit { titleFocused = false }
                             .textDirection(name)
@@ -473,7 +473,7 @@ struct NotesTab: View {
     private func insertLine(_ prefix: String) { draft += (draft.isEmpty || draft.hasSuffix("\n") ? "" : "\n") + prefix }
     private func format(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Group { if icon == "H" { Text("H").font(.system(size: 15, weight: .bold, design: .serif)) } else { Image(systemName: icon) } }
+            Group { if icon == "H" { Text("H").font(.yexSerif(size: 15, weight: .bold)) } else { Image(systemName: icon) } }
                 .frame(width: 34, height: 32).background(theme.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 9))
         }.buttonStyle(.plain).accessibilityLabel(label)
     }
@@ -765,7 +765,7 @@ struct ReviewSession: View {
                 Spacer(minLength: 0)
                 Badge(title: kindLabel[kind] ?? pretty(kind), color: kindTint[kind] ?? "sand")
             }
-            if !m["title"].isEmpty { RowText(value: m["title"]).font(.system(.title3, design: .serif).weight(.semibold)) }
+            if !m["title"].isEmpty { RowText(value: m["title"]).font(.yexSerif(.title3, weight: .semibold)) }
             if !m["question"].isEmpty { MarkdownView(text: m["question"]).font(.body) }
             if isMcq && !choices.isEmpty {
                 ChoiceList(choices: choices, correct: m.data["correct_choice"]?.int, mine: picked, revealed: revealed, large: true,
@@ -836,12 +836,12 @@ struct ReviewSession: View {
     private func summary(_ count: Int) -> some View {
         VStack(spacing: 16) {
             Image(systemName: count == 0 ? "checkmark.seal" : "sparkles").font(.system(size: 44)).foregroundStyle(theme.tint("mint"))
-            Text(count == 0 ? "Nothing to review" : "Deck cleared").font(.system(.title, design: .serif).weight(.semibold))
+            Text(count == 0 ? "Nothing to review" : "Deck cleared").font(.yexSerif(.title, weight: .semibold))
             if count > 0 {
                 HStack(spacing: 14) {
                     ForEach(grades, id: \.id) { g in
                         VStack(spacing: 2) {
-                            Text("\(tally[g.id] ?? 0)").font(.system(.title3, design: .serif).weight(.semibold)).monospacedDigit().foregroundStyle(theme.tintInk(g.tint))
+                            Text("\(tally[g.id] ?? 0)").font(.yexSerif(.title3, weight: .semibold)).monospacedDigit().foregroundStyle(theme.tintInk(g.tint))
                             Text(pretty(g.id)).font(.caption).foregroundStyle(theme.muted)
                         }
                     }

@@ -138,16 +138,16 @@ struct CountdownCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
                     if over {
-                        Text("The dawn is here.").font(.system(size: 30, design: .serif)).foregroundStyle(cream)
+                        Text("The dawn is here.").font(.yexSerif(size: 30)).foregroundStyle(cream)
                     } else {
-                        Text("\(left)").font(.system(size: 44, design: .serif)).monospacedDigit().foregroundStyle(cream).contentTransition(.numericText())
-                        Text(left == 1 ? "day left" : "days left").font(.system(size: 17, design: .serif)).italic().foregroundStyle(cream.opacity(0.75))
+                        Text("\(left)").font(.yexSerif(size: 44)).monospacedDigit().foregroundStyle(cream).contentTransition(.numericText())
+                        Text(left == 1 ? "day left" : "days left").font(.yexSerif(size: 17, italic: true)).foregroundStyle(cream.opacity(0.75))
                     }
                     Spacer()
                     Text("THANAWEYA AMMA").font(.system(size: 9.5, weight: .semibold)).tracking(1.6).foregroundStyle(cream.opacity(0.5))
                 }
                 Text(over ? "Go write the ending you want." : countdownLines[line])
-                    .font(.system(size: 14.5, design: .serif)).italic().foregroundStyle(cream.opacity(0.85)).lineLimit(1)
+                    .font(.yexSerif(size: 14.5, italic: true)).foregroundStyle(cream.opacity(0.85)).lineLimit(1)
                     .id(line).transition(.opacity)
                 HStack(spacing: 10) {
                     GeometryReader { g in
