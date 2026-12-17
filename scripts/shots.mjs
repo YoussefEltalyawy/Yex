@@ -2,7 +2,8 @@
 // in headless Edge and saves screenshots to .shots/. Also fails on console errors.
 // Usage: node scripts/shots.mjs [routeFilter] [--dark-only|--light-only] [--w=1440 --h=900]
 import { chromium } from "playwright-core";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
+import { delimiter, join } from "node:path";
 
 const args = process.argv.slice(2);
 const filter = args.find((a) => !a.startsWith("--"));
@@ -19,6 +20,8 @@ const routes = [
   ["exams", "exams"],
   ["review", "review"],
   ["analytics", "analytics"],
+  ["vision", "vision"],
+  ["journal", "journal"],
   ["settings", "settings"],
   ["subject", "subject?id=@subject:Physics"],
   ["lesson-notes", "lesson?id=@lesson:Limits"],
@@ -43,7 +46,28 @@ const routes = [
 ];
 
 mkdirSync(".shots", { recursive: true });
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+
+function linuxChromeExecutable() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  for (const dir of (process.env.PATH ?? "").split(delimiter)) {
+    for (const name of ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]) {
+      const candidate = join(dir, name);
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  for (const candidate of ["/opt/google/chrome/chrome", "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"]) {
+    if (existsSync(candidate)) return candidate;
+  }
+  throw new Error("Chrome/Chromium not found. Set CHROME_PATH to the browser executable.");
+}
+
+const browser = await chromium.launch(
+  process.platform === "win32"
+    ? { channel: "msedge", headless: true }
+    : process.platform === "darwin"
+      ? { channel: "chrome", headless: true }
+      : { executablePath: linuxChromeExecutable(), headless: true },
+);
 const errors = [];
 for (const theme of themes) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, colorScheme: theme });

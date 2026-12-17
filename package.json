@@ -2,6 +2,13 @@
   "name": "yex",
   "private": true,
   "version": "0.1.0",
+  "description": "YEX — a local-first study and life dashboard",
+  "license": "MIT",
+  "author": "Youssef Eltalyawy",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YoussefEltalyawy/Yex.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +16,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "shots": "node scripts/shots.mjs",
+    "seed:demo": "node scripts/seed-demo-db.mjs",
+    "record:showcase": "node scripts/record-showcase.mjs",
     "tauri": "tauri",
     "app:dev": "tauri dev",
     "app:build": "node scripts/build-release.mjs"

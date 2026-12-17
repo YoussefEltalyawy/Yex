@@ -183,50 +183,50 @@ export function seedDemo({ create, settings }: { create: Create; settings: Recor
   create("focus_session", { started_at: morning.toISOString(), duration_sec: 1500, mode: "pomodoro", subject_id: subjects.Math });
   create("focus_session", { started_at: new Date(morning.getTime() + 1800_000).toISOString(), duration_sec: 1500, mode: "pomodoro", subject_id: subjects.Physics });
 
-  settings["vision.manifesto"] = `I am building a deliberate life — **calm under pressure, articulate in thought, strong in body, and independent in craft**.
+  settings["vision.manifesto"] = `Build a calm, disciplined, creative life — **curious in mind, strong in body, and consistent in craft**.
 
-- **Speak with clarity**: pause instead of filling silence; choose exact words in both Arabic and English.
-- **Keep promises to myself**: small daily discipline compounds faster than bursts of motivation.
-- **Create more than I consume**: build real software, master the fundamentals, and own my craft.`;
+- **Protect deep focus**: make space for hard work without noise or friction.
+- **Keep small promises**: steady daily discipline compounds faster than bursts of motivation.
+- **Create more than you consume**: learn fundamentals, make things, and share what you build.`;
 
   const pArticulate = create("pillar", {
-    name: "Articulate & Well-Spoken",
-    identity: "Clear, calm, and persuasive in every room — Arabic and English.",
-    icon: "mic",
+    name: "Learning & Curiosity",
+    identity: "A sharper mind built through reading, writing, and deliberate practice.",
+    icon: "book-open",
     color: "sky",
     position: 0,
   });
   const pPhysique = create("pillar", {
-    name: "Physique & Energy",
-    identity: "Strong, athletic, disciplined — a body that powers long focus.",
+    name: "Health & Energy",
+    identity: "A strong, energetic body that supports long focus and a calm mood.",
     icon: "dumbbell",
     color: "mint",
     position: 1,
   });
   const pFinance = create("pillar", {
-    name: "Craft & Financial Independence",
-    identity: "Build world-class software and earn my own freedom early.",
-    icon: "coins",
+    name: "Craft & Creativity",
+    identity: "Make useful things, finish them, and keep raising the quality bar.",
+    icon: "palette",
     color: "butter",
     position: 2,
   });
   const pScholar = create("pillar", {
     name: "Scholar & Mind",
-    identity: "Top Thanaweya Amma finish and deep first-principles thinking.",
+    identity: "Deep first-principles thinking and excellent exam preparation.",
     icon: "graduation",
     color: "lilac",
     position: 3,
   });
 
   create("goal", {
-    title: "Record 30 unscripted 3-minute talks",
+    title: "Write 20 short reflective essays",
     pillar_id: pArticulate.id,
     kind: "metric",
     horizon: "this_year",
-    current_value: 11,
-    target_value: 30,
-    unit: "talks",
-    why: "Speaking off the cuff trains structure, pacing, and zero filler words.",
+    current_value: 7,
+    target_value: 20,
+    unit: "essays",
+    why: "Writing sharpens structure, judgment, and clarity of thought.",
     position: 0,
   });
   create("goal", {
@@ -240,7 +240,7 @@ export function seedDemo({ create, settings }: { create: Create; settings: Recor
     position: 1,
   });
   create("goal", {
-    title: "Reach 12 clean pull-ups & 74 kg lean",
+    title: "Reach 12 clean pull-ups",
     pillar_id: pPhysique.id,
     kind: "metric",
     horizon: "this_year",
@@ -259,30 +259,30 @@ export function seedDemo({ create, settings }: { create: Create; settings: Recor
     position: 1,
   });
   create("goal", {
-    title: "Save first 150,000 EGP builder reserve",
+    title: "Build a six-month emergency fund",
     pillar_id: pFinance.id,
     kind: "metric",
     horizon: "three_years",
-    current_value: 55000,
-    target_value: 150000,
-    unit: "EGP",
+    current_value: 35,
+    target_value: 100,
+    unit: "%",
     position: 0,
   });
   create("goal", {
-    title: "Ship YEX desktop + iPhone companion",
+    title: "Ship a polished personal software project",
     pillar_id: pFinance.id,
     kind: "milestone",
     horizon: "this_year",
     steps: [
-      { id: "s1", title: "Design & ship YEX Windows app", done: true },
-      { id: "s2", title: "Connect MCP workflow for daily study", done: true },
-      { id: "s3", title: "Add gym & library modules", done: false },
-      { id: "s4", title: "Build iPhone companion sync", done: false },
+      { id: "s1", title: "Design the core workflow", done: true },
+      { id: "s2", title: "Build a reliable desktop app", done: true },
+      { id: "s3", title: "Add mobile companion sync", done: false },
+      { id: "s4", title: "Prepare the public release", done: false },
     ],
     position: 1,
   });
   create("goal", {
-    title: "Score 96%+ in Thanaweya Amma finals",
+    title: "Master the full syllabus before finals",
     pillar_id: pScholar.id,
     kind: "milestone",
     horizon: "now",
@@ -295,15 +295,15 @@ export function seedDemo({ create, settings }: { create: Create; settings: Recor
   });
 
   create("win", {
-    title: "Earned first ~55,000 EGP from software client work",
-    notes: "Proved to myself that code I write from my room has real-world value.",
-    pillar_id: pFinance.id,
+    title: "Finished first full timed past paper",
+    notes: "Proof that the review system and timed practice are starting to compound.",
+    pillar_id: pScholar.id,
     date: d(-45),
     impact: "breakthrough",
   });
   create("win", {
-    title: "Built YEX — my own native study & life OS",
-    notes: "Replaced Notion + Flocus with a fast, local-first Tauri desktop app tailored to my exact brain.",
+    title: "Shipped a working personal software prototype",
+    notes: "Turned a vague idea into a real tool used every day.",
     pillar_id: pFinance.id,
     date: d(-1),
     impact: "milestone",
