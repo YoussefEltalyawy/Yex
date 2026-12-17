@@ -60,5 +60,22 @@ extension WidgetSnapshot {
             reviews[String(m["next_review_at"].prefix(10)), default: 0] += 1
         }
         reviewsByDay = reviews
+        let since = Dates.day(Dates.add(-60, to: now))
+        var focus: [String: Double] = [:], sessions: [String: Int] = [:], bySubject: [String: Double] = [:]
+        for f in model.records("focus_session") where f["kind"] != "break" {
+            let d = Dates.activityDay(f["started_at"])
+            guard !d.isEmpty, d >= since else { continue }
+            let minutes = Double(max(0, f.data.int("duration_sec"))) / 60
+            focus[d, default: 0] += minutes
+            sessions[d, default: 0] += 1
+            if d == today { bySubject[f["subject_id"], default: 0] += minutes }
+        }
+        focusByDay = focus
+        sessionsByDay = sessions
+        let slices = bySubject.filter { $0.value > 0 }.sorted { $0.value > $1.value }.map { id, minutes in
+            let (name, color) = subject(id)
+            return FocusSlice(subject: name.isEmpty ? "No subject" : name, color: color.isEmpty ? "sand" : color, minutes: minutes)
+        }
+        focusSubjectsByDay = slices.isEmpty ? [:] : [today: slices]
     }
 }

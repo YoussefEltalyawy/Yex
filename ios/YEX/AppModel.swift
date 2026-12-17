@@ -74,7 +74,7 @@ final class AppModel {
                     table.rows = next
                     revision &+= 1
                     if ["exam", "task", "mistake"].contains(name) { scheduleReminders() }
-                    if ["exam", "task", "mistake", "subject"].contains(name) { widgetData = true }
+                    if ["exam", "task", "mistake", "subject", "focus_session"].contains(name) { widgetData = true }
                 }
             }
         }

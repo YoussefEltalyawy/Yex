@@ -286,6 +286,12 @@ final class WidgetTests: XCTestCase {
         XCTAssertTrue(model.save("mistake", nil, ["question": .text("Due"), "lesson_id": .text(lesson), "next_review_at": .text(today)]))
         XCTAssertTrue(model.save("mistake", nil, ["question": .text("Later"), "lesson_id": .text(lesson), "next_review_at": .text(tomorrow)]))
         model.setting("thanaweya.exam_date", .text(Dates.day(Dates.add(100, to: now))))
+        let stamp = { (d: Date) in Dates.stamp(d) }
+        XCTAssertTrue(model.save("focus_session", nil, ["started_at": .text(stamp(now.addingTimeInterval(-60))), "duration_sec": .int(3000), "kind": .text("focus"), "subject_id": .text(subject)]))
+        XCTAssertTrue(model.save("focus_session", nil, ["started_at": .text(stamp(now.addingTimeInterval(-30))), "duration_sec": .int(600), "kind": .text("focus")]))
+        XCTAssertTrue(model.save("focus_session", nil, ["started_at": .text(stamp(now.addingTimeInterval(-20))), "duration_sec": .int(900), "kind": .text("break")]))
+        XCTAssertTrue(model.save("focus_session", nil, ["started_at": .text(stamp(Dates.add(-1, to: now))), "duration_sec": .int(1800), "kind": .text("focus")]))
+        XCTAssertTrue(model.save("focus_session", nil, ["started_at": .text(stamp(Dates.add(-3, to: now))), "duration_sec": .int(1800), "kind": .text("focus")]))
 
         let s = WidgetSnapshot(model: model, now: now)
         XCTAssertEqual(Set(s.tasks(on: today).map(\.title)), ["Overdue", "مراجعة"])
@@ -296,6 +302,11 @@ final class WidgetTests: XCTestCase {
         XCTAssertEqual(s.reviewsDue(on: today), model.dueReviews.count)
         XCTAssertEqual(s.reviewsDue(on: tomorrow), 2)
         XCTAssertEqual(s.countdown(at: now).daysLeft, 100)
+        XCTAssertEqual(s.focusMinutes(on: today), 60, accuracy: 0.01)
+        XCTAssertEqual(s.sessionsByDay[today], 2)
+        XCTAssertEqual(s.focusStreak(at: now), 2)
+        XCTAssertEqual(s.focusWeek(endingAt: now).map(\.minutes), [0, 0, 0, 30, 0, 30, 60])
+        XCTAssertEqual(s.focusSubjectsByDay[today]?.map(\.subject), ["Physics", "No subject"])
         XCTAssertEqual(s.countdown(at: Dates.add(1, to: now)).daysLeft, 99)
 
         let dir2 = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

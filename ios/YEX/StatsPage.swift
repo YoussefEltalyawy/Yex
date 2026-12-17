@@ -8,12 +8,6 @@ private let clockFormat = Dates.formatter("h:mm a")
 private let ranges = ["Today", "7 days", "30 days", "90 days"]
 private func rangeDays(_ range: String) -> Int { range == "Today" ? 1 : Int(range.prefix { $0.isNumber }) ?? 30 }
 
-func fmtMinutes(_ m: Double) -> String {
-    guard m.isFinite, m > 0 else { return "0m" }
-    let total = Int(m.rounded())
-    if total < 60 { return "\(total)m" }
-    return total % 60 == 0 ? "\(total / 60)h" : "\(total / 60)h \(total % 60)m"
-}
 
 /// Analytics for the selected range, mirroring the desktop Analytics page.
 /// The rows Stats reads.

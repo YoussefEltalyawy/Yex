@@ -48,6 +48,10 @@ struct ReviewsWidget: Widget {
     var body: some WidgetConfiguration { configuration(.reviews, "Reviews due", "Mistakes due for spaced review.") }
 }
 
+struct StudyTimeWidget: Widget {
+    var body: some WidgetConfiguration { configuration(.focus, "Study time", "Hours studied today, your week and streak.") }
+}
+
 @main
 struct YEXWidgetBundle: WidgetBundle {
     var body: some Widget {
@@ -55,5 +59,6 @@ struct YEXWidgetBundle: WidgetBundle {
         TodayWidget()
         NextExamWidget()
         ReviewsWidget()
+        StudyTimeWidget()
     }
 }

@@ -107,7 +107,7 @@ struct RootView: View {
             #endif
         }
     }
-    /// Widget deep links: yex://home, yex://tasks, yex://exams, yex://review.
+    /// Widget deep links: yex://home, yex://tasks, yex://exams, yex://review, yex://stats.
     private func open(_ url: URL) {
         guard url.scheme == "yex" else { return }
         router.review = nil
@@ -116,6 +116,10 @@ struct RootView: View {
             router.plan = url.host() == "exams" ? "Exams" : "Tasks"
             router.paths[.plan] = []
             router.tab = .plan
+        case "stats":
+            UserDefaults.standard.set("Today", forKey: "stats.range")
+            router.paths[.stats] = []
+            router.tab = .stats
         case "review":
             router.tab = .home
             if !model.dueReviews.isEmpty { router.review = .due }

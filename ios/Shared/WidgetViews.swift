@@ -7,13 +7,14 @@ struct YEXEntry: TimelineEntry {
 }
 
 enum YEXKind: String, CaseIterable {
-    case countdown = "YEXCountdown", today = "YEXToday", exam = "YEXNextExam", reviews = "YEXReviews"
+    case countdown = "YEXCountdown", today = "YEXToday", exam = "YEXNextExam", reviews = "YEXReviews", focus = "YEXStudyTime"
     var url: URL {
         switch self {
         case .countdown: URL(string: "yex://home")!
         case .today: URL(string: "yex://tasks")!
         case .exam: URL(string: "yex://exams")!
         case .reviews: URL(string: "yex://review")!
+        case .focus: URL(string: "yex://stats")!
         }
     }
     var families: [WidgetFamily] {
@@ -22,6 +23,7 @@ enum YEXKind: String, CaseIterable {
         case .today: [.systemMedium, .systemLarge]
         case .exam: [.systemSmall, .accessoryRectangular]
         case .reviews: [.systemSmall, .accessoryCircular]
+        case .focus: [.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
         }
     }
 }
@@ -59,6 +61,7 @@ struct YEXWidgetView: View {
                 case .today: TodayWidgetView(family: family, snapshot: s, date: entry.date)
                 case .exam: NextExamWidgetView(family: family, exam: s.exams(from: day).first, date: entry.date)
                 case .reviews: ReviewsWidgetView(family: family, due: s.reviewsDue(on: day))
+                case .focus: StudyTimeWidgetView(family: family, snapshot: s, date: entry.date)
                 }
             } else {
                 SetupWidgetView(family: family, kind: kind)
@@ -446,6 +449,182 @@ struct ReviewsWidgetView: View {
     }
 }
 
+private let weekdayLetter: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "EEEEE"; return f }()
+
+/// Hours studied today (focus sessions synced from the PC), the last 7 days and the streak.
+struct StudyTimeWidgetView: View {
+    var family: WidgetFamily
+    var snapshot: WidgetSnapshot
+    var date: Date
+    @Environment(\.theme) private var theme
+    var body: some View {
+        let day = DayMath.day(date)
+        let today = snapshot.focusMinutes(on: day)
+        let yesterday = snapshot.focusMinutes(on: DayMath.day(DayMath.calendar.date(byAdding: .day, value: -1, to: date) ?? date))
+        let streak = snapshot.focusStreak(at: date)
+        let week = snapshot.focusWeek(endingAt: date)
+        switch family {
+        case .accessoryCircular:
+            ZStack {
+                AccessoryWidgetBackground()
+                VStack(spacing: 0) {
+                    Image(systemName: "book.closed.fill").font(.system(size: 12, weight: .semibold)).widgetAccentable()
+                    Text(compact(today)).font(.system(size: 15, weight: .bold)).monospacedDigit().minimumScaleFactor(0.7)
+                }
+            }
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 1) {
+                Label("Studied today", systemImage: "book.closed.fill").font(.caption2.weight(.semibold)).widgetAccentable()
+                Text(fmtMinutes(today)).font(.system(size: 20, weight: .bold)).monospacedDigit()
+                Text(streak > 0 ? "\(streak)-day streak" : delta(today, yesterday)).font(.caption).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        case .accessoryInline:
+            Label("\(fmtMinutes(today)) studied today", systemImage: "book.closed.fill")
+        case .systemMedium:
+            HStack(spacing: 16) {
+                summary(today: today, yesterday: yesterday, streak: streak, icon: true)
+                WeekBars(week: week, today: day, labels: true)
+            }
+        case .systemLarge:
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Study time").font(.yexSerif(size: 18)).serifTracking(-0.4).foregroundStyle(theme.ink)
+                    Spacer()
+                    StreakBadge(streak: streak)
+                }
+                HStack(spacing: 10) {
+                    figure("Today", fmtMinutes(today), sub: "Yesterday \(fmtMinutes(yesterday))")
+                    figure("This week", fmtMinutes(week.reduce(0) { $0 + $1.minutes }), sub: "\(week.filter { $0.minutes > 0 }.count) of 7 days")
+                    figure("Sessions", "\(snapshot.sessionsByDay[day] ?? 0)", sub: "today")
+                }
+                WeekBars(week: week, today: day, labels: true).frame(height: 96)
+                Text("Today by subject").font(.yexSerif(size: 15)).serifTracking(-0.3).foregroundStyle(theme.ink)
+                let slices = snapshot.focusSubjectsByDay[day] ?? []
+                if slices.isEmpty {
+                    Text("No focus logged yet today.").font(.subheadline).foregroundStyle(theme.muted)
+                } else {
+                    ForEach(Array(slices.prefix(4).enumerated()), id: \.offset) { _, s in SubjectBar(slice: s, total: today) }
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        default:
+            summary(today: today, yesterday: yesterday, streak: streak, icon: true)
+        }
+    }
+    private func compact(_ m: Double) -> String {
+        let total = Int(m.rounded())
+        return total < 60 ? "\(total)m" : String(format: total % 60 == 0 ? "%.0fh" : "%.1fh", Double(total) / 60)
+    }
+    private func delta(_ today: Double, _ yesterday: Double) -> String {
+        let d = Int((today - yesterday).rounded())
+        if today == 0 && yesterday == 0 { return "Nothing yet" }
+        if d == 0 { return "Same as yesterday" }
+        return "\(d > 0 ? "+" : "−")\(fmtMinutes(Double(abs(d)))) vs yesterday"
+    }
+    private func summary(today: Double, yesterday: Double, streak: Int, icon: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Image(systemName: "book.closed.fill").font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(theme.tintInk("teal")).frame(width: 32, height: 32)
+                    .background(theme.tint("teal").opacity(theme.dark ? 0.16 : 0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Spacer(minLength: 4)
+                StreakBadge(streak: streak)
+            }
+            Spacer(minLength: 4)
+            Text(fmtMinutes(today)).font(.system(size: 30, weight: .bold)).monospacedDigit().foregroundStyle(theme.ink)
+                .lineLimit(1).minimumScaleFactor(0.6).widgetAccentable()
+            Text("studied today").font(.caption.weight(.medium)).foregroundStyle(theme.muted)
+            Text(delta(today, yesterday)).font(.caption2.weight(.semibold)).lineLimit(1)
+                .foregroundStyle(today > yesterday ? theme.tintInk("mint") : today < yesterday ? theme.tintInk("rose") : theme.muted)
+                .padding(.top, 2)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+    private func figure(_ title: String, _ value: String, sub: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption.weight(.medium)).foregroundStyle(theme.muted)
+            Text(value).font(.system(size: 20, weight: .bold)).monospacedDigit().foregroundStyle(theme.ink).lineLimit(1).minimumScaleFactor(0.7)
+            Text(sub).font(.caption2).foregroundStyle(theme.muted).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(theme.canvas, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+struct StreakBadge: View {
+    var streak: Int
+    @Environment(\.theme) private var theme
+    var body: some View {
+        if streak > 0 {
+            HStack(spacing: 3) {
+                Image(systemName: "flame.fill")
+                Text("\(streak)").monospacedDigit()
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(theme.tintInk("peach"))
+        }
+    }
+}
+
+/// Seven daily focus bars, oldest first; today is solid.
+struct WeekBars: View {
+    var week: [(day: String, minutes: Double)]
+    var today: String
+    var labels: Bool
+    @Environment(\.theme) private var theme
+    var body: some View {
+        let top = max(60, week.map(\.minutes).max() ?? 0)
+        HStack(alignment: .bottom, spacing: 6) {
+            ForEach(week, id: \.day) { d in
+                VStack(spacing: 4) {
+                    GeometryReader { g in
+                        VStack(spacing: 0) {
+                            Spacer(minLength: 0)
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .fill(d.day == today ? theme.accent : theme.accent.opacity(theme.dark ? 0.32 : 0.22))
+                                .frame(height: d.minutes > 0 ? max(4, g.size.height * d.minutes / top) : 3)
+                        }
+                    }
+                    if labels {
+                        Text(DayMath.parse(d.day).map { weekdayLetter.string(from: $0) } ?? "")
+                            .font(.system(size: 10, weight: d.day == today ? .bold : .medium))
+                            .foregroundStyle(d.day == today ? theme.ink : theme.muted)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+struct SubjectBar: View {
+    var slice: WidgetSnapshot.FocusSlice
+    var total: Double
+    @Environment(\.theme) private var theme
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Circle().fill(theme.tint(slice.color)).frame(width: 7, height: 7)
+                Text(slice.subject).font(.subheadline.weight(.medium)).foregroundStyle(theme.ink).lineLimit(1)
+                Spacer(minLength: 4)
+                Text(fmtMinutes(slice.minutes)).font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(theme.muted)
+            }
+            .environment(\.layoutDirection, rtl(slice.subject))
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(theme.ink.opacity(0.07))
+                    Capsule().fill(theme.tint(slice.color)).frame(width: max(4, g.size.width * min(1, slice.minutes / max(1, total))))
+                }
+            }
+            .frame(height: 5)
+        }
+    }
+}
+
 struct EmptyState: View {
     var icon: String
     var text: String
@@ -494,6 +673,13 @@ extension WidgetSnapshot {
             ExamItem(id: "2", title: "Chemistry trial", kind: "trial", subject: "Chemistry", color: "mint", date: day(4), time: ""),
         ]
         s.reviewsByDay = [today: 7]
+        let week: [Double] = [95, 140, 0, 160, 120, 75, 155]
+        for (i, m) in week.enumerated() where m > 0 {
+            s.focusByDay[day(i - 6)] = m
+            s.sessionsByDay[day(i - 6)] = Int(m / 30)
+        }
+        s.focusSubjectsByDay = [today: [FocusSlice(subject: "Physics", color: "sky", minutes: 70), FocusSlice(subject: "الكيمياء", color: "mint", minutes: 50),
+                                        FocusSlice(subject: "Math", color: "lilac", minutes: 35)]]
         return s
     }
 }

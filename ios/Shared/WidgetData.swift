@@ -16,6 +16,13 @@ let countdownLines = [
     "The dawn is already on its way.",
 ]
 
+func fmtMinutes(_ m: Double) -> String {
+    guard m.isFinite, m > 0 else { return "0m" }
+    let total = Int(m.rounded())
+    if total < 60 { return "\(total)m" }
+    return total % 60 == 0 ? "\(total / 60)h" : "\(total / 60)h \(total % 60)m"
+}
+
 /// Shared container between the app and its widget extension.
 enum AppGroup {
     static let base = "group.app.yex.companion"
@@ -84,6 +91,11 @@ struct WidgetSnapshot: Codable, Equatable {
         var date: String
         var time: String
     }
+    struct FocusSlice: Codable, Equatable {
+        var subject: String
+        var color: String
+        var minutes: Double
+    }
     struct Countdown: Equatable {
         var daysLeft: Int
         var progress: Double
@@ -103,10 +115,30 @@ struct WidgetSnapshot: Codable, Equatable {
     var exams: [ExamItem] = []
     /// Unmastered mistakes keyed by their next review day.
     var reviewsByDay: [String: Int] = [:]
+    /// Focus minutes (breaks excluded) per local day, last 60 days. Logged on the PC and synced.
+    var focusByDay: [String: Double] = [:]
+    var sessionsByDay: [String: Int] = [:]
+    /// Today's focus split by subject, largest first.
+    var focusSubjectsByDay: [String: [FocusSlice]] = [:]
 
     func tasks(on day: String) -> [TaskItem] { tasks.filter { !$0.due.isEmpty && $0.due <= day } }
     func exams(from day: String) -> [ExamItem] { exams.filter { $0.date >= day } }
     func reviewsDue(on day: String) -> Int { reviewsByDay.reduce(0) { $1.key <= day ? $0 + $1.value : $0 } }
+    func focusMinutes(on day: String) -> Double { focusByDay[day] ?? 0 }
+    /// The 7 days ending on `date`, oldest first.
+    func focusWeek(endingAt date: Date) -> [(day: String, minutes: Double)] {
+        (0..<7).map { i in
+            let d = DayMath.day(DayMath.calendar.date(byAdding: .day, value: i - 6, to: date) ?? date)
+            return (d, focusMinutes(on: d))
+        }
+    }
+    /// Consecutive days with focus, counting from today (or yesterday if nothing yet today), like Stats.
+    func focusStreak(at date: Date) -> Int {
+        func day(_ n: Int) -> String { DayMath.day(DayMath.calendar.date(byAdding: .day, value: n, to: date) ?? date) }
+        var n = focusMinutes(on: day(0)) > 0 ? 0 : -1, streak = 0
+        while focusMinutes(on: day(n)) > 0 { streak += 1; n -= 1 }
+        return streak
+    }
     func countdown(at date: Date) -> Countdown {
         let exam = DayMath.parse(examDate) ?? DayMath.parse(defaultExamDate) ?? date
         let start = DayMath.parse(startDate) ?? DayMath.parse(defaultStartDate) ?? date
