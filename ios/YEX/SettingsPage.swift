@@ -23,7 +23,7 @@ struct MorePage: View {
                         }
                     }
                     Spacer()
-                    Text("\(entries.count)").font(.yexSerif(.title3, weight: .semibold)).monospacedDigit().foregroundStyle(theme.muted)
+                    Text("\(entries.count)").font(.system(.title3).weight(.semibold)).monospacedDigit().foregroundStyle(theme.muted)
                     Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(theme.muted.opacity(0.6))
                 }
                 .padding(16).cardSurface()

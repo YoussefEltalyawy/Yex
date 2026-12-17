@@ -116,7 +116,7 @@ struct SubjectPage: View {
                     HStack(spacing: 14) {
                         Tile(icon: subjectIcon(subject?["icon"] ?? ""), color: color, size: 58)
                         VStack(alignment: .leading, spacing: 4) {
-                            RowText(value: subject?["name"] ?? "Subject").font(.yexSerif(size: 28, weight: .bold))
+                            RowText(value: subject?["name"] ?? "Subject").font(.yexSerif(size: 28, weight: .regular)).serifTracking()
                             Text("\(chapters.count) chapters · \(done)/\(lessons.count) lessons · \(open) open mistakes")
                                 .font(.caption).foregroundStyle(theme.muted)
                         }
@@ -323,7 +323,7 @@ struct LessonPage: View {
                         Text([subject?["name"] ?? "", chapter?["name"] ?? ""].filter { !$0.isEmpty }.joined(separator: "  ›  "))
                             .font(.caption.weight(.medium)).foregroundStyle(theme.muted).lineLimit(1)
                         TextField("Lesson name", text: $name, axis: .vertical)
-                            .font(.yexSerif(size: 28, weight: .bold)).focused($titleFocused).submitLabel(.done)
+                            .font(.yexSerif(size: 28, weight: .regular)).serifTracking().focused($titleFocused).submitLabel(.done)
                             .onChange(of: titleFocused) { _, f in if !f { saveName() } }
                             .onSubmit { titleFocused = false }
                             .textDirection(name)
@@ -473,7 +473,7 @@ struct NotesTab: View {
     private func insertLine(_ prefix: String) { draft += (draft.isEmpty || draft.hasSuffix("\n") ? "" : "\n") + prefix }
     private func format(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Group { if icon == "H" { Text("H").font(.yexSerif(size: 15, weight: .bold)) } else { Image(systemName: icon) } }
+            Group { if icon == "H" { Text("H").font(.yexSerif(size: 15)) } else { Image(systemName: icon) } }
                 .frame(width: 34, height: 32).background(theme.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 9))
         }.buttonStyle(.plain).accessibilityLabel(label)
     }

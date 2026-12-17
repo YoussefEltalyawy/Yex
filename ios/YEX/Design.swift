@@ -86,7 +86,8 @@ struct GlassGroup<Content: View>: View {
 }
 extension Font {
     /// Source Serif 4 — matches the Windows app's `--font-serif`.
-    static func yexSerif(size: CGFloat, weight: Font.Weight = .regular, italic: Bool = false, relativeTo style: TextStyle? = nil) -> Font {
+    /// Windows renders `.font-quote` at weight 600 with tight tracking, so default here is semibold.
+    static func yexSerif(size: CGFloat, weight: Font.Weight = .semibold, italic: Bool = false, relativeTo style: TextStyle? = nil) -> Font {
         let name: String
         if italic {
             name = "SourceSerif4-It"
@@ -101,7 +102,7 @@ extension Font {
         return .custom(name, fixedSize: size)
     }
 
-    static func yexSerif(_ style: TextStyle, weight: Font.Weight = .regular, italic: Bool = false) -> Font {
+    static func yexSerif(_ style: TextStyle, weight: Font.Weight = .semibold, italic: Bool = false) -> Font {
         let baseSize: CGFloat = switch style {
         case .largeTitle: 34
         case .title: 28
@@ -118,6 +119,10 @@ extension Font {
         return .yexSerif(size: baseSize, weight: weight, italic: italic, relativeTo: style)
     }
 }
+extension View {
+    /// Tight negative tracking used by Windows serif titles (`tracking-[-0.02em]` to `[-0.025em]`).
+    func serifTracking(_ points: CGFloat = -0.6) -> some View { tracking(points) }
+}
 /// Root screen of a tab: serif title, optional subtitle and trailing actions, scrolling content.
 struct Page<Actions: View, Content: View>: View {
     @Environment(\.theme) private var theme
@@ -130,7 +135,7 @@ struct Page<Actions: View, Content: View>: View {
             LazyVStack(alignment: .leading, spacing: 22) {
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(title).font(.yexSerif(size: 32, weight: .bold)).accessibilityAddTraits(.isHeader)
+                        Text(title).font(.yexSerif(size: 28)).serifTracking().accessibilityAddTraits(.isHeader)
                         if !subtitle.isEmpty { Text(subtitle).font(.subheadline).foregroundStyle(theme.muted) }
                     }
                     Spacer(minLength: 0)
