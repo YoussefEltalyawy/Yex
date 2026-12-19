@@ -5,6 +5,9 @@ members = ["src-tauri", "crates/yex-core", "crates/yex-mcp"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
+authors = ["Youssef Eltalyawy"]
+repository = "https://github.com/YoussefEltalyawy/Yex"
 
 [workspace.dependencies]
 yex-core = { path = "crates/yex-core" }
