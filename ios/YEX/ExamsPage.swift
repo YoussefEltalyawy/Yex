@@ -11,7 +11,7 @@ struct DateTile: View {
         VStack(spacing: 0) {
             Text(d.map { monthFormat.string(from: $0).uppercased() } ?? "--").font(.system(size: compact ? 9 : 10, weight: .bold)).tracking(1).foregroundStyle(.white)
                 .frame(maxWidth: .infinity).padding(.vertical, compact ? 2 : 3).background(theme.tint("rose"))
-            Text(d.map { dayNumberFormat.string(from: $0) } ?? "--").font(.system(size: compact ? 18 : 22, weight: .semibold, design: .serif)).monospacedDigit().padding(.top, 1)
+            Text(d.map { dayNumberFormat.string(from: $0) } ?? "--").font(.system(size: compact ? 18 : 22, weight: .bold)).monospacedDigit().padding(.top, 1)
             if !compact { Text(d.map { weekdayFormat.string(from: $0) } ?? "").font(.system(size: 10, weight: .medium)).foregroundStyle(theme.muted).padding(.bottom, 4) }
         }
         .padding(.bottom, compact ? 3 : 0)
@@ -70,7 +70,7 @@ struct ExamsContent: View {
                         ExamLineTitle(exam: e)
                         let s = e.data["score"]?.number ?? 0, m = e.data["max_score"]?.number ?? 0
                         VStack(alignment: .trailing, spacing: 1) {
-                            Text(m > 0 ? "\(Int((s / m * 100).rounded()))%" : fmtScore(s)).font(.system(.headline, design: .serif)).monospacedDigit()
+                            Text(m > 0 ? "\(Int((s / m * 100).rounded()))%" : fmtScore(s)).font(.system(.headline).weight(.semibold)).monospacedDigit()
                                 .foregroundStyle(theme.tintInk(m > 0 ? scoreTint(s / m * 100) : "sand"))
                             if m > 0 { Text("\(fmtScore(s))/\(fmtScore(m))").font(.caption2).monospacedDigit().foregroundStyle(theme.muted) }
                         }
@@ -83,7 +83,7 @@ struct ExamsContent: View {
     }
     private func metric(_ value: String, _ label: String) -> some View {
         VStack(spacing: 2) {
-            Text(value).font(.system(.title3, design: .serif).weight(.semibold)).monospacedDigit()
+            Text(value).font(.system(.title3).weight(.bold)).monospacedDigit()
             Text(label).font(.caption2).foregroundStyle(theme.muted)
         }.frame(maxWidth: .infinity)
     }

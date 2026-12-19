@@ -240,7 +240,7 @@ struct StatsPage: View {
                         }
                         .chartBackground { _ in
                             VStack(spacing: 0) {
-                                Text(fmtMinutes(data.total)).font(.system(.headline, design: .serif)).monospacedDigit()
+                                Text(fmtMinutes(data.total)).font(.system(.headline).weight(.semibold)).monospacedDigit()
                                 Text("focused").font(.caption2).foregroundStyle(theme.muted)
                             }
                         }
@@ -282,7 +282,7 @@ struct StatsPage: View {
                 Label("Tasks", systemImage: "checklist").font(.headline)
                 HStack(alignment: .lastTextBaseline) {
                     Text(data.planned > 0 ? "\(Int((Double(data.done) / Double(data.planned) * 100).rounded()))%" : "—")
-                        .font(.system(size: 34, weight: .bold, design: .serif)).monospacedDigit()
+                        .font(.system(size: 34, weight: .bold)).monospacedDigit()
                     Spacer()
                     Text(data.planned > 0 ? "\(data.done) of \(data.planned) tasks done" : "Nothing was due").font(.subheadline).foregroundStyle(theme.muted)
                 }
@@ -305,7 +305,7 @@ struct StatsPage: View {
                 Label("Mistakes", systemImage: "brain.head.profile").font(.headline)
                 if data.mistakeTotal > 0 {
                     HStack(alignment: .lastTextBaseline, spacing: 8) {
-                        Text("\(Int((Double(mastered) / Double(data.mistakeTotal) * 100).rounded()))%").font(.system(size: 34, weight: .bold, design: .serif)).monospacedDigit()
+                        Text("\(Int((Double(mastered) / Double(data.mistakeTotal) * 100).rounded()))%").font(.system(size: 34, weight: .bold)).monospacedDigit()
                         Text("mastered").font(.subheadline).foregroundStyle(theme.muted)
                     }
                     GeometryReader { g in
@@ -355,7 +355,7 @@ struct StatsPage: View {
                             PointMark(x: .value("Date", p.date), y: .value("Score", p.pct)).foregroundStyle(theme.tintInk(s?["color"] ?? "sand")).symbolSize(16)
                         }
                         .chartXAxis(.hidden).chartYAxis(.hidden).chartYScale(domain: 0...100).frame(height: 30)
-                        Text("\(t.latest)%").font(.system(.subheadline, design: .serif).weight(.bold)).monospacedDigit().frame(width: 42, alignment: .trailing)
+                        Text("\(t.latest)%").font(.system(.subheadline).weight(.bold)).monospacedDigit().frame(width: 42, alignment: .trailing)
                         DeltaText(value: t.delta, unit: "").frame(width: 34, alignment: .trailing)
                     }
                 }
@@ -380,7 +380,7 @@ struct StatsPage: View {
     private func stat(_ label: String, _ icon: String, _ value: String, delta: Int? = nil, unit: String = "", sub: String) -> some View {
         Card(padding: 14, spacing: 6) {
             Label(label, systemImage: icon).font(.caption.weight(.medium)).foregroundStyle(theme.muted).lineLimit(1)
-            Text(value).font(.system(size: 24, weight: .bold, design: .serif)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Text(value).font(.system(size: 24, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
             HStack(spacing: 4) {
                 if delta != nil { DeltaText(value: delta, unit: unit) }
                 if !sub.isEmpty { Text(sub).foregroundStyle(theme.muted).lineLimit(1) }
@@ -389,7 +389,7 @@ struct StatsPage: View {
     }
     private func metric(_ value: String, _ label: String, color: Color? = nil) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(value).font(.system(.title3, design: .serif).weight(.bold)).monospacedDigit().foregroundStyle(color ?? theme.ink)
+            Text(value).font(.system(.title3).weight(.bold)).monospacedDigit().foregroundStyle(color ?? theme.ink)
             Text(label).font(.caption2).foregroundStyle(theme.muted).lineLimit(1)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }

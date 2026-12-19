@@ -84,6 +84,45 @@ struct GlassGroup<Content: View>: View {
         else { content }
     }
 }
+extension Font {
+    /// Source Serif 4 — matches the Windows app's `--font-serif`.
+    /// Windows renders `.font-quote` at weight 600 with tight tracking, so default here is semibold.
+    static func yexSerif(size: CGFloat, weight: Font.Weight = .semibold, italic: Bool = false, relativeTo style: TextStyle? = nil) -> Font {
+        let name: String
+        if italic {
+            name = "SourceSerif4-It"
+        } else {
+            switch weight {
+            case .bold, .heavy, .black: name = "SourceSerif4-Bold"
+            case .semibold, .medium: name = "SourceSerif4-Semibold"
+            default: name = "SourceSerif4-Regular"
+            }
+        }
+        if let style { return .custom(name, size: size, relativeTo: style) }
+        return .custom(name, fixedSize: size)
+    }
+
+    static func yexSerif(_ style: TextStyle, weight: Font.Weight = .semibold, italic: Bool = false) -> Font {
+        let baseSize: CGFloat = switch style {
+        case .largeTitle: 34
+        case .title: 28
+        case .title2: 22
+        case .title3: 20
+        case .headline: 17
+        case .subheadline: 15
+        case .callout: 16
+        case .footnote: 13
+        case .caption: 12
+        case .caption2: 11
+        default: 17
+        }
+        return .yexSerif(size: baseSize, weight: weight, italic: italic, relativeTo: style)
+    }
+}
+extension View {
+    /// Tight negative tracking used by Windows serif titles (`tracking-[-0.02em]` to `[-0.025em]`).
+    func serifTracking(_ points: CGFloat = -0.6) -> some View { tracking(points) }
+}
 /// Root screen of a tab: serif title, optional subtitle and trailing actions, scrolling content.
 struct Page<Actions: View, Content: View>: View {
     @Environment(\.theme) private var theme
@@ -96,7 +135,7 @@ struct Page<Actions: View, Content: View>: View {
             LazyVStack(alignment: .leading, spacing: 22) {
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(title).font(.system(size: 32, weight: .bold, design: .serif)).accessibilityAddTraits(.isHeader)
+                        Text(title).font(.yexSerif(size: 28)).serifTracking().accessibilityAddTraits(.isHeader)
                         if !subtitle.isEmpty { Text(subtitle).font(.subheadline).foregroundStyle(theme.muted) }
                     }
                     Spacer(minLength: 0)
