@@ -27,7 +27,7 @@ jobs:
         run: npm run app:build -- --no-install
 
       - name: Upload Windows installer
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-installer
           path: target/release/bundle/nsis/*.exe
@@ -43,7 +43,7 @@ jobs:
         run: bash ios/scripts/build-ipa.sh
 
       - name: Upload unsigned IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ios-ipa
           path: ios/YEX-*-unsigned.ipa
