@@ -14,7 +14,7 @@ import { SubjectBadge } from "@/ui/icons";
 import { Markdown } from "@/ui/Markdown";
 import { ConfettiBurst } from "@/ui/Motion";
 import { Segmented } from "@/ui/overlay";
-import { matchClozeAnswer, parseCloze } from "./cloze";
+import { parseCloze, scoreClozeAnswer } from "./cloze";
 import { FLASHCARD_FORMAT_LABEL, FlashcardEditor } from "./flashcards";
 import { ChoiceList, KeyPoints, KIND_TINT, letter, MarksPill } from "./mistakes";
 
@@ -133,10 +133,14 @@ function ReviewSession({ params }: PageProps) {
     () => clozeParts.filter((p): p is { kind: "blank"; answer: string; index: number } => p.kind === "blank").map((p) => p.answer),
     [clozeParts],
   );
-  const clozeResults = useMemo(
-    () => clozeExpected.map((exp, i) => matchClozeAnswer(clozeInputs[i] ?? "", exp)),
+  // 0..1 per blank: forgiving about diacritics, separators, order and small typos; half an answer = half marks.
+  const clozeScores = useMemo(
+    () => clozeExpected.map((exp, i) => scoreClozeAnswer(clozeInputs[i] ?? "", exp)),
     [clozeExpected, clozeInputs],
   );
+  const clozeTotal = clozeScores.reduce((a, b) => a + b, 0);
+  const clozeRatio = clozeExpected.length ? clozeTotal / clozeExpected.length : 0;
+  const fmtScore = (n: number) => String(Math.round(n * 10) / 10);
 
   const interactiveMistakeMcq = !!m && m.format === "mcq" && m.correct_choice != null && m.choices.length > 0;
   const interactiveCardMcq = !!fc && fc.format === "mcq" && fc.correct_choice != null && fc.choices.length > 0;
@@ -156,15 +160,10 @@ function ReviewSession({ params }: PageProps) {
     if (fc) {
       if (interactiveCardMcq && picked != null) return picked === fc.correct_choice ? "good" : "again";
       if (interactiveCardTf && pickedBool != null) return pickedBool === fc.correct_bool ? "good" : "again";
-      if (interactiveCardCloze && clozeChecked) {
-        const right = clozeResults.filter(Boolean).length;
-        if (right === clozeExpected.length) return "good";
-        if (right > 0) return "hard";
-        return "again";
-      }
+      if (interactiveCardCloze && clozeChecked) return clozeRatio >= 1 ? "good" : clozeRatio >= 0.5 ? "hard" : "again";
     }
     return null;
-  }, [revealed, current, m, fc, interactiveMistakeMcq, interactiveCardMcq, interactiveCardTf, interactiveCardCloze, picked, pickedBool, covered, clozeChecked, clozeResults, clozeExpected.length]);
+  }, [revealed, current, m, fc, interactiveMistakeMcq, interactiveCardMcq, interactiveCardTf, interactiveCardCloze, picked, pickedBool, covered, clozeChecked, clozeRatio]);
 
   const resetCard = () => {
     setRevealed(false);
@@ -219,9 +218,9 @@ function ReviewSession({ params }: PageProps) {
     if (!interactiveCardCloze || revealed) return;
     setClozeChecked(true);
     setRevealed(true);
-    const allRight = clozeExpected.every((exp, i) => matchClozeAnswer(clozeInputs[i] ?? "", exp));
-    setFeedback((f) => ({ kind: allRight ? "correct" : "wrong", n: (f?.n ?? 0) + 1 }));
-    play(allRight ? "tick" : "error");
+    const ratio = clozeExpected.reduce((a, exp, i) => a + scoreClozeAnswer(clozeInputs[i] ?? "", exp), 0) / clozeExpected.length;
+    setFeedback((f) => ({ kind: ratio >= 0.5 ? "correct" : "wrong", n: (f?.n ?? 0) + 1 }));
+    play(ratio >= 1 ? "tick" : ratio > 0 ? "toggle" : "error");
   };
 
   useEffect(() => {
@@ -482,15 +481,20 @@ function ReviewSession({ params }: PageProps) {
                                 className={cn(
                                   "mx-1 inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[16px] font-semibold tint-bg tint-text",
                                   clozeChecked
-                                    ? clozeResults[part.index]
+                                    ? clozeScores[part.index] >= 1
                                       ? "tint-mint"
-                                      : "tint-rose"
+                                      : clozeScores[part.index] > 0
+                                        ? "tint-butter"
+                                        : "tint-rose"
                                     : "tint-sky",
                                 )}
                               >
                                 {part.answer}
-                                {clozeChecked && !clozeResults[part.index] && clozeInputs[part.index]?.trim() && (
-                                  <span className="ml-1 text-xs font-normal opacity-75 line-through">{clozeInputs[part.index]}</span>
+                                {clozeChecked && clozeScores[part.index] < 1 && clozeInputs[part.index]?.trim() && (
+                                  <span className={cn("ml-1 text-xs font-normal opacity-75", clozeScores[part.index] === 0 && "line-through")} dir="auto">
+                                    {clozeInputs[part.index]}
+                                    {clozeScores[part.index] > 0 && ` · ${Math.round(clozeScores[part.index] * 100)}%`}
+                                  </span>
                                 )}
                               </span>
                             ) : (
@@ -594,8 +598,12 @@ function ReviewSession({ params }: PageProps) {
                           </div>
                         )}
                         {interactiveCardCloze && clozeChecked && (
-                          <div className={cn("rounded-xl px-4 py-3 text-base font-semibold tint-bg tint-text", clozeResults.every(Boolean) ? "tint-mint" : clozeResults.some(Boolean) ? "tint-butter" : "tint-rose")}>
-                            {clozeResults.filter(Boolean).length} / {clozeExpected.length} correct
+                          <div className={cn("rounded-xl px-4 py-3 text-base font-semibold tint-bg tint-text", clozeRatio >= 1 ? "tint-mint" : clozeRatio > 0 ? "tint-butter" : "tint-rose")}>
+                            {clozeRatio >= 1
+                              ? clozeExpected.length > 1 ? `All ${clozeExpected.length} correct` : "Correct"
+                              : clozeRatio > 0
+                                ? `Partly right — ${fmtScore(clozeTotal)} / ${clozeExpected.length}`
+                                : `0 / ${clozeExpected.length} correct`}
                           </div>
                         )}
                         {fc.explanation && (
