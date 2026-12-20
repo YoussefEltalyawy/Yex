@@ -21,6 +21,31 @@ const toHash = (r: Route) => {
   return `#/${r.name}${qs ? `?${qs}` : ""}`;
 };
 
+export interface Tab {
+  id: string;
+  route: Route;
+  back: Route[];
+  forward: Route[];
+}
+
+const newTabId = () => Math.random().toString(36).slice(2, 10);
+const TABS_KEY = "yex-tabs-state";
+function loadTabs(initial: Route): { tabs: Tab[]; activeTab: string } {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TABS_KEY) ?? "null") as { tabs: { id: string; route: Route }[]; active: string } | null;
+    if (raw?.tabs?.length) {
+      const tabs = raw.tabs.map((t) => ({ id: t.id, route: t.route, back: [], forward: [] }));
+      const active = tabs.find((t) => t.id === raw.active) ?? tabs[0];
+      active.route = initial; // the hash wins for the active tab
+      return { tabs, activeTab: active.id };
+    }
+  } catch {
+    /* fall through */
+  }
+  const id = newTabId();
+  return { tabs: [{ id, route: initial, back: [], forward: [] }], activeTab: id };
+}
+
 interface AppState {
   route: Route;
   back: Route[];
@@ -49,14 +74,27 @@ interface AppState {
   toggleSidebar: () => void;
   expanded: Record<string, boolean>;
   toggleExpanded: (id: string, value?: boolean) => void;
+  /** Optional browser-style tabs. route/back/forward always mirror the active tab. */
+  tabsEnabled: boolean;
+  setTabsEnabled: (on: boolean) => void;
+  tabs: Tab[];
+  activeTab: string;
+  openTab: (route?: Route, opts?: { background?: boolean }) => void;
+  closeTab: (id: string) => void;
+  switchTab: (id: string) => void;
+  cycleTab: (dir: 1 | -1) => void;
+  moveTab: (id: string, toIndex: number) => void;
 }
 
 const media = window.matchMedia("(prefers-color-scheme: dark)");
 const storedTheme = (localStorage.getItem("yex-theme") as ThemePref) || "system";
 const resolve = (t: ThemePref) => (t === "system" ? media.matches : t === "dark");
 
+const initialRoute = parseHash();
+const initialTabs = loadTabs(initialRoute);
+
 export const useApp = create<AppState>((set, get) => ({
-  route: parseHash(),
+  route: initialRoute,
   back: [],
   forward: [],
   navigate(name, params = {}, opts) {
@@ -120,6 +158,57 @@ export const useApp = create<AppState>((set, get) => ({
     localStorage.setItem("yex-sidebar", v ? "collapsed" : "open");
     set({ sidebarCollapsed: v });
   },
+  tabsEnabled: localStorage.getItem("yex-tabs") === "on",
+  setTabsEnabled(on) {
+    localStorage.setItem("yex-tabs", on ? "on" : "off");
+    set({ tabsEnabled: on });
+  },
+  ...initialTabs,
+  openTab(route, opts) {
+    const s = get();
+    const tab: Tab = { id: newTabId(), route: route ?? { name: "home", params: {} }, back: [], forward: [] };
+    const tabs = withActiveSaved(s);
+    const at = tabs.findIndex((t) => t.id === s.activeTab) + 1;
+    tabs.splice(at, 0, tab);
+    if (opts?.background) return set({ tabs });
+    play("nav");
+    history.replaceState(null, "", toHash(tab.route));
+    set({ tabs, activeTab: tab.id, route: tab.route, back: [], forward: [] });
+  },
+  closeTab(id) {
+    const s = get();
+    if (s.tabs.length <= 1) return;
+    const tabs = withActiveSaved(s);
+    const i = tabs.findIndex((t) => t.id === id);
+    tabs.splice(i, 1);
+    if (id !== s.activeTab) return set({ tabs });
+    const next = tabs[Math.min(i, tabs.length - 1)];
+    history.replaceState(null, "", toHash(next.route));
+    set({ tabs, activeTab: next.id, route: next.route, back: next.back, forward: next.forward });
+  },
+  switchTab(id) {
+    const s = get();
+    if (id === s.activeTab) return;
+    const tabs = withActiveSaved(s);
+    const next = tabs.find((t) => t.id === id);
+    if (!next) return;
+    play("click");
+    history.replaceState(null, "", toHash(next.route));
+    set({ tabs, activeTab: id, route: next.route, back: next.back, forward: next.forward });
+  },
+  cycleTab(dir) {
+    const { tabs, activeTab } = get();
+    const i = tabs.findIndex((t) => t.id === activeTab);
+    get().switchTab(tabs[(i + dir + tabs.length) % tabs.length].id);
+  },
+  moveTab(id, toIndex) {
+    const tabs = withActiveSaved(get());
+    const from = tabs.findIndex((t) => t.id === id);
+    if (from < 0) return;
+    const [t] = tabs.splice(from, 1);
+    tabs.splice(Math.max(0, Math.min(toIndex, tabs.length)), 0, t);
+    set({ tabs });
+  },
   expanded: JSON.parse(localStorage.getItem("yex-expanded") ?? "{}"),
   toggleExpanded(id, value) {
     const expanded = { ...get().expanded, [id]: value ?? !get().expanded[id] };
@@ -127,6 +216,22 @@ export const useApp = create<AppState>((set, get) => ({
     set({ expanded });
   },
 }));
+
+/** Copy of tabs with the live route/history written back into the active tab. */
+function withActiveSaved(s: AppState): Tab[] {
+  return s.tabs.map((t) => (t.id === s.activeTab ? { ...t, route: s.route, back: s.back, forward: s.forward } : t));
+}
+
+// Keep the active tab in sync with navigation and persist tab routes.
+useApp.subscribe((s, prev) => {
+  if (s.route !== prev.route && s.activeTab === prev.activeTab) {
+    useApp.setState({ tabs: s.tabs.map((t) => (t.id === s.activeTab ? { ...t, route: s.route, back: s.back, forward: s.forward } : t)) });
+    return;
+  }
+  if (s.tabs !== prev.tabs || s.activeTab !== prev.activeTab) {
+    localStorage.setItem(TABS_KEY, JSON.stringify({ tabs: s.tabs.map((t) => ({ id: t.id, route: t.route })), active: s.activeTab }));
+  }
+});
 
 media.addEventListener("change", () => useApp.setState((s) => ({ dark: resolve(s.theme) })));
 window.addEventListener("hashchange", () => {

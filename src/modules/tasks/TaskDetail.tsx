@@ -1,10 +1,10 @@
-import { BookIcon, CalendarBlankIcon, ClockIcon, FlagIcon, NoteIcon, PlayIcon, RepeatIcon, TimerIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
+import { BookIcon, CalendarBlankIcon, ClockIcon, FlagIcon, HashIcon, NoteIcon, PlayIcon, RepeatIcon, TimerIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { fmtMinutes, relativeDay, timeAgo } from "@/lib/dates";
 import { useList, useRemove, useRow, useUpdate } from "@/lib/query";
 import { navigate } from "@/lib/store";
 import type { Id, Priority, Repeat } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { bumpLastNumber, cn } from "@/lib/utils";
 import { timer, useTimer } from "@/modules/focus/timer";
 import { Button, Icon, IconButton } from "@/ui/core";
 import { Check, DatePicker, Select } from "@/ui/overlay";
@@ -116,6 +116,29 @@ export function TaskDetail({ id, onClose }: { id: Id; onClose: () => void }) {
           <Field icon={RepeatIcon} label="Repeat">
             <Select value={task.repeat} options={REPEATS} onChange={(repeat) => patch({ repeat })} />
           </Field>
+          {task.repeat !== "none" && (
+            <Field icon={HashIcon} label="Numbering">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={!!task.increment}
+                onClick={() => patch({ increment: !task.increment })}
+                className="flex h-7 min-w-0 items-center gap-2 rounded-md px-1.5 text-sm hover:bg-hover"
+                title="Each new occurrence bumps the last number in the title"
+              >
+                <span className={cn("relative h-[18px] w-8 shrink-0 rounded-full transition-colors", task.increment ? "bg-accent" : "bg-press")}>
+                  <span className={cn("absolute top-[2px] size-[14px] rounded-full bg-white shadow transition-[left] duration-200", task.increment ? "left-[16px]" : "left-[2px]")} />
+                </span>
+                <span className="truncate text-fg-3" dir="auto">
+                  {task.increment
+                    ? bumpLastNumber(task.title) !== task.title
+                      ? `Next: ${bumpLastNumber(task.title)}`
+                      : "Add a number to the title (e.g. Lecture 53)"
+                    : "Auto-number each repeat"}
+                </span>
+              </button>
+            </Field>
+          )}
           <Field icon={BookIcon} label="Subject">
             <Select
               value={task.subject_id ?? "none"}

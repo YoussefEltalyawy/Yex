@@ -79,6 +79,8 @@ export interface Task extends Row {
   done_at: string | null;
   estimate_min: number | null;
   repeat: Repeat;
+  /** Bump the last number in the title for each repeat (Lecture 53 → 54). */
+  increment?: boolean;
   subject_id: Id | null;
   lesson_id: Id | null;
   exam_id: Id | null;

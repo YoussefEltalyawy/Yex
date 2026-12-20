@@ -97,8 +97,8 @@
 }
 
 @theme {
-  --font-sans: "Inter Variable", "IBM Plex Sans Arabic", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-serif: "Source Serif 4 Variable", "IBM Plex Sans Arabic", Georgia, serif;
+  --font-sans: "YEX Arabic", "Inter Variable", "IBM Plex Sans Arabic", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-serif: "YEX Arabic", "Source Serif 4 Variable", "IBM Plex Sans Arabic", Georgia, serif;
   --font-mono: "Cascadia Code", ui-monospace, Consolas, monospace;
 
   --color-fg: rgb(var(--fg-rgb));
@@ -679,7 +679,8 @@ button {
 /* Explicit direction rules driven by AutoDir decorations (editor) and renderMarkdown (read-only). */
 .prose-yex [dir="rtl"],
 .prose-yex :dir(rtl) {
-  font-family: "IBM Plex Sans Arabic", var(--font-sans);
+  font-family: "YEX Arabic", "IBM Plex Sans Arabic", var(--font-sans);
+  line-height: 1.85;
 }
 .prose-yex [dir="rtl"] {
   direction: rtl;

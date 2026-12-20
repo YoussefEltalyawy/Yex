@@ -1,4 +1,4 @@
-import { BrainIcon, CaretRightIcon, CheckCircleIcon, EyeIcon, FireIcon, LeafIcon, MedalIcon, PlusIcon, XCircleIcon } from "@phosphor-icons/react";
+import { BrainIcon, CaretRightIcon, CheckCircleIcon, EyeIcon, FireIcon, LeafIcon, ListNumbersIcon, MedalIcon, PlusIcon, ShuffleIcon, XCircleIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { today } from "@/lib/dates";
@@ -9,7 +9,7 @@ import type { Flashcard, Mistake, ReviewGrade } from "@/lib/types";
 import { cn, MISTAKE_KINDS, plural } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
 import { ReviewHome } from "./ReviewHome";
-import { AutoTextarea, Button, Empty, Icon, Kbd, Progress } from "@/ui/core";
+import { AutoTextarea, Button, Empty, Icon, IconButton, Kbd, Progress } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
 import { Markdown } from "@/ui/Markdown";
 import { ConfettiBurst } from "@/ui/Motion";
@@ -38,7 +38,7 @@ type QueueItem = { kind: "mistake"; item: Mistake } | { kind: "flashcard"; item:
 /** Bare /review opens the hub; a chosen deck (start/lesson/subject/source) runs a session. */
 export default function ReviewPage(props: PageProps) {
   const p = props.params;
-  return p.start || p.lesson || p.subject || p.source ? <ReviewSession {...props} /> : <ReviewHome />;
+  return p.start || p.lesson || p.subject || p.source || p.lessons || p.chapters ? <ReviewSession {...props} /> : <ReviewHome />;
 }
 
 function ReviewSession({ params }: PageProps) {
@@ -49,7 +49,13 @@ function ReviewSession({ params }: PageProps) {
   const [format, setFormat] = useState<FormatFilter>("all");
   const [addingCard, setAddingCard] = useState(false);
 
-  const scope = params.lesson ? { lesson_id: params.lesson } : params.subject ? { subject_id: params.subject } : {};
+  // Multi-deck sessions: any items in these lessons or chapters (selection / presets from the review home).
+  const lessonSet = useMemo(() => new Set((params.lessons ?? "").split(",").filter(Boolean)), [params.lessons]);
+  const chapterSet = useMemo(() => new Set((params.chapters ?? "").split(",").filter(Boolean)), [params.chapters]);
+  const multi = lessonSet.size + chapterSet.size > 0;
+  const inSelection = (it: { lesson_id: string | null; chapter_id: string | null }) =>
+    !multi || (!!it.lesson_id && lessonSet.has(it.lesson_id)) || (!!it.chapter_id && chapterSet.has(it.chapter_id));
+  const scope = multi ? {} : params.lesson ? { lesson_id: params.lesson } : params.subject ? { subject_id: params.subject } : {};
   const dueClause = all || params.lesson ? {} : { next_review_at: { lte: today() } };
 
   const mistakeFilter = { ...scope, status: { ne: "mastered" }, ...(format !== "all" ? { format } : {}), ...dueClause };
@@ -102,16 +108,42 @@ function ReviewSession({ params }: PageProps) {
     setCovered([]);
     setFeedback(null);
     celebratedRef.current = false;
-  }, [params.lesson, params.subject, params.source, params.all, params.start]);
+  }, [params.lesson, params.subject, params.source, params.all, params.start, params.lessons, params.chapters]);
+
+  // Shuffled by default: a fixed order lets the previous card cue the next; mixing topics/formats (interleaving) improves recall.
+  const [shuffle, setShuffleState] = useState(() => localStorage.getItem("yex-review-shuffle") !== "off");
+  const baseOrder = useRef<QueueItem[]>([]);
+  const shuffled = (items: QueueItem[]) => {
+    const a = [...items];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const setShuffle = (on: boolean) => {
+    localStorage.setItem("yex-review-shuffle", on ? "on" : "off");
+    setShuffleState(on);
+    play("toggle");
+    // Reorder only what's still ahead; the current card stays put.
+    setQueue((q) => {
+      if (!q) return q;
+      const head = q.slice(0, idx + 1);
+      const keep = new Set(head);
+      const rest = baseOrder.current.filter((x) => !keep.has(x));
+      return [...head, ...(on ? shuffled(rest) : rest)];
+    });
+  };
 
   useEffect(() => {
     if (queue !== null) return;
     if (wantMistakes && !fetchedMistakes) return;
     if (wantCards && !fetchedCards) return;
     const next: QueueItem[] = [];
-    if (wantCards && fetchedCards) for (const item of fetchedCards) next.push({ kind: "flashcard", item });
-    if (wantMistakes && fetchedMistakes) for (const item of fetchedMistakes) next.push({ kind: "mistake", item });
-    setQueue(next);
+    if (wantCards && fetchedCards) for (const item of fetchedCards) if (inSelection(item)) next.push({ kind: "flashcard", item });
+    if (wantMistakes && fetchedMistakes) for (const item of fetchedMistakes) if (inSelection(item)) next.push({ kind: "mistake", item });
+    baseOrder.current = next;
+    setQueue(shuffle ? shuffled(next) : next);
   }, [fetchedMistakes, fetchedCards, wantMistakes, wantCards, queue]);
 
   const current = queue?.[idx];
@@ -226,13 +258,17 @@ function ReviewSession({ params }: PageProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest("input, textarea, [contenteditable='true']") || !current) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // Physical keys (e.code) so shortcuts work on any layout — with Arabic active, T types "ف" and F types "ب".
+      const letter = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
+      const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1] ?? (/^\d$/.test(e.key) ? e.key : null);
       if (!revealed) {
-        if ((interactiveMistakeMcq || interactiveCardMcq) && /^[a-h]$/i.test(e.key)) {
+        if ((interactiveMistakeMcq || interactiveCardMcq) && /^[a-h]$/.test(letter)) {
           const choices = m?.choices ?? fc?.choices ?? [];
-          const i = e.key.toUpperCase().charCodeAt(0) - 65;
+          const i = letter.charCodeAt(0) - 97;
           if (i < choices.length) pickMcq(i);
-        } else if (interactiveCardTf && (e.key.toLowerCase() === "t" || e.key.toLowerCase() === "f")) {
-          pickTf(e.key.toLowerCase() === "t");
+        } else if (interactiveCardTf && (letter === "t" || letter === "f")) {
+          pickTf(letter === "t");
         } else if (e.code === "Space" || e.key === "Enter") {
           e.preventDefault();
           reveal();
@@ -240,14 +276,14 @@ function ReviewSession({ params }: PageProps) {
         return;
       }
       if (e.key === "Enter" && suggested) return grade(suggested);
-      const hit = GRADES.find((x) => x.key === e.key);
+      const hit = GRADES.find((x) => x.key === digit);
       if (hit) grade(hit.g);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const scopeLabel = scopeLesson?.name ?? scopeSubject?.name;
+  const scopeLabel = params.label || scopeLesson?.name || scopeSubject?.name;
   const reviewed = Object.values(tally).reduce((a, b) => a + b, 0);
   const restart = (nextSource: SourceFilter, nextFormat: FormatFilter) => {
     setSource(nextSource);
@@ -285,6 +321,13 @@ function ReviewSession({ params }: PageProps) {
                 ]}
               />
             )}
+            <IconButton
+              icon={shuffle ? ShuffleIcon : ListNumbersIcon}
+              label={shuffle ? "Shuffled — click for original order" : "In order — click to shuffle"}
+              size="sm"
+              className={cn(shuffle && "text-accent")}
+              onClick={() => setShuffle(!shuffle)}
+            />
             <Button size="sm" variant="ghost" icon={PlusIcon} onClick={() => setAddingCard(true)}>
               New card
             </Button>

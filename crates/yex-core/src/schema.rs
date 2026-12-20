@@ -294,6 +294,7 @@ pub static ENTITIES: &[Entity] = &[
             datetime("done_at", "Completion time (set automatically)"),
             int("estimate_min", "Estimated minutes"),
             text("repeat", "Recurrence").opts(&["none", "daily", "weekdays", "weekly"]).def("\"none\""),
+            boolean("increment", "Repeating tasks: bump the last number in the title for each new occurrence (Lecture 53 → Lecture 54)").def("false"),
             reference("subject_id", "subject", "Related subject"),
             reference("lesson_id", "lesson", "Related lesson"),
             reference("exam_id", "exam", "Related quiz / trial"),

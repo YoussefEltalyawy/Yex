@@ -99,6 +99,24 @@ fn completing_repeating_task_spawns_next() {
 }
 
 #[test]
+fn incrementing_repeat_bumps_the_title_number() {
+    assert_eq!(hooks::bump_last_number("Math lecture 53 — limits"), "Math lecture 54 — limits");
+    assert_eq!(hooks::bump_last_number("Ep 09"), "Ep 10");
+    assert_eq!(hooks::bump_last_number("Unit 2 lecture 99"), "Unit 2 lecture 100");
+    assert_eq!(hooks::bump_last_number("محاضرة ٥٣"), "محاضرة ٥٤");
+    assert_eq!(hooks::bump_last_number("Weekly lecture"), "Weekly lecture");
+
+    let c = setup();
+    let today = hooks::fmt_date(hooks::today());
+    let t = crud::create(&c, "task", obj(json!({"title": "Physics lecture 53", "repeat": "weekly", "increment": true, "due_date": today}))).unwrap();
+    crud::update(&c, "task", t["id"].as_str().unwrap(), obj(json!({"done": true}))).unwrap();
+    let all = crud::list(&c, "task", &ListQuery::default()).unwrap();
+    let next = all.iter().find(|x| x["done"] == false).unwrap();
+    assert_eq!(next["title"], "Physics lecture 54");
+    assert_eq!(next["increment"], true);
+}
+
+#[test]
 fn exam_score_marks_done_and_review_ladder() {
     let c = setup();
     let e = crud::create(&c, "exam", obj(json!({"title": "Trial 1", "kind": "trial", "date": "2026-11-20"}))).unwrap();

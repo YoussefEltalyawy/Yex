@@ -701,6 +701,13 @@
         "doc": "Recurrence"
       },
       {
+        "name": "increment",
+        "kind": "bool",
+        "required": false,
+        "default": "false",
+        "doc": "Repeating tasks: bump the last number in the title for each new occurrence (Lecture 53 → Lecture 54)"
+      },
+      {
         "name": "subject_id",
         "kind": "ref",
         "refs": "subject",

@@ -119,6 +119,37 @@ pub fn before_write(conn: &Connection, e: &Entity, data: &mut Map<String, Value>
     Ok(())
 }
 
+/// "Lecture 53 — limits" → "Lecture 54 — limits". Increments the last run of digits (ASCII or
+/// Arabic-Indic), keeping zero padding ("Ep 09" → "Ep 10"); titles without a number are unchanged.
+pub fn bump_last_number(title: &str) -> String {
+    let chars: Vec<char> = title.chars().collect();
+    let digit = |c: char| -> Option<(u32, bool)> {
+        if c.is_ascii_digit() {
+            Some((c as u32 - '0' as u32, false))
+        } else if ('٠'..='٩').contains(&c) {
+            Some((c as u32 - 0x0660, true))
+        } else {
+            None
+        }
+    };
+    let Some(end) = chars.iter().rposition(|&c| digit(c).is_some()) else { return title.to_string() };
+    let mut start = end;
+    while start > 0 && digit(chars[start - 1]).is_some() {
+        start -= 1;
+    }
+    let arabic = digit(chars[end]).map(|d| d.1).unwrap_or(false);
+    let num: String = chars[start..=end].iter().map(|&c| char::from_digit(digit(c).unwrap().0, 10).unwrap()).collect();
+    let Ok(n) = num.parse::<u128>() else { return title.to_string() };
+    let mut next = format!("{:0width$}", n + 1, width = num.len());
+    if arabic {
+        next = next.chars().map(|c| char::from_u32(0x0660 + c.to_digit(10).unwrap()).unwrap()).collect();
+    }
+    let mut out: String = chars[..start].iter().collect();
+    out.push_str(&next);
+    out.extend(&chars[end + 1..]);
+    out
+}
+
 pub fn next_occurrence(repeat: &str, from: NaiveDate) -> Option<NaiveDate> {
     match repeat {
         "daily" => Some(from + Duration::days(1)),
@@ -144,9 +175,14 @@ pub fn after_update(conn: &Connection, e: &Entity, before: &Value, after: &Value
                 next = next_occurrence(repeat, next).unwrap();
             }
             let mut data = Map::new();
-            for k in ["title", "notes", "priority", "estimate_min", "repeat", "subject_id", "lesson_id", "position"] {
+            for k in ["title", "notes", "priority", "estimate_min", "repeat", "increment", "subject_id", "lesson_id", "position"] {
                 if !after[k].is_null() {
                     data.insert(k.into(), after[k].clone());
+                }
+            }
+            if after["increment"] == json!(true) {
+                if let Some(t) = after["title"].as_str() {
+                    data.insert("title".into(), json!(bump_last_number(t)));
                 }
             }
             data.insert("due_date".into(), json!(fmt_date(next)));

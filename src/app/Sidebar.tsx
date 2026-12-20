@@ -13,10 +13,18 @@ import { Icon, IconButton, type IconType } from "@/ui/core";
 import { subjectIcon } from "@/ui/icons";
 import { Menu, useContextMenu } from "@/ui/overlay";
 
-function NavRow({ active, icon, label, badge, onClick, collapsed, shortcut }: { active: boolean; icon: IconType; label: string; badge?: number | null; onClick: () => void; collapsed: boolean; shortcut?: string; tint?: string }) {
+function NavRow({ active, icon, label, badge, onClick, collapsed, shortcut, tabRoute }: { active: boolean; icon: IconType; label: string; badge?: number | null; onClick: () => void; collapsed: boolean; shortcut?: string; tint?: string; tabRoute?: string }) {
+  // With tabs on: Ctrl+click opens in a new tab, middle-click opens in a background tab.
+  const inTab = (background: boolean) => {
+    const app = useApp.getState();
+    if (!app.tabsEnabled || !tabRoute) return false;
+    app.openTab({ name: tabRoute, params: {} }, { background });
+    return true;
+  };
   return (
     <button
-      onClick={onClick}
+      onClick={(e) => ((e.ctrlKey || e.metaKey) && inTab(false)) || onClick()}
+      onAuxClick={(e) => e.button === 1 && inTab(true)}
       title={collapsed ? label : shortcut ? `${label} (${shortcut})` : undefined}
       className={cn(
         "group flex h-8 w-full items-center gap-2.5 rounded-lg px-2 text-base transition-colors duration-150",
@@ -210,6 +218,7 @@ export function Sidebar() {
             badge={badges[n.route]}
             collapsed={collapsed}
             shortcut={n.shortcut}
+            tabRoute={n.route}
             onClick={() => navigate(n.route)}
           />
         ))}

@@ -102,11 +102,12 @@ export function FlashcardCard({ card, onEdit }: { card: Flashcard; onEdit: (c: F
       )}
 
       {card.format === "tf" && (
-        <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium tint-bg tint-text" data-tf={card.correct_bool ? "true" : "false"}>
-          <span className={cn("inline-flex items-center gap-1.5", card.correct_bool ? "tint-mint tint-text" : "tint-rose tint-text")}>
-            <Icon icon={card.correct_bool ? CheckCircleIcon : XCircleIcon} size={14} weight="fill" />
-            Answer: {card.correct_bool ? "True" : "False"}
-          </span>
+        <div
+          className={cn("mt-2.5 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium tint-bg tint-text", card.correct_bool ? "tint-mint" : "tint-rose")}
+          data-tf={card.correct_bool ? "true" : "false"}
+        >
+          <Icon icon={card.correct_bool ? CheckCircleIcon : XCircleIcon} size={14} weight="fill" />
+          Answer: {card.correct_bool ? "True" : "False"}
         </div>
       )}
 

@@ -12,6 +12,7 @@ import { Toaster } from "@/ui/Toaster";
 import { CommandPalette } from "./CommandPalette";
 import { PageHeader } from "./PageHeader";
 import { Sidebar } from "./Sidebar";
+import { TabStrip } from "./TabStrip";
 import { TopBar } from "./TopBar";
 
 function useThemeSync() {
@@ -56,6 +57,15 @@ function useShortcuts() {
       if (mod && e.key.toLowerCase() === "k") {
         e.preventDefault();
         app.setPalette(!app.paletteOpen);
+      } else if (app.tabsEnabled && mod && !e.shiftKey && e.code === "KeyT") {
+        e.preventDefault();
+        app.openTab();
+      } else if (app.tabsEnabled && mod && e.code === "KeyW") {
+        e.preventDefault();
+        app.closeTab(app.activeTab);
+      } else if (app.tabsEnabled && e.ctrlKey && e.key === "Tab") {
+        e.preventDefault();
+        app.cycleTab(e.shiftKey ? -1 : 1);
       } else if (mod && e.key === "\\") {
         e.preventDefault();
         app.toggleSidebar();
@@ -120,6 +130,7 @@ function PageHost() {
 
 export function Shell() {
   const mistakeDialog = useApp((s) => s.mistakeDialog);
+  const tabsEnabled = useApp((s) => s.tabsEnabled);
   useThemeSync();
   useShortcuts();
   useFocusRemote();
@@ -137,9 +148,12 @@ export function Shell() {
       <TopBar />
       <div className="flex min-h-0 flex-1">
         <Sidebar />
-        <main className="relative isolate flex min-w-0 flex-1 flex-col overflow-hidden rounded-tl-[14px]">
-          <PageHost />
-        </main>
+        <div className="flex min-w-0 flex-1 flex-col">
+          {tabsEnabled && <TabStrip />}
+          <main className="relative isolate flex min-w-0 flex-1 flex-col overflow-hidden rounded-tl-[14px]">
+            <PageHost />
+          </main>
+        </div>
       </div>
       <CommandPalette />
       <MistakeEditor open={!!mistakeDialog} onClose={() => useApp.setState({ mistakeDialog: null })} lessonId={mistakeDialog?.lessonId} />

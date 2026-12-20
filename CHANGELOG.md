@@ -29,6 +29,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changed: sync matches the desktop savings: debounced local edits, attachments listed only when `att_seq` changes, 5 min fallback poll with realtime (30 s without), focus-timer settings stay local.
 - Fixed: the medium Today widget no longer clips with more than three tasks; the Study time widget's streak moved under the hours.
 
+## [0.4.0] - 2026-12-21
+
+### Added
+
+- Review hub redesign: today card with reviewed-today, open items and a 7-day forecast; subject → chapter → lesson tree with checkboxes; review several lessons or whole chapters together; "Review chapter" / "Practice chapter" on every chapter.
+- Review presets: save a selection (lessons, whole chapters, cards/mistakes filter) as a named preset, then start, edit, rename or delete it. Presets sync between devices (`review.presets` setting).
+- Shuffled review sessions by default (interleaving beats a fixed order for recall), with a toggle for the original order.
+- Auto-numbered repeating tasks: turn on "Numbering" and each new occurrence bumps the last number in the title (Lecture 53 → Lecture 54, Arabic-Indic digits and zero padding kept).
+- Optional tabs (Settings → Appearance → Tabs): Ctrl+T, Ctrl+W, Ctrl+Tab, Ctrl/middle-click sidebar items, drag to reorder; tabs restore on restart.
+- Arabic text size setting (Normal / Large / Larger, default Large): enlarges only Arabic letters app-wide, with roomier line height in Arabic paragraphs.
+
+### Fixed
+
+- Flashcard and review shortcuts (T/F, A–D, 1–4) work on any keyboard layout, including Arabic.
+- True/False answer badge is red for False (it had red text on a green background).
+- Review hub no longer shows a hard-edged grey band against the top bar and sidebar.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed
@@ -88,7 +105,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SwiftUI iPhone companion app with widgets, notifications, stats, RTL support, and sync.
 - Light and dark themes, interface zoom, color palettes, Mica/Acrylic/solid window materials, and Arabic-aware Markdown rendering.
 
-[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/YoussefEltalyawy/Yex/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/YoussefEltalyawy/Yex/compare/v0.1.0...v0.2.1

@@ -5,6 +5,9 @@ import { Shell } from "./app/Shell";
 import { initBackend } from "./lib/backend";
 import { queryClient } from "./lib/query";
 import "./styles/index.css";
+import { applyArabicScale } from "./lib/arabicFont";
+
+applyArabicScale();
 
 initBackend()
   .then(() =>

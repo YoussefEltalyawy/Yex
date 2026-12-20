@@ -9,6 +9,7 @@ import type { EntityName, ListQuery, Mistake, Overview, ReviewGrade, SyncStatus,
 import schemaJson from "./schema.json";
 import { seedDemo } from "./demo-seed";
 import { addDays, toDateStr } from "./dates";
+import { bumpLastNumber } from "./utils";
 
 type Rec = Record<string, unknown> & { id: string; created_at: string; updated_at: string; deleted_at: string | null };
 interface FieldDef { name: string; kind: string; refs?: string; options?: string[]; required: boolean; default?: string; cascade?: boolean }
@@ -232,8 +233,8 @@ export function createMockBackend(): Backend {
       let next = addDays(base, step);
       while (row.repeat === "weekdays" && next.getDay() === 5) next = addDays(next, 1);
       while (toDateStr(next) < toDateStr(new Date())) next = addDays(next, step);
-      const { title, notes, priority, estimate_min, repeat, subject_id, lesson_id, position } = row as unknown as Task;
-      create("task", { title, notes, priority, estimate_min, repeat, subject_id, lesson_id, position, due_date: toDateStr(next) });
+      const { title, notes, priority, estimate_min, repeat, increment, subject_id, lesson_id, position } = row as unknown as Task;
+      create("task", { title: increment ? bumpLastNumber(title) : title, notes, priority, estimate_min, repeat, increment, subject_id, lesson_id, position, due_date: toDateStr(next) });
     }
     persist();
     return { ...row };

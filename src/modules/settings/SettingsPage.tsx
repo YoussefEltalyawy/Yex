@@ -8,6 +8,7 @@ import { useSetting } from "@/lib/query";
 import { type ColorPalette, type ThemePref, useApp, type WindowMaterial } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import { play, soundPrefs } from "@/lib/sound";
+import { applyArabicScale, type ArabicScale, getArabicScale } from "@/lib/arabicFont";
 import { cn } from "@/lib/utils";
 import { DEFAULT_SETTINGS, timer, useTimer } from "@/modules/focus/timer";
 import type { PageProps } from "@/modules/types";
@@ -116,10 +117,12 @@ export default function SettingsPage({ params }: PageProps) {
   const acrylicTint = useApp((s) => s.acrylicTint);
   const colorPalette = useApp((s) => s.colorPalette);
   const zoom = useApp((s) => s.zoom);
+  const tabsEnabled = useApp((s) => s.tabsEnabled);
   const [name, setName] = useSetting("profile.name", "");
   const [draft, setDraft] = useState(name);
   const ts = useTimer((s) => s.settings);
   const [sound, setSound] = useState(soundPrefs.get());
+  const [arScale, setArScale] = useState<ArabicScale>(getArabicScale());
   const { data: info } = useQuery({ queryKey: ["app-info"], queryFn: () => backend().appInfo() });
   const scrolled = useRef(false);
   useEffect(() => setDraft(name), [name]);
@@ -196,6 +199,35 @@ export default function SettingsPage({ params }: PageProps) {
                   Reset
                 </Button>
               )}
+            </Row>
+            <Row label="Tabs" hint="Keep several pages open, like a browser — Ctrl+T new tab, Ctrl+W close, Ctrl+Tab switch, Ctrl/middle-click a sidebar item to open it in a new tab">
+              <Segmented<"on" | "off">
+                size="sm"
+                value={tabsEnabled ? "on" : "off"}
+                onChange={(v) => useApp.getState().setTabsEnabled(v === "on")}
+                options={[
+                  { value: "off", label: "Off" },
+                  { value: "on", label: "On" },
+                ]}
+              />
+            </Row>
+            <Row label="Arabic text size" hint="Arabic script looks smaller than Latin at the same size — this enlarges only Arabic letters, everywhere">
+              <Segmented<ArabicScale>
+                size="sm"
+                value={arScale}
+                onChange={(v) => {
+                  setArScale(v);
+                  applyArabicScale(v);
+                }}
+                options={[
+                  { value: "normal", label: "Normal" },
+                  { value: "large", label: "Large" },
+                  { value: "larger", label: "Larger" },
+                ]}
+              />
+              <span className="ms-2 text-sm text-fg-2" dir="rtl">
+                أبجد هوز
+              </span>
             </Row>
             <Row label="Window style" hint="Acrylic blurs what's behind the window into frosted glass; Mica tints softly from your desktop wallpaper">
               <Segmented<WindowMaterial>
