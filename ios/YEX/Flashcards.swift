@@ -584,7 +584,7 @@ struct ReviewHome: View {
                 Spacer()
                 Button {
                     shuffle.toggle()
-                    Feedback.play(.pop)
+                    Feedback.play(.tick)
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: shuffle ? "shuffle" : "list.number").font(.caption2.weight(.semibold))
@@ -687,51 +687,57 @@ struct ReviewHome: View {
                         return nil
                     }()
                     let isEditing = editingPresetID == p.id
-                    HStack(spacing: 12) {
-                        Tile(icon: subjectIcon(firstSubject?["icon"] ?? ""), color: firstSubject?["color"] ?? "lilac", size: 34)
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
-                                Text(p.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                                if src != .all {
-                                    Text(src == .flashcards ? "Cards" : "Mistakes")
-                                        .font(.caption2.weight(.medium))
-                                        .padding(.horizontal, 6).padding(.vertical, 2)
-                                        .background(theme.ink.opacity(0.07), in: Capsule())
-                                        .foregroundStyle(theme.muted)
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 12) {
+                            Tile(icon: subjectIcon(firstSubject?["icon"] ?? ""), color: firstSubject?["color"] ?? "lilac", size: 36)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(p.name).font(.body.weight(.semibold)).lineLimit(2)
+                                HStack(spacing: 6) {
+                                    Text("\(presetSummary(p)) · \(due) due · \(open) open")
+                                        .font(.caption).monospacedDigit().foregroundStyle(theme.muted)
+                                        .fixedSize(horizontal: true, vertical: false)
                                 }
                             }
-                            Text("\(presetSummary(p)) · \(due) due / \(open) open")
-                                .font(.caption).monospacedDigit().foregroundStyle(theme.muted).lineLimit(1)
-                        }
-                        Spacer(minLength: 4)
-                        Button(due > 0 ? "Review \(due)" : "Practice") {
-                            router.review = .multi(lessons: p.lessons, chapters: p.chapters, all: due == 0, source: src, label: p.name)
-                        }
-                        .font(.caption.weight(.semibold)).monospacedDigit()
-                        .yexButton(prominent: due > 0)
-                        .disabled(open == 0)
-                        Menu {
-                            Button("Study all open (\(open))", systemImage: "books.vertical") {
-                                router.review = .multi(lessons: p.lessons, chapters: p.chapters, all: true, source: src, label: p.name)
-                            }.disabled(open == 0)
-                            Button("Edit decks", systemImage: "checklist") {
-                                loadPresetForEdit(p, chapters: chapterMap, lessonsByChapter: lessonsByChapter)
+                            Spacer(minLength: 4)
+                            Menu {
+                                Button("Study all open (\(open))", systemImage: "books.vertical") {
+                                    router.review = .multi(lessons: p.lessons, chapters: p.chapters, all: true, source: src, label: p.name)
+                                }.disabled(open == 0)
+                                Button("Edit decks", systemImage: "checklist") {
+                                    loadPresetForEdit(p, chapters: chapterMap, lessonsByChapter: lessonsByChapter)
+                                }
+                                Button("Rename", systemImage: "pencil") { presetSheet = .rename(p) }
+                                Divider()
+                                Button("Delete preset", systemImage: "trash", role: .destructive) {
+                                    if editingPresetID == p.id { clearSelection() }
+                                    savePresets(presets.filter { $0.id != p.id })
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis.circle").font(.title3).foregroundStyle(theme.muted)
+                                    .frame(width: 30, height: 30).contentShape(Rectangle())
                             }
-                            Button("Rename", systemImage: "pencil") { presetSheet = .rename(p) }
-                            Divider()
-                            Button("Delete preset", systemImage: "trash", role: .destructive) {
-                                if editingPresetID == p.id { clearSelection() }
-                                savePresets(presets.filter { $0.id != p.id })
+                        }
+                        HStack(spacing: 8) {
+                            if src != .all {
+                                Text(src == .flashcards ? "Cards only" : "Mistakes only")
+                                    .font(.caption.weight(.medium))
+                                    .padding(.horizontal, 10).padding(.vertical, 5)
+                                    .background(theme.ink.opacity(0.07), in: Capsule())
+                                    .foregroundStyle(theme.muted)
                             }
-                        } label: {
-                            Image(systemName: "ellipsis.circle").font(.body).foregroundStyle(theme.muted)
-                                .frame(width: 28, height: 28).contentShape(Rectangle())
+                            Spacer(minLength: 4)
+                            Button(due > 0 ? "Review \(due)" : "Practice") {
+                                router.review = .multi(lessons: p.lessons, chapters: p.chapters, all: due == 0, source: src, label: p.name)
+                            }
+                            .font(.subheadline.weight(.semibold)).monospacedDigit()
+                            .yexButton(prominent: due > 0)
+                            .disabled(open == 0)
                         }
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 12)
+                    .padding(14)
                     .background(isEditing ? theme.accent.opacity(0.08) : Color.clear)
                     .textDirection(p.name)
-                    if idx < presets.count - 1 { Divider().padding(.leading, 60) }
+                    if idx < presets.count - 1 { Divider().padding(.leading, 14) }
                 }
             }
             .cardSurface()
@@ -857,6 +863,7 @@ struct ReviewHome: View {
                         HStack(spacing: 8) {
                             TickBox(state: selChapters.contains(c.id) ? .on : .off) {
                                 if selChapters.contains(c.id) { selChapters.remove(c.id) } else { selChapters.insert(c.id) }
+                                Feedback.play(.tick)
                             }
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("Chapter-level items").font(.caption.weight(.medium)).foregroundStyle(theme.muted)
@@ -877,6 +884,7 @@ struct ReviewHome: View {
         HStack(spacing: 8) {
             TickBox(state: on ? .on : .off) {
                 if on { selLessons.remove(l.id) } else { selLessons.insert(l.id) }
+                Feedback.play(.tick)
             }
             Button { router.paths[.study, default: []].append(.lesson(l.id, mistakes: false)) } label: {
                 VStack(alignment: .leading, spacing: 2) {
@@ -1039,7 +1047,7 @@ struct ReviewHome: View {
             selChapters.remove(cid)
             for l in lessons { selLessons.remove(l.id) }
         }
-        Feedback.play(.pop)
+        Feedback.play(.tick)
     }
 
     private func toggleSubject(state: CheckState, chapters: [Row], looseLessons: [Row], lessonsByChapter: [String: [Row]]) {
@@ -1053,7 +1061,7 @@ struct ReviewHome: View {
         for l in looseLessons {
             if select { selLessons.insert(l.id) } else { selLessons.remove(l.id) }
         }
-        Feedback.play(.pop)
+        Feedback.play(.tick)
     }
 
     /// Mirrors desktop `selectionScope`: fully selected chapters are stored as chapter IDs (removing

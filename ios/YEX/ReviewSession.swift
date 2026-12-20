@@ -139,7 +139,7 @@ struct ReviewSession: View {
 
     private func toggleShuffle() {
         shuffle.toggle()
-        Feedback.play(.pop)
+        Feedback.play(.tick)
         guard let q = queue, index < q.count else { return }
         let head = Array(q.prefix(index + 1))
         let keep = Set(head)
