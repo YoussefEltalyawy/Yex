@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### iOS companion 1.5.1 (build 15)
+- Changed: redesigned Review presets as a horizontal swipeable card shelf (Option C) with a top icon + `•••` header, clean Arabic RTL / English LTR alignment, and a full-width primary Review/Practice pill button (single saved preset spans full width).
+
 ### iOS companion 1.5.0 (build 14)
 - Added: mobile Review hub inside Study → Review with a subject → chapter → lesson tree, tri-state checkboxes, multi-deck sessions (combining lessons and whole chapters), "Review chapter / Practice chapter" actions, and a Today card with reviewed-today count, open items, and a 7-day due forecast.
 - Added: synced review presets stored under the desktop `review.presets` setting (`{id, name, lessons, chapters, source?}`), with one-tap Review/Practice, Study all, Edit decks, Rename, and Delete.

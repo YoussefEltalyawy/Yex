@@ -674,73 +674,134 @@ struct ReviewHome: View {
                     .font(.caption).foregroundStyle(theme.muted)
             }
             .padding(14).frame(maxWidth: .infinity, alignment: .leading).cardSurface()
+        } else if presets.count == 1, let p = presets.first {
+            presetCard(
+                p, cards: cards, mistakes: mistakes, today: today,
+                subjectMap: subjectMap, chapterMap: chapterMap, lessonMap: lessonMap,
+                lessonsByChapter: lessonsByChapter
+            )
         } else {
-            VStack(spacing: 0) {
-                ForEach(Array(presets.enumerated()), id: \.element.id) { idx, p in
-                    let pt = Self.scopeTally(lessons: p.lessons, chapters: p.chapters, cards: cards, mistakes: mistakes, today: today)
-                    let src = p.source ?? .all
-                    let due = pt.due(for: src)
-                    let open = pt.open(for: src)
-                    let firstSubject: Row? = {
-                        if let lid = p.lessons.first, let l = lessonMap[lid] { return subjectMap[l["subject_id"]] }
-                        if let cid = p.chapters.first, let c = chapterMap[cid] { return subjectMap[c["subject_id"]] }
-                        return nil
-                    }()
-                    let isEditing = editingPresetID == p.id
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 12) {
-                            Tile(icon: subjectIcon(firstSubject?["icon"] ?? ""), color: firstSubject?["color"] ?? "lilac", size: 36)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(p.name).font(.body.weight(.semibold)).lineLimit(2)
-                                HStack(spacing: 6) {
-                                    Text("\(presetSummary(p)) · \(due) due · \(open) open")
-                                        .font(.caption).monospacedDigit().foregroundStyle(theme.muted)
-                                        .fixedSize(horizontal: true, vertical: false)
-                                }
-                            }
-                            Spacer(minLength: 4)
-                            Menu {
-                                Button("Study all open (\(open))", systemImage: "books.vertical") {
-                                    router.review = .multi(lessons: p.lessons, chapters: p.chapters, all: true, source: src, label: p.name)
-                                }.disabled(open == 0)
-                                Button("Edit decks", systemImage: "checklist") {
-                                    loadPresetForEdit(p, chapters: chapterMap, lessonsByChapter: lessonsByChapter)
-                                }
-                                Button("Rename", systemImage: "pencil") { presetSheet = .rename(p) }
-                                Divider()
-                                Button("Delete preset", systemImage: "trash", role: .destructive) {
-                                    if editingPresetID == p.id { clearSelection() }
-                                    savePresets(presets.filter { $0.id != p.id })
-                                }
-                            } label: {
-                                Image(systemName: "ellipsis.circle").font(.title3).foregroundStyle(theme.muted)
-                                    .frame(width: 30, height: 30).contentShape(Rectangle())
-                            }
-                        }
-                        HStack(spacing: 8) {
-                            if src != .all {
-                                Text(src == .flashcards ? "Cards only" : "Mistakes only")
-                                    .font(.caption.weight(.medium))
-                                    .padding(.horizontal, 10).padding(.vertical, 5)
-                                    .background(theme.ink.opacity(0.07), in: Capsule())
-                                    .foregroundStyle(theme.muted)
-                            }
-                            Spacer(minLength: 4)
-                            Button(due > 0 ? "Review \(due)" : "Practice") {
-                                router.review = .multi(lessons: p.lessons, chapters: p.chapters, all: due == 0, source: src, label: p.name)
-                            }
-                            .font(.subheadline.weight(.semibold)).monospacedDigit()
-                            .yexButton(prominent: due > 0)
-                            .disabled(open == 0)
-                        }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(presets) { p in
+                        presetCard(
+                            p, cards: cards, mistakes: mistakes, today: today,
+                            subjectMap: subjectMap, chapterMap: chapterMap, lessonMap: lessonMap,
+                            lessonsByChapter: lessonsByChapter
+                        )
+                        .frame(width: 248)
                     }
-                    .padding(14)
-                    .background(isEditing ? theme.accent.opacity(0.08) : Color.clear)
-                    .textDirection(p.name)
-                    if idx < presets.count - 1 { Divider().padding(.leading, 14) }
+                }
+                .scrollTargetLayout()
+                .padding(.vertical, 4)
+            }
+            .scrollTargetBehavior(.viewAligned)
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .padding(.horizontal, -16)
+        }
+    }
+
+    @ViewBuilder private func presetCard(
+        _ p: ReviewPreset,
+        cards: [Row], mistakes: [Row], today: String,
+        subjectMap: [String: Row], chapterMap: [String: Row], lessonMap: [String: Row],
+        lessonsByChapter: [String: [Row]]
+    ) -> some View {
+        let pt = Self.scopeTally(lessons: p.lessons, chapters: p.chapters, cards: cards, mistakes: mistakes, today: today)
+        let src = p.source ?? .all
+        let due = pt.due(for: src)
+        let open = pt.open(for: src)
+        let firstSubject: Row? = {
+            if let lid = p.lessons.first, let l = lessonMap[lid] { return subjectMap[l["subject_id"]] }
+            if let cid = p.chapters.first, let c = chapterMap[cid] { return subjectMap[c["subject_id"]] }
+            return nil
+        }()
+        let isEditing = editingPresetID == p.id
+        let rtl = isRTL(p.name)
+
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Tile(icon: subjectIcon(firstSubject?["icon"] ?? ""), color: firstSubject?["color"] ?? "lilac", size: 36)
+                Spacer(minLength: 4)
+                Menu {
+                    Button("Study all open (\(open))", systemImage: "books.vertical") {
+                        router.review = .multi(lessons: p.lessons, chapters: p.chapters, all: true, source: src, label: p.name)
+                    }.disabled(open == 0)
+                    Button("Edit decks", systemImage: "checklist") {
+                        loadPresetForEdit(p, chapters: chapterMap, lessonsByChapter: lessonsByChapter)
+                    }
+                    Button("Rename", systemImage: "pencil") { presetSheet = .rename(p) }
+                    Divider()
+                    Button("Delete preset", systemImage: "trash", role: .destructive) {
+                        if editingPresetID == p.id { clearSelection() }
+                        savePresets(presets.filter { $0.id != p.id })
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(theme.muted)
+                        .frame(width: 30, height: 30)
+                        .background(theme.ink.opacity(0.06), in: Circle())
+                        .contentShape(Circle())
                 }
             }
-            .cardSurface()
+
+            VStack(alignment: rtl ? .trailing : .leading, spacing: 4) {
+                Text(p.name)
+                    .font(.body.weight(.semibold))
+                    .lineLimit(2)
+                    .multilineTextAlignment(rtl ? .trailing : .leading)
+                    .frame(maxWidth: .infinity, alignment: rtl ? .trailing : .leading)
+                    .environment(\.layoutDirection, rtl ? .rightToLeft : .leftToRight)
+                HStack(spacing: 6) {
+                    Text("\(presetSummary(p)) · \(open) open")
+                        .font(.caption).monospacedDigit().foregroundStyle(theme.muted)
+                        .lineLimit(1)
+                    if src != .all {
+                        Text(src == .flashcards ? "Cards" : "Mistakes")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(theme.ink.opacity(0.07), in: Capsule())
+                            .foregroundStyle(theme.muted)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: rtl ? .trailing : .leading)
+            }
+
+            if open == 0 {
+                Text("No open items")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(theme.muted)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 36)
+                    .background(theme.ink.opacity(0.04), in: Capsule())
+            } else {
+                Button {
+                    router.review = .multi(lessons: p.lessons, chapters: p.chapters, all: due == 0, source: src, label: p.name)
+                } label: {
+                    HStack(spacing: 6) {
+                        if due > 0 { Image(systemName: "play.fill").font(.caption2.weight(.bold)) }
+                        Text(due > 0 ? "Review \(due)" : "Practice \(open)")
+                    }
+                    .font(.subheadline.weight(.semibold)).monospacedDigit()
+                    .foregroundStyle(due > 0 ? theme.canvas : theme.ink)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 38)
+                    .background(due > 0 ? theme.accent : theme.ink.opacity(0.07), in: Capsule())
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(isEditing ? theme.accent.opacity(0.06) : Color.clear)
+        .cardSurface()
+        .overlay {
+            if isEditing {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(theme.accent, lineWidth: 1.5)
+            }
         }
     }
 
