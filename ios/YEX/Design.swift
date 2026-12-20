@@ -17,10 +17,13 @@ extension ToolbarContent {
 }
 
 extension View {
-    @ViewBuilder func yexGlass(interactive: Bool = false) -> some View {
-        if #available(iOS 26, *) { glassEffect(interactive ? .regular.interactive() : .regular, in: Capsule()) }
-        else {
+    @ViewBuilder func yexGlass(interactive: Bool = false, tint: Color? = nil) -> some View {
+        if #available(iOS 26, *) {
+            let base: Glass = interactive ? .regular.interactive() : .regular
+            glassEffect(tint.map { base.tint($0) } ?? base, in: Capsule())
+        } else {
             background(.ultraThinMaterial, in: Capsule())
+                .background((tint ?? .clear).opacity(0.4), in: Capsule())
                 .overlay(Capsule().strokeBorder(.white.opacity(0.3), lineWidth: 0.6))
         }
     }

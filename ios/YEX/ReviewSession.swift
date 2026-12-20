@@ -81,7 +81,7 @@ struct ReviewSession: View {
                         }
                         .foregroundStyle(theme.tintInk("peach"))
                         .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(theme.tint("peach").opacity(theme.dark ? 0.22 : 0.15), in: Capsule())
+                        .yexGlass(tint: Color.orange.opacity(0.28))
                         .fixedSize()
                         .contentTransition(.numericText())
                         .accessibilityLabel("\(streak) in a row")
