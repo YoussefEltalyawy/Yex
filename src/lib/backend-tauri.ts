@@ -14,6 +14,7 @@ export async function createTauriBackend(): Promise<Backend> {
     remove: (entity, id) => invoke("db_delete", { entity, id }),
     restore: (entity, id) => invoke("db_restore", { entity, id }),
     reviewMistake: (id, grade) => invoke("mistake_review", { id, grade }),
+    reviewFlashcard: (id, grade) => invoke("flashcard_review", { id, grade }),
     overview: () => invoke("get_overview"),
     settings: () => invoke("settings_all"),
     setSetting: (key, value) => invoke("setting_set", { key, value }),

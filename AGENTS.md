@@ -4,7 +4,7 @@ Local-first Windows desktop "life dashboard" for a Thanaweya Amma student: study
 
 ## Stack
 - **Tauri v2** (Rust + system WebView2, no Electron). Frameless window with Mica, custom caption buttons (`src/app/WindowControls.tsx`).
-- **Frontend**: React 19 + TypeScript + Vite 8 + Tailwind v4, TanStack Query, zustand, TipTap 3 (markdown storage), Hugeicons. Charts are hand-written SVG (no chart libs).
+- **Frontend**: React 19 + TypeScript + Vite 8 + Tailwind v4, TanStack Query, zustand, TipTap 3 (markdown storage), Phosphor Icons (UI) + Hugeicons (subject icons only). Charts are hand-written SVG (no chart libs).
 - **Storage**: SQLite (rusqlite, bundled, WAL) at `%APPDATA%\app.yex.desktop\yex.db` (override with `YEX_DB`). Attachments in `attachments/` next to the DB.
 
 ## Layout
@@ -52,7 +52,7 @@ After every change/version, run `npm run app:build` — it builds the installer 
 
 ## UI conventions
 - Craft-inspired: warm paper canvas, white cards with soft shadows (no hard borders), colored icon tiles, raised white selection pills, soft tinted page covers (`tint-cover`, `home-cover`), bold sans titles (`font-display`), accent-colored primary buttons, pill segmented controls.
-- **Never use emoji as icons.** Icons come from Hugeicons (`@hugeicons/core-free-icons`, MIT). Subject icons are keys from `src/ui/icons.tsx` (must match `SUBJECT_ICONS` in schema.rs).
+- **Never use emoji as icons.** UI icons come from Phosphor (`@phosphor-icons/react`, MIT; import the `*Icon` names, render via `<Icon>` from `src/ui/core.tsx`, selected nav items use `weight="fill"`). Subject icons stay Hugeicons: keys from `src/ui/icons.tsx` (must match `SUBJECT_ICONS` in schema.rs).
 - Tokens in `src/styles/index.css`: `text-fg/-2/-3/-4`, `bg-canvas/surface/surface-2/hover/selected`, `shadow-card/pop/panel`, `accent`, pastel tints via `tint-<color>` + `tint-bg|tint-text|tint-solid`. Serif display font via `font-display`.
 - Pages: `<PageHeader crumbs actions/>` (draggable title bar region) then a scrollable body; titles in `font-display`.
 - All text inputs use `dir="auto"`; markdown blocks get per-block direction so Arabic renders RTL.

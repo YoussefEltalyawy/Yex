@@ -134,6 +134,53 @@ export function seedDemo({ create, settings }: { create: Create; settings: Recor
     });
   });
 
+  // Demo flashcards covering all 4 Gizmo-inspired formats (Basic, Cloze, MCQ, True/False)
+  const demoCards: Record<string, unknown>[] = [
+    {
+      lesson_id: lessons["Limits"].id,
+      format: "basic",
+      front: "State the fundamental trig limit $\\lim_{x \\to 0} \\frac{\\sin(ax)}{x}$.",
+      back: "$$\\lim_{x \\to 0} \\frac{\\sin(ax)}{x} = a$$",
+      hint: "Multiply and divide by a",
+      explanation: "Uses the squeeze theorem identity $\\lim_{u \\to 0} \\frac{\\sin u}{u} = 1$.",
+      next_review_at: d(0),
+    },
+    {
+      lesson_id: lessons["Iron"].id,
+      format: "cloze",
+      front: "In the Haber process, the catalyst is {{Fe}} and roasting iron pyrites produces {{Fe2O3}}.",
+      hint: "Transition metal catalyst + reddish-brown oxide",
+      explanation: "Reaction: $\\ce{N2 + 3H2 <=>[Fe, 500^\\circ C] 2NH3}$.",
+      next_review_at: d(0),
+    },
+    {
+      lesson_id: lessons["Iron"].id,
+      format: "mcq",
+      front: "What is the colour of ferric oxide ($\\ce{Fe2O3}$)?",
+      choices: ["Black", "Reddish-brown", "Green", "Pale yellow"],
+      correct_choice: 1,
+      explanation: "$\\ce{FeO}$ and $\\ce{Fe3O4}$ are black; $\\ce{Fe2O3}$ (haematite) is reddish-brown.",
+      next_review_at: d(0),
+    },
+    {
+      lesson_id: lessons["Kirchhoff's laws"].id,
+      format: "tf",
+      front: "Kirchhoff's voltage law (KVL) is a direct consequence of conservation of charge.",
+      correct_bool: false,
+      explanation: "KVL reflects conservation of **energy**; KCL (current law) reflects conservation of **charge**.",
+      next_review_at: d(0),
+    },
+    {
+      lesson_id: lessons["الحال"].id,
+      format: "cloze",
+      front: "الحال وصف نكرة {{منصوب}} يبيّن هيئة صاحبه، وصاحب الحال يكون {{معرفة}} دائماً.",
+      hint: "ما حكم الحال الإعرابي وحالة صاحبه؟",
+      explanation: "الجمل وأشباه الجمل بعد المعارف أحوال، وبعد النكرات صفات.",
+      next_review_at: d(0),
+    },
+  ];
+  for (const card of demoCards) create("flashcard", card);
+
   const tasks: [string, number | null, string, number | null, boolean, string | null, string?][] = [
     ["Solve 20 limits questions", 0, "high", 50, true, "Limits"],
     ["Review Kirchhoff's mistakes", 0, "high", 30, false, "Kirchhoff's laws"],

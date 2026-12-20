@@ -1,4 +1,4 @@
-import { Add01Icon, AiMagicIcon, Calendar03Icon, Copy01Icon, Folder01Icon, KeyboardIcon, MinusSignIcon, PaintBoardIcon, Tick02Icon, UserIcon, Database01Icon, Timer02Icon, VolumeHighIcon } from "@hugeicons/core-free-icons";
+import { CalendarBlankIcon, CheckIcon, CopyIcon, DatabaseIcon, FolderIcon, KeyboardIcon, MagicWandIcon, MinusIcon, PaletteIcon, PlusIcon, SpeakerHighIcon, TimerIcon, UserIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
@@ -50,7 +50,7 @@ function CopyBlock({ code, label }: { code: string; label: string }) {
         <Button
           size="xs"
           variant="ghost"
-          icon={copied ? Tick02Icon : Copy01Icon}
+          icon={copied ? CheckIcon : CopyIcon}
           onClick={() => {
             navigator.clipboard.writeText(code);
             setCopied(true);
@@ -98,12 +98,12 @@ function ThanaweyaSection() {
   const [startDate, setStartDate] = useSetting("thanaweya.start_date", DEFAULT_START_DATE);
   const row = (value: string, onChange: (v: string) => void) => (
     <DatePicker value={value} onChange={(d) => d && onChange(d)} allowClear={false} className="h-8 rounded-lg px-2.5 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-stroke)]">
-      <Icon icon={Calendar03Icon} size={14} className="text-fg-3" />
+      <Icon icon={CalendarBlankIcon} size={14} className="text-fg-3" />
       {fmtDate(value)}
     </DatePicker>
   );
   return (
-    <Section id="thanaweya" icon={Calendar03Icon} title="Thanaweya Amma countdown" desc="The countdown card on Home — the night sky brightens toward dawn as the exam nears.">
+    <Section id="thanaweya" icon={CalendarBlankIcon} title="Thanaweya Amma countdown" desc="The countdown card on Home — the night sky brightens toward dawn as the exam nears.">
       <Row label="Journey start" hint="When the road began — used for the progress bar">{row(startDate, setStartDate)}</Row>
       <Row label="First exam" hint="The day it all ends — the countdown counts down to this">{row(examDate, setExamDate)}</Row>
     </Section>
@@ -153,7 +153,7 @@ export default function SettingsPage({ params }: PageProps) {
 
           <ThanaweyaSection />
 
-          <Section id="appearance" icon={PaintBoardIcon} title="Appearance">
+          <Section id="appearance" icon={PaletteIcon} title="Appearance">
             <Row label="Theme" hint="System follows Windows' light/dark setting">
               <Segmented<ThemePref>
                 value={theme}
@@ -188,9 +188,9 @@ export default function SettingsPage({ params }: PageProps) {
               />
             </Row>
             <Row label="Interface size" hint="Zoom the whole app — Ctrl + / Ctrl − / Ctrl 0 to reset">
-              <Button size="sm" variant="outline" icon={MinusSignIcon} aria-label="Zoom out" onClick={() => useApp.getState().setZoom(zoom - 0.05)} />
+              <Button size="sm" variant="outline" icon={MinusIcon} aria-label="Zoom out" onClick={() => useApp.getState().setZoom(zoom - 0.05)} />
               <span className="w-12 text-center text-sm font-medium tabular">{Math.round(zoom * 100)}%</span>
-              <Button size="sm" variant="outline" icon={Add01Icon} aria-label="Zoom in" onClick={() => useApp.getState().setZoom(zoom + 0.05)} />
+              <Button size="sm" variant="outline" icon={PlusIcon} aria-label="Zoom in" onClick={() => useApp.getState().setZoom(zoom + 0.05)} />
               {zoom !== 1 && (
                 <Button size="sm" variant="ghost" onClick={() => useApp.getState().setZoom(1)}>
                   Reset
@@ -224,7 +224,7 @@ export default function SettingsPage({ params }: PageProps) {
             )}
           </Section>
 
-          <Section id="sound" icon={VolumeHighIcon} title="Sound" desc="Small tactile sounds when you tick tasks, switch pages, start the timer and grade reviews.">
+          <Section id="sound" icon={SpeakerHighIcon} title="Sound" desc="Small tactile sounds when you tick tasks, switch pages, start the timer and grade reviews.">
             <Row label="Interface sounds">
               <Segmented<"on" | "off">
                 value={sound.on ? "on" : "off"}
@@ -257,7 +257,7 @@ export default function SettingsPage({ params }: PageProps) {
             </Row>
           </Section>
 
-          <Section id="focus" icon={Timer02Icon} title="Focus timer" desc="Fine-tune durations from the gear on the Focus page.">
+          <Section id="focus" icon={TimerIcon} title="Focus timer" desc="Fine-tune durations from the gear on the Focus page.">
             <Row label="Pomodoro" hint={`${ts.focus} min focus · ${ts.short} min short break · ${ts.long} min long break every ${ts.longEvery}`}>
               <Button size="sm" variant="ghost" onClick={() => timer.setSettings(DEFAULT_SETTINGS)}>
                 Reset to defaults
@@ -267,7 +267,7 @@ export default function SettingsPage({ params }: PageProps) {
 
           <SyncSection />
 
-          <Section id="agents" icon={AiMagicIcon} title="AI agents (MCP)" desc="Let Claude, Cursor or any MCP-capable agent read and organise your YEX data — log mistakes from a photo, plan your week, build a chapter's lessons, summarise your progress.">
+          <Section id="agents" icon={MagicWandIcon} title="AI agents (MCP)" desc="Let Claude, Cursor or any MCP-capable agent read and organise your YEX data — log mistakes from a photo, plan your week, build a chapter's lessons, summarise your progress.">
             <Row label="MCP server" hint={<span className="selectable break-all font-mono">{mcpPath}</span>}>
               <span className={cn("rounded-md px-1.5 py-0.5 text-xs font-medium", info?.mcp_path ? "tint-mint tint-bg tint-text" : "bg-hover text-fg-3")}>{info?.mcp_path ? "Installed" : "Not found"}</span>
             </Row>
@@ -287,9 +287,9 @@ export default function SettingsPage({ params }: PageProps) {
             </div>
           </Section>
 
-          <Section id="data" icon={Database01Icon} title="Data" desc="YEX is local-first: one SQLite file on this PC. Back it up by copying the folder.">
+          <Section id="data" icon={DatabaseIcon} title="Data" desc="YEX is local-first: one SQLite file on this PC. Back it up by copying the folder.">
             <Row label="Database" hint={<span className="selectable break-all font-mono">{info?.db_path}</span>}>
-              <Button size="sm" variant="outline" icon={Folder01Icon} onClick={openFolder}>
+              <Button size="sm" variant="outline" icon={FolderIcon} onClick={openFolder}>
                 Open folder
               </Button>
             </Row>

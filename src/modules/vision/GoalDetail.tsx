@@ -1,16 +1,5 @@
-import {
-  Add01Icon,
-  Award01Icon,
-  Calendar03Icon,
-  Cancel01Icon,
-  Compass01Icon,
-  Delete02Icon,
-  Flag02Icon,
-  ImageAdd01Icon,
-  MinusSignIcon,
-  Target02Icon,
-  Tick02Icon,
-} from "@hugeicons/core-free-icons";
+import { CalendarBlankIcon, CheckIcon, CompassIcon, FlagIcon, ImageIcon, MedalIcon, MinusIcon, PlusIcon, TargetIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
+
 import { useEffect, useRef, useState } from "react";
 import { relativeDay, timeAgo, today } from "@/lib/dates";
 import { useCreate, useList, useRemove, useRow, useUpdate } from "@/lib/query";
@@ -24,7 +13,7 @@ import { Check, DatePicker, Select } from "@/ui/overlay";
 import { RichEditor, type RichEditorHandle } from "@/ui/RichEditor";
 import { fmtMetricNum, HORIZON_LABEL, KIND_LABEL } from "./dialogs";
 
-function Field({ icon, label, children }: { icon: typeof Flag02Icon; label: string; children: React.ReactNode }) {
+function Field({ icon, label, children }: { icon: typeof FlagIcon; label: string; children: React.ReactNode }) {
   return (
     <div className="flex min-h-8 items-center gap-2">
       <div className="flex w-[104px] shrink-0 items-center gap-2 text-sm text-fg-3">
@@ -125,16 +114,16 @@ export function GoalDetail({ id, onClose }: { id: Id; onClose: () => void }) {
           )}
         </span>
         {!achieved ? (
-          <Button size="sm" variant="solid" icon={Award01Icon} onClick={celebrate}>
+          <Button size="sm" variant="solid" icon={MedalIcon} onClick={celebrate}>
             Achieve
           </Button>
         ) : (
-          <Button size="sm" variant="outline" icon={Tick02Icon} onClick={() => patch({ status: "active" })}>
+          <Button size="sm" variant="outline" icon={CheckIcon} onClick={() => patch({ status: "active" })}>
             Achieved
           </Button>
         )}
-        <IconButton icon={Delete02Icon} label="Delete goal" onClick={() => remove.mutate(id, { onSuccess: onClose })} />
-        <IconButton icon={Cancel01Icon} label="Close (Esc)" onClick={onClose} />
+        <IconButton icon={TrashIcon} label="Delete goal" onClick={() => remove.mutate(id, { onSuccess: onClose })} />
+        <IconButton icon={XIcon} label="Close (Esc)" onClick={onClose} />
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-10">
@@ -170,7 +159,7 @@ export function GoalDetail({ id, onClose }: { id: Id; onClose: () => void }) {
             </div>
             <div className="mt-3 flex items-center gap-1.5">
               <IconButton
-                icon={MinusSignIcon}
+                icon={MinusIcon}
                 label="Decrease"
                 size="xs"
                 variant="outline"
@@ -208,7 +197,7 @@ export function GoalDetail({ id, onClose }: { id: Id; onClose: () => void }) {
                 className="h-7 min-w-0 flex-1 rounded-md bg-surface px-2 text-xs shadow-raised outline-none placeholder:text-fg-4"
               />
               <IconButton
-                icon={Add01Icon}
+                icon={PlusIcon}
                 label="Increase"
                 size="xs"
                 variant="outline"
@@ -232,7 +221,7 @@ export function GoalDetail({ id, onClose }: { id: Id; onClose: () => void }) {
             <Button
               size="sm"
               variant="solid"
-              icon={Add01Icon}
+              icon={PlusIcon}
               onClick={() => {
                 play("tick");
                 patch({ current_value: (goal.current_value ?? 0) + 1 });
@@ -273,13 +262,13 @@ export function GoalDetail({ id, onClose }: { id: Id; onClose: () => void }) {
                     className="grid size-5 place-items-center rounded text-fg-4 opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
                     title="Remove step"
                   >
-                    <Icon icon={Cancel01Icon} size={11} />
+                    <Icon icon={XIcon} size={11} />
                   </button>
                 </div>
               ))}
             </div>
             <div className="mt-1.5 flex items-center gap-2 px-1.5">
-              <Icon icon={Add01Icon} size={14} className="text-fg-4" />
+              <Icon icon={PlusIcon} size={14} className="text-fg-4" />
               <input
                 dir="auto"
                 value={newStep}
@@ -293,7 +282,7 @@ export function GoalDetail({ id, onClose }: { id: Id; onClose: () => void }) {
         )}
 
         <div className="mt-4 space-y-0.5">
-          <Field icon={Compass01Icon} label="Pillar">
+          <Field icon={CompassIcon} label="Pillar">
             <Select
               value={goal.pillar_id ?? "none"}
               options={[
@@ -303,26 +292,26 @@ export function GoalDetail({ id, onClose }: { id: Id; onClose: () => void }) {
               onChange={(v) => patch({ pillar_id: v === "none" ? null : v })}
             />
           </Field>
-          <Field icon={Target02Icon} label="Type">
+          <Field icon={TargetIcon} label="Type">
             <Select
               value={goal.kind}
               options={(Object.keys(KIND_LABEL) as GoalKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }))}
               onChange={(kind) => patch({ kind })}
             />
           </Field>
-          <Field icon={Flag02Icon} label="Horizon">
+          <Field icon={FlagIcon} label="Horizon">
             <Select
               value={goal.horizon}
               options={(Object.keys(HORIZON_LABEL) as GoalHorizon[]).map((h) => ({ value: h, label: HORIZON_LABEL[h] }))}
               onChange={(horizon) => patch({ horizon })}
             />
           </Field>
-          <Field icon={Calendar03Icon} label="Target date">
+          <Field icon={CalendarBlankIcon} label="Target date">
             <DatePicker value={goal.target_date} onChange={(target_date) => patch({ target_date })}>
               {goal.target_date ? relativeDay(goal.target_date) : <span className="text-fg-3">No target date</span>}
             </DatePicker>
           </Field>
-          <Field icon={Award01Icon} label="Status">
+          <Field icon={MedalIcon} label="Status">
             <Select value={goal.status} options={STATUS_OPTIONS} onChange={(status) => patch({ status })} />
           </Field>
         </div>
@@ -335,7 +324,7 @@ export function GoalDetail({ id, onClose }: { id: Id; onClose: () => void }) {
               onClick={() => whyRef.current?.openImagePicker()}
               className="inline-flex h-6 items-center gap-1 rounded-md px-2 text-2xs font-medium text-fg-3 hover:bg-hover hover:text-fg"
             >
-              <Icon icon={ImageAdd01Icon} size={12} /> Image
+              <Icon icon={ImageIcon} size={12} /> Image
             </button>
           </div>
           <RichEditor

@@ -1,4 +1,4 @@
-import { Target02Icon } from "@hugeicons/core-free-icons";
+import { TargetIcon } from "@phosphor-icons/react";
 import { type InputHTMLAttributes, useEffect, useRef, useState } from "react";
 import { countdown, daysUntil, parseDate, shiftDate, today } from "@/lib/dates";
 import { useCreate, useUpdate } from "@/lib/query";
@@ -228,7 +228,7 @@ export function PrepareButton({ exam, ...btn }: Omit<ButtonProps, "onClick"> & {
   const prepare = usePrepare();
   return (
     <Button
-      icon={Target02Icon}
+      icon={TargetIcon}
       {...btn}
       onClick={(e) => {
         e.stopPropagation();

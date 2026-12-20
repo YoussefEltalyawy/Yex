@@ -1,19 +1,4 @@
-import {
-  Add01Icon,
-  Alert02Icon,
-  Calendar03Icon,
-  Cancel01Icon,
-  Clock01Icon,
-  Delete02Icon,
-  Flag02Icon,
-  MoreHorizontalIcon,
-  Note01Icon,
-  Notification03Icon,
-  StarIcon,
-  Target02Icon,
-  Task01Icon,
-  BookOpen01Icon,
-} from "@hugeicons/core-free-icons";
+import { BellIcon, BookOpenIcon, CalendarBlankIcon, CheckSquareIcon, ClockIcon, DotsThreeIcon, FlagIcon, NoteIcon, PlusIcon, StarIcon, TargetIcon, TrashIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useState } from "react";
 import { fmtMonthDay, relativeDay, timeAgo } from "@/lib/dates";
 import { useList, useRemove, useUpdate } from "@/lib/query";
@@ -117,21 +102,21 @@ export function ExamDetail({ exam, subjects, onClose }: { exam: Exam; subjects: 
           {EXAM_KINDS[exam.kind]}
         </span>
         <div className="flex-1" />
-        <IconButton ref={menu.ref} icon={MoreHorizontalIcon} label="More" onClick={menu.toggle} />
-        <IconButton icon={Cancel01Icon} label="Close (Esc)" onClick={onClose} />
+        <IconButton ref={menu.ref} icon={DotsThreeIcon} label="More" onClick={menu.toggle} />
+        <IconButton icon={XIcon} label="Close (Esc)" onClick={onClose} />
         <Menu
           open={menu.open}
           onClose={menu.close}
           anchor={menu.ref}
           align="end"
           items={[
-            { label: "Add prep task", icon: Target02Icon, onSelect: () => prepare(exam) },
-            { label: "Mark as missed", icon: Alert02Icon, onSelect: () => patch({ status: "missed" }), disabled: exam.status === "missed" },
-            { label: "Mark as cancelled", icon: Cancel01Icon, onSelect: () => patch({ status: "cancelled" }), disabled: exam.status === "cancelled" },
+            { label: "Add prep task", icon: TargetIcon, onSelect: () => prepare(exam) },
+            { label: "Mark as missed", icon: WarningIcon, onSelect: () => patch({ status: "missed" }), disabled: exam.status === "missed" },
+            { label: "Mark as cancelled", icon: XIcon, onSelect: () => patch({ status: "cancelled" }), disabled: exam.status === "cancelled" },
             { separator: true, label: "" },
             {
               label: "Delete",
-              icon: Delete02Icon,
+              icon: TrashIcon,
               danger: true,
               onSelect: () => {
                 remove.mutate(exam.id);
@@ -164,7 +149,7 @@ export function ExamDetail({ exam, subjects, onClose }: { exam: Exam; subjects: 
           </div>
 
           <div className="mt-4 space-y-0.5 [&_.prop-btn]:-ml-2">
-            <Prop icon={Flag02Icon} label="Kind">
+            <Prop icon={FlagIcon} label="Kind">
               <Select<ExamKind>
                 value={exam.kind}
                 onChange={(kind) => patch({ kind })}
@@ -172,7 +157,7 @@ export function ExamDetail({ exam, subjects, onClose }: { exam: Exam; subjects: 
                 options={(Object.keys(EXAM_KINDS) as ExamKind[]).map((k) => ({ value: k, label: EXAM_KINDS[k] }))}
               />
             </Prop>
-            <Prop icon={BookOpen01Icon} label="Subject">
+            <Prop icon={BookOpenIcon} label="Subject">
               <Select
                 value={exam.subject_id ?? ""}
                 onChange={(v) => patch({ subject_id: v || null, chapter_id: null })}
@@ -181,7 +166,7 @@ export function ExamDetail({ exam, subjects, onClose }: { exam: Exam; subjects: 
                 options={[{ value: "", label: "No subject" }, ...subjects.map((s) => ({ value: s.id, label: s.name, lead: <SubjectBadge icon={s.icon} color={s.color} size={16} /> }))]}
               />
             </Prop>
-            <Prop icon={Task01Icon} label="Chapter">
+            <Prop icon={CheckSquareIcon} label="Chapter">
               {exam.subject_id ? (
                 <Select
                   value={exam.chapter_id ?? ""}
@@ -194,13 +179,13 @@ export function ExamDetail({ exam, subjects, onClose }: { exam: Exam; subjects: 
                 <span className="text-sm text-fg-4">Pick a subject first</span>
               )}
             </Prop>
-            <Prop icon={Calendar03Icon} label="Date">
+            <Prop icon={CalendarBlankIcon} label="Date">
               <DatePicker value={exam.date} onChange={(d) => d && patch({ date: d })} allowClear={false} className="prop-btn">
                 {relativeDay(exam.date)}
                 {!/\d/.test(relativeDay(exam.date)) && <span className="text-fg-3">· {fmtMonthDay(exam.date)}</span>}
               </DatePicker>
             </Prop>
-            <Prop icon={Clock01Icon} label="Time">
+            <Prop icon={ClockIcon} label="Time">
               <DraftInput
                 value={exam.time ?? ""}
                 normalize={(v) => (v.trim() ? parseTime(v) : "")}
@@ -209,11 +194,11 @@ export function ExamDetail({ exam, subjects, onClose }: { exam: Exam; subjects: 
                 className="-ml-2 h-7 w-auto max-w-[140px] rounded-md px-2 text-sm tabular transition-colors hover:bg-hover focus:bg-hover"
               />
             </Prop>
-            <Prop icon={Note01Icon} label="Scope">
+            <Prop icon={NoteIcon} label="Scope">
               <DraftInput value={exam.scope ?? ""} normalize={(v) => v.trim()}
                 onCommit={(v) => patch({ scope: v || null })} placeholder="What's included…" className="h-7 rounded-md px-0 text-sm" />
             </Prop>
-            <Prop icon={Alert02Icon} label="Status">
+            <Prop icon={WarningIcon} label="Status">
               <Select<ExamStatus>
                 value={exam.status}
                 onChange={(status) => patch({ status })}
@@ -221,7 +206,7 @@ export function ExamDetail({ exam, subjects, onClose }: { exam: Exam; subjects: 
                 options={(Object.keys(STATUS_LABEL) as ExamStatus[]).map((s) => ({ value: s, label: STATUS_LABEL[s], tint: STATUS_TINT[s] }))}
               />
             </Prop>
-            <Prop icon={Notification03Icon} label="Remind me">
+            <Prop icon={BellIcon} label="Remind me">
               <Switch checked={exam.remind} onChange={(remind) => patch({ remind })} label="Remind me" />
             </Prop>
           </div>
@@ -233,15 +218,15 @@ export function ExamDetail({ exam, subjects, onClose }: { exam: Exam; subjects: 
           </Section>
         )}
 
-        <Section title="Notes" icon={Note01Icon}>
+        <Section title="Notes" icon={NoteIcon}>
           <RichEditor key={exam.id} value={exam.notes} onChange={(notes) => patch({ notes: notes || null })} placeholder="Reflection, topics to revise, what went well…" compact className="min-h-[60px]" />
         </Section>
 
         {(tasks.length > 0 || exam.status === "upcoming") && (
           <Section
             title={tasks.length ? `Prep tasks · ${tasks.filter((t) => t.done).length}/${tasks.length}` : "Prep tasks"}
-            icon={Target02Icon}
-            action={<IconButton icon={Add01Icon} label="Add prep task" size="xs" onClick={() => prepare(exam)} />}
+            icon={TargetIcon}
+            action={<IconButton icon={PlusIcon} label="Add prep task" size="xs" onClick={() => prepare(exam)} />}
           >
             {tasks.length ? (
               <div className="-mx-2">
@@ -263,7 +248,7 @@ export function ExamDetail({ exam, subjects, onClose }: { exam: Exam; subjects: 
           </Section>
         )}
 
-        <Section title={mistakes.length ? `Mistakes · ${mistakes.length}` : "Mistakes"} icon={Alert02Icon}>
+        <Section title={mistakes.length ? `Mistakes · ${mistakes.length}` : "Mistakes"} icon={WarningIcon}>
           {mistakes.length ? (
             <div className="-mx-2">
               {mistakes.map((m) => (
@@ -299,7 +284,7 @@ export function ExamDetail({ exam, subjects, onClose }: { exam: Exam; subjects: 
         <Button
           variant="danger"
           size="sm"
-          icon={Delete02Icon}
+          icon={TrashIcon}
           onClick={() => {
             remove.mutate(exam.id);
             onClose();

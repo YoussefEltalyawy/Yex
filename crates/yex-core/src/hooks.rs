@@ -60,6 +60,21 @@ pub fn before_write(conn: &Connection, e: &Entity, data: &mut Map<String, Value>
                 data.insert("next_review_at".into(), json!(fmt_date(today() + Duration::days(1))));
             }
         }
+        "flashcard" => {
+            let len = data
+                .get("choices")
+                .or_else(|| before.and_then(|b| b.get("choices")))
+                .and_then(Value::as_array)
+                .map_or(0, Vec::len) as i64;
+            if let Some(i) = data.get("correct_choice").and_then(Value::as_i64) {
+                if i < 0 || (len > 0 && i >= len) {
+                    return invalid(format!("correct_choice must be a 0-based index into choices (0..{})", len.max(1) - 1));
+                }
+            }
+            if before.is_none() && !data.contains_key("next_review_at") {
+                data.insert("next_review_at".into(), json!(fmt_date(today())));
+            }
+        }
         "goal" => {
             if let Some(st) = data.get("status").and_then(Value::as_str) {
                 let was_achieved = before.and_then(|b| b.get("status")).and_then(Value::as_str) == Some("achieved");
@@ -161,4 +176,26 @@ pub fn review_mistake(conn: &Connection, id: &str, grade: &str) -> Result<Value>
     patch.insert("next_review_at".into(), json!(fmt_date(today() + Duration::days(days))));
     patch.insert("status".into(), json!(status));
     crud::update(conn, "mistake", id, patch)
+}
+
+/// Spaced-repetition review for a flashcard. grade: again | hard | good | easy.
+pub fn review_flashcard(conn: &Connection, id: &str, grade: &str) -> Result<Value> {
+    const LADDER: [i64; 6] = [1, 3, 7, 14, 30, 60];
+    let c = crud::get(conn, "flashcard", id)?;
+    let count = c["review_count"].as_i64().unwrap_or(0);
+    let stage = |n: i64| LADDER[(n.max(0) as usize).min(LADDER.len() - 1)];
+    let (new_count, days) = match grade {
+        "again" => (0, 1),
+        "hard" => (count, stage(count).min(3)),
+        "good" => (count + 1, stage(count)),
+        "easy" => (count + 2, stage(count + 1)),
+        other => return invalid(format!("grade must be again|hard|good|easy, got '{other}'")),
+    };
+    let status = if new_count >= 4 && grade != "again" { "mastered" } else { "learning" };
+    let mut patch = Map::new();
+    patch.insert("review_count".into(), json!(new_count));
+    patch.insert("last_reviewed_at".into(), json!(now_iso()));
+    patch.insert("next_review_at".into(), json!(fmt_date(today() + Duration::days(days))));
+    patch.insert("status".into(), json!(status));
+    crud::update(conn, "flashcard", id, patch)
 }

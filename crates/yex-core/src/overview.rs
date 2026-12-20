@@ -31,6 +31,11 @@ pub fn overview(conn: &Connection) -> Result<Value> {
         "mistake",
         &q(json!({"status": {"ne": "mastered"}, "next_review_at": {"lte": today_s}}), "next_review_at", Some(50)),
     )?;
+    let due_flashcards = list(
+        conn,
+        "flashcard",
+        &q(json!({"status": {"ne": "mastered"}, "next_review_at": {"lte": today_s}}), "next_review_at", Some(50)),
+    )?;
     let start_local = |d: chrono::NaiveDate| {
         d.and_hms_opt(0, 0, 0)
             .and_then(|n| n.and_local_timezone(chrono::Local).earliest())
@@ -57,6 +62,7 @@ pub fn overview(conn: &Connection) -> Result<Value> {
         "overdue_tasks": overdue,
         "upcoming_exams": upcoming,
         "mistakes_due_for_review": due_reviews,
+        "flashcards_due_for_review": due_flashcards,
         "focus_minutes_today": today_sec / 60,
         "focus_minutes_last_7_days": week_sec / 60,
     }))

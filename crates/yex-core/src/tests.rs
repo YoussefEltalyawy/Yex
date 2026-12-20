@@ -178,3 +178,42 @@ fn journal_entry_per_day_and_validation() {
     assert!(crud::create(&c, "journal_entry", obj(json!({"date": "2026-11-24", "content": "dup"}))).is_err());
     assert!(crud::create(&c, "journal_entry", obj(json!({"date": "2026-11-23", "energy": 9}))).is_err());
 }
+
+#[test]
+fn flashcards_inheritance_validation_and_review_ladder() {
+    let c = setup();
+    let s = crud::create(&c, "subject", obj(json!({"name": "Chemistry", "color": "mint"}))).unwrap();
+    let ch = crud::create(&c, "chapter", obj(json!({"subject_id": s["id"], "name": "Organic"}))).unwrap();
+    let l = crud::create(&c, "lesson", obj(json!({"chapter_id": ch["id"], "name": "Alkanes"}))).unwrap();
+
+    // Basic card inherits chapter_id and subject_id and starts due today.
+    let f1 = crud::create(&c, "flashcard", obj(json!({"lesson_id": l["id"], "format": "basic", "front": "General formula?", "back": "C_nH_{2n+2}"}))).unwrap();
+    assert_eq!(f1["chapter_id"], ch["id"]);
+    assert_eq!(f1["subject_id"], s["id"]);
+    assert_eq!(f1["status"], "new");
+    assert_eq!(f1["next_review_at"], json!(hooks::fmt_date(hooks::today())));
+
+    // Cloze & TF standalone cards work with no lesson_id.
+    let f2 = crud::create(&c, "flashcard", obj(json!({"format": "cloze", "front": "Catalyst is {{Fe}}."}))).unwrap();
+    assert!(f2["lesson_id"].is_null());
+    let f3 = crud::create(&c, "flashcard", obj(json!({"format": "tf", "front": "Water boils at 100C.", "correct_bool": true}))).unwrap();
+    assert_eq!(f3["correct_bool"], true);
+
+    // MCQ validation rejects out-of-bounds correct_choice.
+    assert!(crud::create(&c, "flashcard", obj(json!({"format": "mcq", "front": "Pick A", "choices": ["A", "B"], "correct_choice": 5}))).is_err());
+
+    // Review ladder transitions new -> learning -> mastered, again resets.
+    let r1 = hooks::review_flashcard(&c, f1["id"].as_str().unwrap(), "easy").unwrap();
+    assert_eq!(r1["review_count"], 2);
+    assert_eq!(r1["status"], "learning");
+    let r2 = hooks::review_flashcard(&c, f1["id"].as_str().unwrap(), "easy").unwrap();
+    assert_eq!(r2["review_count"], 4);
+    assert_eq!(r2["status"], "mastered");
+    let r3 = hooks::review_flashcard(&c, f1["id"].as_str().unwrap(), "again").unwrap();
+    assert_eq!(r3["review_count"], 0);
+    assert_eq!(r3["status"], "learning");
+
+    // Overview includes due flashcards.
+    let ov = overview::overview(&c).unwrap();
+    assert!(ov["flashcards_due_for_review"].as_array().unwrap().len() >= 2);
+}

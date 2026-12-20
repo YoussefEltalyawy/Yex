@@ -181,6 +181,7 @@ export function createMockBackend(): Backend {
     if (entity === "lesson" && "notes" in data && !("notes_updated_at" in data)) data.notes_updated_at = now();
     if (entity === "exam" && data.score != null && !("status" in data) && (!before || before.status === "upcoming")) data.status = "done";
     if (entity === "mistake" && !before && !("next_review_at" in data)) data.next_review_at = toDateStr(addDays(new Date(), 1));
+    if (entity === "flashcard" && !before && !("next_review_at" in data)) data.next_review_at = toDateStr(new Date());
     if (entity === "goal" && typeof data.status === "string") {
       if (data.status === "achieved" && before?.status !== "achieved" && !("achieved_at" in data)) data.achieved_at = now();
       else if (data.status !== "achieved") data.achieved_at = null;
@@ -301,6 +302,22 @@ export function createMockBackend(): Backend {
           status: count >= 4 && grade !== "again" ? "mastered" : "reviewing",
         });
       }) as never,
+    reviewFlashcard: (id, grade: ReviewGrade) =>
+      wrap(() => {
+        const ladder = [1, 3, 7, 14, 30, 60];
+        const f = live("flashcard", id);
+        if (!f) throw new Error(`flashcard '${id}' not found`);
+        const c = (f.review_count as number | undefined) ?? 0;
+        const stage = (n: number) => ladder[Math.min(Math.max(n, 0), ladder.length - 1)];
+        const [count, days] =
+          grade === "again" ? [0, 1] : grade === "hard" ? [c, Math.min(stage(c), 3)] : grade === "good" ? [c + 1, stage(c)] : [c + 2, stage(c + 1)];
+        return update("flashcard", id, {
+          review_count: count,
+          last_reviewed_at: now(),
+          next_review_at: toDateStr(addDays(new Date(), days)),
+          status: count >= 4 && grade !== "again" ? "mastered" : "learning",
+        });
+      }) as never,
     overview: () =>
       wrap((): Overview => {
         const today = toDateStr(new Date());
@@ -315,6 +332,7 @@ export function createMockBackend(): Backend {
           overdue_tasks: list("task", { filter: { done: false, due_date: { lt: today } }, order_by: "due_date" }) as never,
           upcoming_exams: list("exam", { filter: { status: "upcoming", date: { gte: today, lte: toDateStr(addDays(new Date(), 21)) } } }) as never,
           mistakes_due_for_review: list("mistake", { filter: { status: { ne: "mastered" }, next_review_at: { lte: today } }, order_by: "next_review_at", limit: 50 }) as never,
+          flashcards_due_for_review: list("flashcard", { filter: { status: { ne: "mastered" }, next_review_at: { lte: today } }, order_by: "next_review_at", limit: 50 }) as never,
           focus_minutes_today: sum(sessions.filter((s) => (s.started_at as string) >= start.toISOString())),
           focus_minutes_last_7_days: sum(sessions),
         };
@@ -332,8 +350,20 @@ export function createMockBackend(): Backend {
         r.readAsDataURL(new Blob([bytes as BlobPart], { type: ext === "svg" ? "image/svg+xml" : `image/${ext}` }));
       }),
     fileUrl: (rel) => rel,
-    appInfo: async () => ({ version: "0.1.0-web", data_dir: "(browser storage)", db_path: "(browser storage)", mcp_path: null, mcp_expected_path: "C:\\Program Files\\YEX\\yex-mcp.exe" }),
-    onExternalChange: () => () => {},
+    appInfo: async () => ({ version: "0.2.1-web", data_dir: "(browser storage)", db_path: "(browser storage)", mcp_path: null, mcp_expected_path: "C:\\Program Files\\YEX\\yex-mcp.exe" }),
+    onExternalChange(cb) {
+      const handler = () => {
+        try {
+          const raw = localStorage.getItem(KEY);
+          if (raw) store = JSON.parse(raw) as Store;
+        } catch {
+          // ignore malformed localStorage
+        }
+        cb();
+      };
+      window.addEventListener("yex-mock-external-change", handler);
+      return () => window.removeEventListener("yex-mock-external-change", handler);
+    },
     syncStatus: () => Promise.resolve(syncStatusNow()),
     syncConfigure: ({ relay_url, enabled, auth_token, e2e_key }) =>
       wrap(() => {

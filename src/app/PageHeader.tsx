@@ -1,4 +1,4 @@
-import { Add01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { CaretRightIcon, PlusIcon } from "@phosphor-icons/react";
 import { Fragment, type ReactNode } from "react";
 import { navigate } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -17,7 +17,7 @@ export function PageHeader({ crumbs, actions, className, onAdd, addLabel = "New"
       <header className={cn("relative z-10 flex h-[60px] shrink-0 items-center gap-3 px-6", className)}>
         {onAdd && (
           <button onClick={onAdd} title={addLabel} className="grid size-8 place-items-center rounded-[10px] bg-surface text-fg shadow-raised transition-transform hover:scale-105 active:scale-95">
-            <Icon icon={Add01Icon} size={16} strokeWidth={2.2} />
+            <Icon icon={PlusIcon} size={16} strokeWidth={2.2} />
           </button>
         )}
         <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{crumbs[0].label}</h1>
@@ -30,7 +30,7 @@ export function PageHeader({ crumbs, actions, className, onAdd, addLabel = "New"
       <nav className="flex min-w-0 items-center gap-0.5 text-base">
         {crumbs.map((c, i) => (
           <Fragment key={i}>
-            {i > 0 && <Icon icon={ArrowRight01Icon} size={13} className="text-fg-4" />}
+            {i > 0 && <Icon icon={CaretRightIcon} size={13} className="text-fg-4" />}
             <button
               disabled={!c.route}
               onClick={() => c.route && navigate(c.route[0], c.route[1])}

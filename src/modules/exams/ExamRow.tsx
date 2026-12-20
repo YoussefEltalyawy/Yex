@@ -1,4 +1,4 @@
-import { Alert02Icon, Delete02Icon, Edit02Icon, MoreHorizontalIcon, Target02Icon } from "@hugeicons/core-free-icons";
+import { DotsThreeIcon, PencilSimpleIcon, TargetIcon, TrashIcon, WarningIcon } from "@phosphor-icons/react";
 import { countdown, fmtWeekday } from "@/lib/dates";
 import { useRemove, useUpdate } from "@/lib/query";
 import type { Exam, Subject } from "@/lib/types";
@@ -34,8 +34,8 @@ export function ExamRow({ exam, subject, selected, onOpen, defaultMax, past }: {
         </div>
       </div>
       <div className={cn("flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100", menu.open && "opacity-100")} onClick={(e) => e.stopPropagation()}>
-        {!past && <IconButton icon={Target02Icon} label="Add prep task" size="xs" onClick={() => prepare(exam)} />}
-        <IconButton ref={menu.ref} icon={MoreHorizontalIcon} label="More" size="xs" onClick={menu.toggle} />
+        {!past && <IconButton icon={TargetIcon} label="Add prep task" size="xs" onClick={() => prepare(exam)} />}
+        <IconButton ref={menu.ref} icon={DotsThreeIcon} label="More" size="xs" onClick={menu.toggle} />
       </div>
       {pending ? (
         <span className="flex shrink-0 items-center gap-2">
@@ -58,11 +58,11 @@ export function ExamRow({ exam, subject, selected, onOpen, defaultMax, past }: {
         point={menu.point}
         align="end"
         items={[
-          { label: "Open details", icon: Edit02Icon, onSelect: onOpen },
-          { label: "Add prep task", icon: Target02Icon, onSelect: () => prepare(exam), disabled: past },
-          { label: "Mark as missed", icon: Alert02Icon, onSelect: () => update.mutate({ id: exam.id, patch: { status: "missed" } }), disabled: exam.status === "missed" },
+          { label: "Open details", icon: PencilSimpleIcon, onSelect: onOpen },
+          { label: "Add prep task", icon: TargetIcon, onSelect: () => prepare(exam), disabled: past },
+          { label: "Mark as missed", icon: WarningIcon, onSelect: () => update.mutate({ id: exam.id, patch: { status: "missed" } }), disabled: exam.status === "missed" },
           { separator: true, label: "" },
-          { label: "Delete", icon: Delete02Icon, danger: true, onSelect: () => remove.mutate(exam.id) },
+          { label: "Delete", icon: TrashIcon, danger: true, onSelect: () => remove.mutate(exam.id) },
         ]}
       />
     </div>

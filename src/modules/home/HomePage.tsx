@@ -1,4 +1,4 @@
-import { ArrowRight01Icon, Brain02Icon, Calendar03Icon, PauseIcon, PlayIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { BrainIcon, CalendarBlankIcon, CaretRightIcon, CheckIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { addDays, daysUntil, fmtClock, fmtFullDate, fmtMinutes, greeting, parseDate, startOfDay, toDateStr } from "@/lib/dates";
 import { useList, useOverview, useSetting } from "@/lib/query";
@@ -58,7 +58,7 @@ function FocusCard() {
           </span>
         }
         action={
-          <Button size="sm" variant="ghost" iconRight={ArrowRight01Icon} onClick={() => navigate("focus")}>
+          <Button size="sm" variant="ghost" iconRight={CaretRightIcon} onClick={() => navigate("focus")}>
             Focus mode
           </Button>
         }
@@ -194,7 +194,7 @@ export default function HomePage(_: PageProps) {
             <CardTitle
               sub={tasks.length > 0 && `${done.length} of ${tasks.length}${plannedMin ? ` · ${fmtMinutes(plannedMin)} planned` : ""}`}
               action={
-                <Button size="sm" variant="ghost" iconRight={ArrowRight01Icon} onClick={() => navigate("tasks")}>
+                <Button size="sm" variant="ghost" iconRight={CaretRightIcon} onClick={() => navigate("tasks")}>
                   All tasks
                 </Button>
               }
@@ -216,7 +216,7 @@ export default function HomePage(_: PageProps) {
               {tasks.length === 0 && overdue.length === 0 && <div className="px-3 py-10 text-center text-base text-fg-3">A clear page. What would make today a good day?</div>}
               {done.length > 0 && (
                 <button onClick={() => setShowDone((v) => !v)} className="mt-1 flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm text-fg-3 transition-colors hover:bg-hover hover:text-fg-2">
-                  <Icon icon={ArrowRight01Icon} size={13} className={cn("transition-transform duration-200", showDone && "rotate-90")} />
+                  <Icon icon={CaretRightIcon} size={13} className={cn("transition-transform duration-200", showDone && "rotate-90")} />
                   {done.length} completed
                 </button>
               )}
@@ -229,7 +229,7 @@ export default function HomePage(_: PageProps) {
             <DocCard delay={100} className="pb-2">
               <CardTitle
                 action={
-                  <Button size="sm" variant="ghost" icon={Calendar03Icon} onClick={() => navigate("exams")}>
+                  <Button size="sm" variant="ghost" icon={CalendarBlankIcon} onClick={() => navigate("exams")}>
                     Exams
                   </Button>
                 }
@@ -255,13 +255,13 @@ export default function HomePage(_: PageProps) {
           </DocCard>
           <DocCard delay={200} onClick={() => due.length && navigate("review")} className="flex items-center gap-4 px-5 py-4">
             <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-selected text-fg-2">
-              <Icon icon={due.length ? Brain02Icon : Tick02Icon} size={21} />
+              <Icon icon={due.length ? BrainIcon : CheckIcon} size={21} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-[14px] font-semibold">{due.length ? `${plural(due.length, "mistake")} to review` : "Reviews done"}</div>
               <div className="text-sm text-fg-3">{due.length ? "A few minutes now saves marks later." : "Nothing due — nice."}</div>
             </div>
-            {due.length > 0 && <Icon icon={ArrowRight01Icon} size={16} className="text-fg-3" />}
+            {due.length > 0 && <Icon icon={CaretRightIcon} size={16} className="text-fg-3" />}
           </DocCard>
         </div>
 

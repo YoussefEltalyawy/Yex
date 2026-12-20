@@ -1,4 +1,4 @@
-import { ArrowDown01Icon, CheckListIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { CaretDownIcon, CheckIcon, ListChecksIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { today } from "@/lib/dates";
 import { useList } from "@/lib/query";
@@ -60,7 +60,7 @@ export function TaskPicker({ className, align = "center" }: { className?: string
         <span className="flex-1 truncate" dir="auto">
           {x.title}
         </span>
-        {x.id === taskId && <Icon icon={Tick02Icon} size={14} className="text-accent" />}
+        {x.id === taskId && <Icon icon={CheckIcon} size={14} className="text-accent" />}
       </button>
     );
   };
@@ -72,11 +72,11 @@ export function TaskPicker({ className, align = "center" }: { className?: string
         onClick={p.toggle}
         className={cn("inline-flex h-8 max-w-[340px] items-center gap-2 rounded-full px-3.5 text-base transition-colors hover:bg-hover", p.open && "bg-hover", className)}
       >
-        <Icon icon={CheckListIcon} size={15} className="text-fg-3" />
+        <Icon icon={ListChecksIcon} size={15} className="text-fg-3" />
         <span className={cn("truncate", !current && "text-fg-3")} dir="auto">
           {current?.title ?? "What are you working on?"}
         </span>
-        <Icon icon={ArrowDown01Icon} size={13} className="text-fg-4" />
+        <Icon icon={CaretDownIcon} size={13} className="text-fg-4" />
       </button>
       <Popover open={p.open} onClose={p.close} anchor={p.ref} align={align} className="w-[320px]">
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks…" className="mb-1 h-8 w-full rounded-lg bg-hover px-2.5 text-base outline-none placeholder:text-fg-4" />

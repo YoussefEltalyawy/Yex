@@ -63,7 +63,57 @@
           "mic",
           "award",
           "crown",
-          "heart"
+          "heart",
+          "ph-math",
+          "ph-function",
+          "ph-pi",
+          "ph-sigma",
+          "ph-calculator",
+          "ph-ruler",
+          "ph-compass-tool",
+          "ph-triangle",
+          "ph-chart",
+          "ph-atom",
+          "ph-magnet",
+          "ph-lightning",
+          "ph-wave",
+          "ph-planet",
+          "ph-microscope",
+          "ph-flask",
+          "ph-test-tube",
+          "ph-dna",
+          "ph-leaf",
+          "ph-plant",
+          "ph-book",
+          "ph-book-open",
+          "ph-books",
+          "ph-notebook",
+          "ph-feather",
+          "ph-pen-nib",
+          "ph-translate",
+          "ph-text-aa",
+          "ph-chat",
+          "ph-globe",
+          "ph-bank",
+          "ph-scroll",
+          "ph-hourglass",
+          "ph-code",
+          "ph-laptop",
+          "ph-palette",
+          "ph-music",
+          "ph-barbell",
+          "ph-brain",
+          "ph-lightbulb",
+          "ph-target",
+          "ph-star",
+          "ph-fire",
+          "ph-coins",
+          "ph-heartbeat",
+          "ph-graduation",
+          "ph-microphone",
+          "ph-trophy",
+          "ph-crown",
+          "ph-heart"
         ],
         "required": false,
         "default": "\"book\"",
@@ -206,7 +256,7 @@
         "name": "notes",
         "kind": "long_text",
         "required": false,
-        "doc": "Lesson notes as Markdown"
+        "doc": "Lesson notes as rich Markdown (supports callouts `> [!sky|mint|butter|peach|lilac|rose|sand|teal]`, toggles `<details open><summary>...</summary>...</details>`, highlights `==text==` or `<mark data-tint=\"...|#rrggbb\">`, text colors `<span data-color=\"...|#rrggbb\">`, `<u>underline</u>`, `<sub>sub</sub>`, `<sup>sup</sup>`, inline/display math `$...$` / `$$...$$`, chemistry equations `\\ce{...}`, checklists `- [ ]`, and tables)"
       },
       {
         "name": "notes_updated_at",
@@ -386,6 +436,156 @@
         "required": false,
         "default": "0",
         "doc": "How many times it was reviewed"
+      },
+      {
+        "name": "last_reviewed_at",
+        "kind": "date_time",
+        "required": false,
+        "doc": "Last review time"
+      },
+      {
+        "name": "next_review_at",
+        "kind": "date",
+        "required": false,
+        "doc": "Next spaced-review date (YYYY-MM-DD)"
+      },
+      {
+        "name": "tags",
+        "kind": "json",
+        "required": false,
+        "default": "[]",
+        "doc": "Array of tag strings"
+      }
+    ],
+    "inherit": [
+      {
+        "target": "chapter_id",
+        "via": "lesson_id",
+        "source": "chapter_id"
+      },
+      {
+        "target": "subject_id",
+        "via": "lesson_id",
+        "source": "subject_id"
+      },
+      {
+        "target": "subject_id",
+        "via": "chapter_id",
+        "source": "subject_id"
+      }
+    ]
+  },
+  {
+    "name": "flashcard",
+    "table": "flashcards",
+    "module": "study",
+    "doc": "A memorization flashcard with spaced repetition. Supports basic (front/back), cloze (fill-in-the-blank using {{...}}), mcq (multiple choice), and tf (true/false). Optionally linked to a lesson/chapter/subject.",
+    "title_field": "front",
+    "default_order": "-created_at",
+    "search": [
+      "front",
+      "back",
+      "hint",
+      "explanation"
+    ],
+    "fields": [
+      {
+        "name": "format",
+        "kind": "text",
+        "options": [
+          "basic",
+          "cloze",
+          "mcq",
+          "tf"
+        ],
+        "required": false,
+        "default": "\"basic\"",
+        "doc": "Card format: basic = front/back, cloze = fill-in-the-blank using {{...}}, mcq = multiple choice, tf = true/false"
+      },
+      {
+        "name": "front",
+        "kind": "long_text",
+        "required": true,
+        "doc": "Prompt / front of card (Markdown; for cloze wrap blanks in {{...}})"
+      },
+      {
+        "name": "back",
+        "kind": "long_text",
+        "required": false,
+        "doc": "Answer / back of card (Markdown, used by basic; optional note for other formats)"
+      },
+      {
+        "name": "hint",
+        "kind": "text",
+        "required": false,
+        "doc": "Optional short hint shown before revealing"
+      },
+      {
+        "name": "explanation",
+        "kind": "long_text",
+        "required": false,
+        "doc": "Why / extra context shown after answering (Markdown)"
+      },
+      {
+        "name": "choices",
+        "kind": "json",
+        "required": false,
+        "default": "[]",
+        "doc": "MCQ: option texts in order (A, B, C, D…)"
+      },
+      {
+        "name": "correct_choice",
+        "kind": "int",
+        "required": false,
+        "doc": "MCQ: 0-based index of the correct option"
+      },
+      {
+        "name": "correct_bool",
+        "kind": "bool",
+        "required": false,
+        "default": "true",
+        "doc": "True/False: whether the statement is true"
+      },
+      {
+        "name": "lesson_id",
+        "kind": "ref",
+        "refs": "lesson",
+        "required": false,
+        "cascade": true,
+        "doc": "Optional lesson this card belongs to"
+      },
+      {
+        "name": "chapter_id",
+        "kind": "ref",
+        "refs": "chapter",
+        "required": false,
+        "doc": "Chapter (derived from lesson if omitted)"
+      },
+      {
+        "name": "subject_id",
+        "kind": "ref",
+        "refs": "subject",
+        "required": false,
+        "doc": "Subject (derived from lesson/chapter if omitted)"
+      },
+      {
+        "name": "status",
+        "kind": "text",
+        "options": [
+          "new",
+          "learning",
+          "mastered"
+        ],
+        "required": false,
+        "default": "\"new\"",
+        "doc": "Learning state"
+      },
+      {
+        "name": "review_count",
+        "kind": "int",
+        "required": false,
+        "default": "0",
+        "doc": "How many times reviewed"
       },
       {
         "name": "last_reviewed_at",
@@ -809,7 +1009,57 @@
           "mic",
           "award",
           "crown",
-          "heart"
+          "heart",
+          "ph-math",
+          "ph-function",
+          "ph-pi",
+          "ph-sigma",
+          "ph-calculator",
+          "ph-ruler",
+          "ph-compass-tool",
+          "ph-triangle",
+          "ph-chart",
+          "ph-atom",
+          "ph-magnet",
+          "ph-lightning",
+          "ph-wave",
+          "ph-planet",
+          "ph-microscope",
+          "ph-flask",
+          "ph-test-tube",
+          "ph-dna",
+          "ph-leaf",
+          "ph-plant",
+          "ph-book",
+          "ph-book-open",
+          "ph-books",
+          "ph-notebook",
+          "ph-feather",
+          "ph-pen-nib",
+          "ph-translate",
+          "ph-text-aa",
+          "ph-chat",
+          "ph-globe",
+          "ph-bank",
+          "ph-scroll",
+          "ph-hourglass",
+          "ph-code",
+          "ph-laptop",
+          "ph-palette",
+          "ph-music",
+          "ph-barbell",
+          "ph-brain",
+          "ph-lightbulb",
+          "ph-target",
+          "ph-star",
+          "ph-fire",
+          "ph-coins",
+          "ph-heartbeat",
+          "ph-graduation",
+          "ph-microphone",
+          "ph-trophy",
+          "ph-crown",
+          "ph-heart"
         ],
         "required": false,
         "default": "\"compass\"",

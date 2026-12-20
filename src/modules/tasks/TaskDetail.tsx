@@ -1,4 +1,4 @@
-import { Calendar03Icon, Cancel01Icon, Clock01Icon, Delete02Icon, Flag02Icon, Note01Icon, PlayIcon, RepeatIcon, Book02Icon, Timer02Icon } from "@hugeicons/core-free-icons";
+import { BookIcon, CalendarBlankIcon, ClockIcon, FlagIcon, NoteIcon, PlayIcon, RepeatIcon, TimerIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { fmtMinutes, relativeDay, timeAgo } from "@/lib/dates";
 import { useList, useRemove, useRow, useUpdate } from "@/lib/query";
@@ -11,7 +11,7 @@ import { Check, DatePicker, Select } from "@/ui/overlay";
 import { RichEditor } from "@/ui/RichEditor";
 import { SubjectBadge } from "@/ui/icons";
 
-function Field({ icon, label, children }: { icon: typeof Flag02Icon; label: string; children: React.ReactNode }) {
+function Field({ icon, label, children }: { icon: typeof FlagIcon; label: string; children: React.ReactNode }) {
   return (
     <div className="flex min-h-8 items-center gap-2">
       <div className="flex w-[104px] shrink-0 items-center gap-2 text-sm text-fg-3">
@@ -61,7 +61,7 @@ export function TaskDetail({ id, onClose }: { id: Id; onClose: () => void }) {
           <Button
             size="sm"
             variant={focusing ? "subtle" : "ghost"}
-            icon={focusing ? Timer02Icon : PlayIcon}
+            icon={focusing ? TimerIcon : PlayIcon}
             onClick={() => {
               timer.setTask(task.id, task.subject_id);
               if (useTimer.getState().status !== "running") timer.start();
@@ -71,8 +71,8 @@ export function TaskDetail({ id, onClose }: { id: Id; onClose: () => void }) {
             {focusing ? "Focusing" : "Focus"}
           </Button>
         )}
-        <IconButton icon={Delete02Icon} label="Delete task" onClick={() => remove.mutate(id, { onSuccess: onClose })} />
-        <IconButton icon={Cancel01Icon} label="Close (Esc)" onClick={onClose} />
+        <IconButton icon={TrashIcon} label="Delete task" onClick={() => remove.mutate(id, { onSuccess: onClose })} />
+        <IconButton icon={XIcon} label="Close (Esc)" onClick={onClose} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-8">
         <div className="flex items-start gap-3 pt-2">
@@ -89,15 +89,15 @@ export function TaskDetail({ id, onClose }: { id: Id; onClose: () => void }) {
         </div>
 
         <div className="mt-5 space-y-0.5">
-          <Field icon={Calendar03Icon} label="Due">
+          <Field icon={CalendarBlankIcon} label="Due">
             <DatePicker value={task.due_date} onChange={(due_date) => patch({ due_date })}>
               {task.due_date ? relativeDay(task.due_date) : <span className="text-fg-3">No date</span>}
             </DatePicker>
           </Field>
-          <Field icon={Flag02Icon} label="Priority">
+          <Field icon={FlagIcon} label="Priority">
             <Select value={task.priority} options={PRIORITIES} onChange={(priority) => patch({ priority })} />
           </Field>
-          <Field icon={Clock01Icon} label="Estimate">
+          <Field icon={ClockIcon} label="Estimate">
             <div className="flex items-center gap-1 px-2">
               <input
                 type="number"
@@ -116,7 +116,7 @@ export function TaskDetail({ id, onClose }: { id: Id; onClose: () => void }) {
           <Field icon={RepeatIcon} label="Repeat">
             <Select value={task.repeat} options={REPEATS} onChange={(repeat) => patch({ repeat })} />
           </Field>
-          <Field icon={Book02Icon} label="Subject">
+          <Field icon={BookIcon} label="Subject">
             <Select
               value={task.subject_id ?? "none"}
               placeholder="None"
@@ -125,7 +125,7 @@ export function TaskDetail({ id, onClose }: { id: Id; onClose: () => void }) {
             />
           </Field>
           {task.subject_id && (
-            <Field icon={Note01Icon} label="Lesson">
+            <Field icon={NoteIcon} label="Lesson">
               <Select
                 value={task.lesson_id ?? "none"}
                 options={[{ value: "none", label: "None" }, ...lessons.map((l) => ({ value: l.id, label: l.name }))]}

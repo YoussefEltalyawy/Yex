@@ -1,19 +1,4 @@
-import {
-  ArrowDownRight01Icon,
-  ArrowRight01Icon,
-  ArrowUpRight01Icon,
-  Brain02Icon,
-  Calendar03Icon,
-  ChartHistogramIcon,
-  ChartLineData01Icon,
-  CheckListIcon,
-  Clock01Icon,
-  FireIcon,
-  PieChartIcon,
-  Target02Icon,
-  Timer02Icon,
-} from "@hugeicons/core-free-icons";
-import { Brain02Icon as BrainIc, ChartLineData01Icon as LineIc, PieChartIcon as PieIc, Timer02Icon as TimerIc } from "@hugeicons/core-free-icons";
+import { ArrowDownRightIcon, ArrowUpRightIcon, BrainIcon, BrainIcon as BrainIc, CalendarBlankIcon, CaretRightIcon, ChartBarIcon, ChartLineIcon, ChartLineIcon as LineIc, ChartPieSliceIcon, ChartPieSliceIcon as PieIc, ClockIcon, FireIcon, ListChecksIcon, TargetIcon, TimerIcon, TimerIcon as TimerIc } from "@phosphor-icons/react";
 import { type ReactNode, useMemo, useState } from "react";
 import { subjectIcon } from "@/ui/icons";
 import { PageHeader } from "@/app/PageHeader";
@@ -59,7 +44,7 @@ function Delta({ value, unit = "%", hint, className }: { value: number | null; u
   const up = value >= 0;
   return (
     <span className={cn("inline-flex items-center gap-0.5 whitespace-nowrap font-medium tabular", className)} style={{ color: value === 0 ? "var(--color-fg-3)" : up ? "var(--mint-fg)" : "var(--rose-fg)" }}>
-      {value !== 0 && <Icon icon={up ? ArrowUpRight01Icon : ArrowDownRight01Icon} size={12} strokeWidth={2} />}
+      {value !== 0 && <Icon icon={up ? ArrowUpRightIcon : ArrowDownRightIcon} size={12} strokeWidth={2} />}
       {up && value > 0 ? "+" : ""}
       {value}
       {unit}
@@ -236,24 +221,24 @@ export default function AnalyticsPage(_: PageProps) {
 
           <div className="grid grid-cols-6 gap-4 lg:grid-cols-5">
             <Stat label="Focus time" icon={TimerIc} delay={0} value={fmtMinutes(focus.total)} sub={focus.prev ? <Delta value={percentDelta(focus.total, focus.prev)} hint="vs prev" /> : `${plural(focus.active, "active day")}`} />
-            <Stat label="Daily average" icon={Clock01Icon} delay={30} value={fmtMinutes(focus.total / R)} sub={focus.bestDay?.total ? `Best ${fmtMinutes(focus.bestDay.total)} · ${fmtMonthDay(focus.bestDay.date)}` : "No sessions yet"} />
+            <Stat label="Daily average" icon={ClockIcon} delay={30} value={fmtMinutes(focus.total / R)} sub={focus.bestDay?.total ? `Best ${fmtMinutes(focus.bestDay.total)} · ${fmtMonthDay(focus.bestDay.date)}` : "No sessions yet"} />
             <Stat label="Sessions" icon={FireIcon} delay={60} value={focus.count} sub={focus.count ? `≈ ${fmtMinutes(focus.total / focus.count)} each` : "Start a timer"} />
             <Stat
               className="col-span-3"
               label="Exam average"
-              icon={Target02Icon}
+              icon={TargetIcon}
               delay={90}
               value={exam.cur != null ? `${exam.cur}%` : "—"}
               sub={exam.delta != null ? <Delta value={exam.delta} unit=" pts" hint="vs prev" /> : exam.cur != null ? `${plural(exam.inRange, "exam")} in range` : "No graded exams"}
             />
-            <Stat className="col-span-3" label="Mistakes mastered" icon={Brain02Icon} delay={120} value={`${mastered}/${mist.total}`} sub={mist.recent ? `+${mist.recent} logged in range` : `${mist.status.open ?? 0} still open`} />
+            <Stat className="col-span-3" label="Mistakes mastered" icon={BrainIcon} delay={120} value={`${mastered}/${mist.total}`} sub={mist.recent ? `+${mist.recent} logged in range` : `${mist.status.open ?? 0} still open`} />
           </div>
 
           <div className="mt-4 grid grid-cols-12 gap-4">
             <Card className="anim-rise col-span-12 flex flex-col lg:col-span-8" style={{ animationDelay: "150ms" }}>
               <CardHeader
                 title="Focus time"
-                icon={ChartHistogramIcon}
+                icon={ChartBarIcon}
                 sub={`last ${R} days`}
                 action={
                   <Segmented
@@ -272,7 +257,7 @@ export default function AnalyticsPage(_: PageProps) {
                   <FocusChart key={range} days={focus.days} stacked={stacked === "subject"} subjects={subjects} />
                 </div>
               ) : (
-                <Empty className="flex-1" icon={Timer02Icon} title="No focus yet" hint={`Sessions you finish with the focus timer in ${rangeLabel} show up here.`} action={<Button variant="outline" size="sm" onClick={() => navigate("focus")}>Open focus</Button>} />
+                <Empty className="flex-1" icon={TimerIcon} title="No focus yet" hint={`Sessions you finish with the focus timer in ${rangeLabel} show up here.`} action={<Button variant="outline" size="sm" onClick={() => navigate("focus")}>Open focus</Button>} />
               )}
             </Card>
 
@@ -314,12 +299,12 @@ export default function AnalyticsPage(_: PageProps) {
                   </div>
                 </div>
               ) : (
-                <Empty className="flex-1" icon={PieChartIcon} tint="lilac" title="Nothing to split" hint="Pick a subject when you start a timer to see where your time goes." />
+                <Empty className="flex-1" icon={ChartPieSliceIcon} tint="lilac" title="Nothing to split" hint="Pick a subject when you start a timer to see where your time goes." />
               )}
             </Card>
 
             <Card className="anim-rise col-span-12 lg:col-span-8" style={{ animationDelay: "210ms" }}>
-              <CardHeader title="Consistency" icon={Calendar03Icon} sub={`last ${HEAT_WEEKS} weeks`} />
+              <CardHeader title="Consistency" icon={CalendarBlankIcon} sub={`last ${HEAT_WEEKS} weeks`} />
               <div className="flex flex-wrap items-start gap-x-10 gap-y-6 px-4 pb-4 pt-1">
                 <Heatmap dates={focus.heat} map={map} />
                 <div className="min-w-[220px] flex-1">
@@ -342,7 +327,7 @@ export default function AnalyticsPage(_: PageProps) {
             </Card>
 
             <Card className="anim-rise col-span-12 flex flex-col md:col-span-6 lg:col-span-4" style={{ animationDelay: "240ms" }}>
-              <CardHeader title="Tasks" icon={CheckListIcon} sub="due in range" />
+              <CardHeader title="Tasks" icon={ListChecksIcon} sub="due in range" />
               <div className="flex flex-1 flex-col px-4 pb-4 pt-1">
                 <div className="flex items-end justify-between gap-3">
                   <div className="font-display text-[34px] font-bold leading-none tracking-tight tabular">{tasks.rate != null ? `${tasks.rate}%` : "—"}</div>
@@ -369,10 +354,10 @@ export default function AnalyticsPage(_: PageProps) {
             <Card className="anim-rise col-span-12 flex flex-col md:col-span-6 lg:col-span-5" style={{ animationDelay: "270ms" }}>
               <CardHeader
                 title="Mistakes"
-                icon={Brain02Icon}
+                icon={BrainIcon}
                 sub={mist.total ? `${mist.total} logged · all time` : undefined}
                 action={
-                  <Button size="sm" variant="ghost" iconRight={ArrowRight01Icon} onClick={() => navigate("review")}>
+                  <Button size="sm" variant="ghost" iconRight={CaretRightIcon} onClick={() => navigate("review")}>
                     Review
                   </Button>
                 }
@@ -441,7 +426,7 @@ export default function AnalyticsPage(_: PageProps) {
                 icon={LineIc}
                 sub={exam.count ? `${plural(exam.count, "graded exam")} · all time` : undefined}
                 action={
-                  <Button size="sm" variant="ghost" iconRight={ArrowRight01Icon} onClick={() => navigate("exams")}>
+                  <Button size="sm" variant="ghost" iconRight={CaretRightIcon} onClick={() => navigate("exams")}>
                     Exams
                   </Button>
                 }
@@ -489,7 +474,7 @@ export default function AnalyticsPage(_: PageProps) {
                   </div>
                 </>
               ) : (
-                <Empty className="flex-1" icon={ChartLineData01Icon} tint="mint" title="No scores yet" hint="Add a score to a finished quiz or trial to track how you're improving." />
+                <Empty className="flex-1" icon={ChartLineIcon} tint="mint" title="No scores yet" hint="Add a score to a finished quiz or trial to track how you're improving." />
               )}
             </Card>
 

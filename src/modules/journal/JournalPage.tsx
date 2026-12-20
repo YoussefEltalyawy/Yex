@@ -1,30 +1,21 @@
-import {
-  ArrowLeft01Icon,
-  ArrowRight01Icon,
-  Delete02Icon,
-  EnergyIcon,
-  ImageAdd01Icon,
-  MoreHorizontalIcon,
-  QuillWrite01Icon,
-  Search01Icon,
-  StarIcon,
-} from "@hugeicons/core-free-icons";
+import { CalendarBlankIcon, CaretDownIcon, DotsThreeIcon, FeatherIcon, ImageIcon, LightningIcon, MagnifyingGlassIcon, StarIcon, TrashIcon } from "@phosphor-icons/react";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { backend } from "@/lib/backend";
-import { fmtMonthDay, parseDate, relativeDay, shiftDate, today } from "@/lib/dates";
+import { fmtMonthDay, parseDate, relativeDay, today } from "@/lib/dates";
 import { invalidateAll, useRemove } from "@/lib/query";
 import { play } from "@/lib/sound";
 import { useApp } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import type { JournalEntry, JournalMood } from "@/lib/types";
-import { cn, plural } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
 import { BareInput, Button, Card, Empty, Icon, IconButton, Input } from "@/ui/core";
 import { Markdown } from "@/ui/Markdown";
-import { Menu, Segmented, usePopover } from "@/ui/overlay";
+import { Menu, Popover, Segmented, usePopover } from "@/ui/overlay";
 import { RichEditor, type RichEditorHandle } from "@/ui/RichEditor";
-import { DayFootprintCard, FootprintPills, JournalCalendar, MOOD_META, useJournalData, WRITING_PROMPTS } from "./parts";
+import { DayFootprintCard, FootprintPills, JournalCalendar, MOOD_META, useJournalData, WeekStrip, WRITING_PROMPTS } from "./parts";
 
 type View = "day" | "timeline";
 
@@ -42,16 +33,21 @@ function DayEditorPane({
   fp,
   bySubject,
   byPillar,
+  entriesByDate,
+  activityDates,
 }: {
   date: string;
   entry?: JournalEntry;
   onSelectDate: (d: string) => void;
+  entriesByDate: Record<string, JournalEntry>;
+  activityDates: Set<string>;
   fp: ReturnType<ReturnType<typeof useJournalData>["footprintFor"]>;
   bySubject: ReturnType<typeof useJournalData>["bySubject"];
   byPillar: ReturnType<typeof useJournalData>["byPillar"];
 }) {
   const editorRef = useRef<RichEditorHandle>(null);
   const menu = usePopover();
+  const cal = usePopover();
   const remove = useRemove("journal_entry", "Journal entry");
   const [title, setTitle] = useState(entry?.title ?? "");
   const [highlight, setHighlight] = useState(entry?.highlight ?? "");
@@ -107,20 +103,42 @@ function DayEditorPane({
   };
 
   return (
-    <div className="mx-auto max-w-[780px] px-8 pb-24 pt-2">
-      {/* Date Navigation Bar */}
-      <div className="mb-4 flex items-center gap-1.5">
-        <IconButton icon={ArrowLeft01Icon} label="Previous day" size="sm" onClick={() => onSelectDate(shiftDate(date, -1))} />
-        <IconButton icon={ArrowRight01Icon} label="Next day" size="sm" onClick={() => onSelectDate(shiftDate(date, 1))} />
-        <span className="ml-1 text-sm font-medium text-fg-2">{fullDayFmt.format(dObj)}</span>
+    <div className="mx-auto max-w-[760px] px-8 pb-24 pt-1">
+      {/* Week strip — the month calendar is one click away on the date */}
+      <WeekStrip selectedDate={date} onSelectDate={onSelectDate} entriesByDate={entriesByDate} activityDates={activityDates} />
+
+      <div className="mb-3 mt-5 flex items-center gap-1.5">
+        <button
+          ref={cal.ref}
+          onClick={cal.toggle}
+          title="Open calendar"
+          className="-ml-1.5 flex h-7 items-center gap-1.5 rounded-lg px-1.5 text-sm font-medium text-fg-2 transition-colors hover:bg-hover hover:text-fg"
+        >
+          <Icon icon={CalendarBlankIcon} size={15} className="text-fg-3" />
+          {fullDayFmt.format(dObj)}
+          <Icon icon={CaretDownIcon} size={12} className="text-fg-4" />
+        </button>
+        <Popover open={cal.open} onClose={cal.close} anchor={cal.ref} className="w-[272px] p-3">
+          <JournalCalendar
+            selectedDate={date}
+            onSelectDate={(d) => {
+              onSelectDate(d);
+              cal.close();
+            }}
+            entriesByDate={entriesByDate}
+            activityDates={activityDates}
+          />
+        </Popover>
         {isToday ? (
-          <span className="ml-1.5 rounded-md bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">Today</span>
+          <span className="rounded-md bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">Today</span>
         ) : (
-          <span className="ml-1 text-xs text-fg-4">· {relativeDay(date)}</span>
+          <button onClick={() => onSelectDate(td)} className="rounded-md px-2 py-0.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft">
+            {relativeDay(date)} · Back to today
+          </button>
         )}
         <div className="flex-1" />
         <span className={cn("mr-1 text-xs text-fg-4 transition-opacity duration-500", saved ? "opacity-100" : "opacity-0")}>Saved</span>
-        <Button size="xs" variant="ghost" icon={ImageAdd01Icon} onClick={() => editorRef.current?.openImagePicker()}>
+        <Button size="xs" variant="ghost" icon={ImageIcon} onClick={() => editorRef.current?.openImagePicker()}>
           Add image
         </Button>
         <button
@@ -135,11 +153,11 @@ function DayEditorPane({
             entry?.pinned ? "tint-butter tint-text" : "text-fg-3",
           )}
         >
-          <Icon icon={StarIcon} size={15} strokeWidth={entry?.pinned ? 2.4 : 1.7} />
+          <Icon icon={StarIcon} size={15} weight={entry?.pinned ? "fill" : "regular"} />
         </button>
         {entry && (
           <>
-            <IconButton ref={menu.ref} icon={MoreHorizontalIcon} label="Entry options" size="sm" onClick={menu.toggle} />
+            <IconButton ref={menu.ref} icon={DotsThreeIcon} label="Entry options" size="sm" onClick={menu.toggle} />
             <Menu
               open={menu.open}
               onClose={menu.close}
@@ -154,7 +172,7 @@ function DayEditorPane({
                 { separator: true, label: "" },
                 {
                   label: "Delete entry",
-                  icon: Delete02Icon,
+                  icon: TrashIcon,
                   danger: true,
                   onSelect: () => remove.mutate(entry.id),
                 },
@@ -205,7 +223,7 @@ function DayEditorPane({
 
           {/* 1-5 Energy meter */}
           <div className="flex items-center gap-1.5" title="Energy level (1–5)">
-            <Icon icon={EnergyIcon} size={13} className="text-fg-4" />
+            <Icon icon={LightningIcon} size={13} className="text-fg-4" />
             <span className="mr-0.5 text-xs text-fg-3">Energy</span>
             {[1, 2, 3, 4, 5].map((lvl) => {
               const lit = (entry?.energy ?? 0) >= lvl;
@@ -391,11 +409,6 @@ export default function JournalPage({ params }: PageProps) {
         crumbs={[{ label: "Journal" }]}
         actions={
           <>
-            { selectedDate !== today() && view === "day" && (
-              <Button size="sm" variant="ghost" onClick={() => selectDate(today())}>
-                Jump to today
-              </Button>
-            )}
             <Segmented<View>
               size="sm"
               value={view}
@@ -410,77 +423,18 @@ export default function JournalPage({ params }: PageProps) {
       />
 
       {view === "day" ? (
-        <div className="flex min-h-0 flex-1">
-          {/* Left Calendar & Entries Rail */}
-          <aside className="hidden w-[284px] shrink-0 flex-col border-r border-stroke px-4 pb-6 pt-1 lg:flex">
-            <Card className="p-3">
-              <JournalCalendar
-                selectedDate={selectedDate}
-                onSelectDate={selectDate}
-                entriesByDate={entriesByDate}
-                activityDates={activityDates}
-              />
-            </Card>
-
-            <div className="mt-4 flex items-center justify-between px-1">
-              <span className="text-xs font-semibold text-fg-3">{plural(writtenEntries.length, "entry", "entries")}</span>
-              <button
-                type="button"
-                onClick={() => setStarredOnly((s) => !s)}
-                className={cn(
-                  "inline-flex h-6 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors",
-                  starredOnly ? "tint-butter tint-bg tint-text" : "text-fg-3 hover:bg-hover",
-                )}
-              >
-                <Icon icon={StarIcon} size={12} /> Starred
-              </button>
-            </div>
-
-            <div className="mt-1.5 min-h-0 flex-1 space-y-1 overflow-y-auto pr-0.5">
-              {sidebarEntries.map((e) => {
-                const active = e.date === selectedDate;
-                const mood = e.mood ? MOOD_META[e.mood] : null;
-                return (
-                  <button
-                    key={e.id}
-                    onClick={() => selectDate(e.date)}
-                    className={cn(
-                      "flex w-full flex-col rounded-xl px-3 py-2 text-left transition-colors",
-                      active ? "bg-selected" : "hover:bg-hover",
-                    )}
-                  >
-                    <div className="flex w-full items-center gap-1.5 text-xs text-fg-3">
-                      <span className="font-semibold text-fg-2">{fmtMonthDay(e.date)}</span>
-                      {mood && <span className={cn("size-1.5 rounded-full tint-solid", `tint-${mood.tint}`)} />}
-                      <span className="flex-1" />
-                      {e.pinned && <Icon icon={StarIcon} size={11} className="tint-butter tint-text" />}
-                    </div>
-                    <div className="mt-0.5 w-full truncate text-sm font-medium text-fg" dir="auto">
-                      {e.title || e.highlight || (e.content ?? "").replace(/[#>*_`]/g, "").slice(0, 60) || "Untitled entry"}
-                    </div>
-                  </button>
-                );
-              })}
-              {sidebarEntries.length === 0 && (
-                <div className="px-2 py-6 text-center text-xs text-fg-4">
-                  {starredOnly ? "No starred days yet." : "Days you write in will collect here."}
-                </div>
-              )}
-            </div>
-          </aside>
-
-          {/* Main Day Editor */}
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-            <DayEditorPane
-              key={selectedDate}
-              date={selectedDate}
-              entry={entriesByDate[selectedDate]}
-              onSelectDate={selectDate}
-              fp={footprintFor(selectedDate)}
-              bySubject={bySubject}
-              byPillar={byPillar}
-            />
-          </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <DayEditorPane
+            key={selectedDate}
+            date={selectedDate}
+            entry={entriesByDate[selectedDate]}
+            onSelectDate={selectDate}
+            fp={footprintFor(selectedDate)}
+            bySubject={bySubject}
+            byPillar={byPillar}
+            entriesByDate={entriesByDate}
+            activityDates={activityDates}
+          />
         </div>
       ) : (
         /* Journey Timeline View */
@@ -488,7 +442,7 @@ export default function JournalPage({ params }: PageProps) {
           <div className="mx-auto max-w-[780px] space-y-5 px-8 pb-24 pt-2">
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
-                <Icon icon={Search01Icon} size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-4" />
+                <Icon icon={MagnifyingGlassIcon} size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-4" />
                 <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -504,7 +458,7 @@ export default function JournalPage({ params }: PageProps) {
               >
                 Starred
               </Button>
-              <Button size="md" variant="solid" icon={QuillWrite01Icon} onClick={() => setParams({ date: today() })}>
+              <Button size="md" variant="solid" icon={FeatherIcon} onClick={() => setParams({ date: today() })}>
                 Write today
               </Button>
             </div>
@@ -512,12 +466,12 @@ export default function JournalPage({ params }: PageProps) {
             {timelineGroups.length === 0 ? (
               <Card>
                 <Empty
-                  icon={QuillWrite01Icon}
+                  icon={FeatherIcon}
                   tint="rose"
                   title={search ? "No matching entries" : "Your journey starts today"}
                   hint="Write a few lines at the end of each day — YEX automatically attaches your focus hours, completed tasks, quizzes, and trials alongside your words."
                   action={
-                    <Button variant="solid" icon={QuillWrite01Icon} onClick={() => setParams({ date: today() })}>
+                    <Button variant="solid" icon={FeatherIcon} onClick={() => setParams({ date: today() })}>
                       Open today's page
                     </Button>
                   }

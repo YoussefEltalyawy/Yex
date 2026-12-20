@@ -1,4 +1,4 @@
-import { Calendar03Icon, Clock01Icon, Delete02Icon, Edit02Icon, MoreHorizontalIcon, PlayIcon, RepeatIcon, Timer02Icon } from "@hugeicons/core-free-icons";
+import { CalendarBlankIcon, ClockIcon, DotsThreeIcon, PencilSimpleIcon, PlayIcon, RepeatIcon, TimerIcon, TrashIcon } from "@phosphor-icons/react";
 import { useRef } from "react";
 import { daysUntil, fmtMinutes, relativeDay, today } from "@/lib/dates";
 import { useRemove, useUpdate } from "@/lib/query";
@@ -46,7 +46,7 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-fg-3">
             {focusing && (
               <span className="flex items-center gap-1 font-medium text-accent">
-                <Icon icon={Timer02Icon} size={12} /> Focusing
+                <Icon icon={TimerIcon} size={12} /> Focusing
               </span>
             )}
             {subject && (
@@ -57,13 +57,13 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
             )}
             {showDate && task.due_date && (
               <span className={cn("flex items-center gap-1", overdue && "text-danger")}>
-                <Icon icon={Calendar03Icon} size={12} />
+                <Icon icon={CalendarBlankIcon} size={12} />
                 {overdue && daysUntil(task.due_date) < -1 ? `${-daysUntil(task.due_date)} days overdue` : relativeDay(task.due_date)}
               </span>
             )}
             {!!task.estimate_min && (
               <span className="flex items-center gap-1">
-                <Icon icon={Clock01Icon} size={12} />
+                <Icon icon={ClockIcon} size={12} />
                 {fmtMinutes(task.estimate_min)}
               </span>
             )}
@@ -78,7 +78,7 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
       </div>
       <div className={cn("flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100", menu.open && "opacity-100")} onClick={(e) => e.stopPropagation()}>
         {!task.done && <IconButton icon={PlayIcon} label="Focus on this" size="xs" onClick={startFocus} />}
-        <IconButton ref={menu.ref} icon={MoreHorizontalIcon} label="More" size="xs" onClick={menu.toggle} />
+        <IconButton ref={menu.ref} icon={DotsThreeIcon} label="More" size="xs" onClick={menu.toggle} />
       </div>
       <Menu
         open={menu.open}
@@ -88,10 +88,10 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
         align="end"
         items={[
           { label: "Focus on this", icon: PlayIcon, onSelect: startFocus, disabled: task.done },
-          ...(onOpen ? [{ label: "Edit details", icon: Edit02Icon, onSelect: () => onOpen(task) }] : []),
-          { label: "Move to today", icon: Calendar03Icon, onSelect: () => update.mutate({ id: task.id, patch: { due_date: today() } }), disabled: task.due_date === today() },
+          ...(onOpen ? [{ label: "Edit details", icon: PencilSimpleIcon, onSelect: () => onOpen(task) }] : []),
+          { label: "Move to today", icon: CalendarBlankIcon, onSelect: () => update.mutate({ id: task.id, patch: { due_date: today() } }), disabled: task.due_date === today() },
           { separator: true, label: "" },
-          { label: "Delete", icon: Delete02Icon, danger: true, onSelect: () => remove.mutate(task.id) },
+          { label: "Delete", icon: TrashIcon, danger: true, onSelect: () => remove.mutate(task.id) },
         ]}
       />
     </div>

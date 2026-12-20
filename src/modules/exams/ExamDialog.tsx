@@ -1,4 +1,4 @@
-import { Calendar03Icon, Clock01Icon } from "@hugeicons/core-free-icons";
+import { CalendarBlankIcon, ClockIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { relativeDay } from "@/lib/dates";
 import { useCreate } from "@/lib/query";
@@ -68,7 +68,7 @@ export function ExamDialog({ open, onClose, onCreated, subjects, exams, defaults
         }}
       >
         <div className="flex items-center gap-3 px-5 pt-5">
-          <div className={cn("grid size-10 shrink-0 place-items-center rounded-xl text-[19px] tint-bg transition-colors", `tint-${subject?.color ?? "sand"}`, "tint-text")}><Icon icon={subject ? subjectIcon(subject.icon) : Calendar03Icon} size={20} /></div>
+          <div className={cn("grid size-10 shrink-0 place-items-center rounded-xl text-[19px] tint-bg transition-colors", `tint-${subject?.color ?? "sand"}`, "tint-text")}><Icon icon={subject ? subjectIcon(subject.icon) : CalendarBlankIcon} size={20} /></div>
           <div className="min-w-0">
             <div className="font-display font-semibold text-lg leading-tight">New {EXAM_KINDS[kind].toLowerCase()}</div>
             <div className="text-xs text-fg-3">{date ? `${relativeDay(date)}${parsedTime ? ` at ${parsedTime}` : ""}` : "Pick a date so it shows up in your countdowns"}</div>
@@ -91,14 +91,14 @@ export function ExamDialog({ open, onClose, onCreated, subjects, exams, defaults
             <div className="min-w-0">
               <div className={field}>Date</div>
               <DatePicker value={date} onChange={setDate} allowClear={false} className={box}>
-                <Icon icon={Calendar03Icon} size={14} className="text-fg-3" />
+                <Icon icon={CalendarBlankIcon} size={14} className="text-fg-3" />
                 {date ? <span className="truncate">{relativeDay(date)}</span> : <span className="text-fg-4">Pick a date</span>}
               </DatePicker>
             </div>
             <div>
               <div className={field}>Time</div>
               <label className={cn(box, "flex items-center gap-1.5", badTime && "shadow-[inset_0_0_0_1px_var(--color-danger)]")}>
-                <Icon icon={Clock01Icon} size={14} className="text-fg-3" />
+                <Icon icon={ClockIcon} size={14} className="text-fg-3" />
                 <input
                   placeholder="HH:MM"
                   value={time}

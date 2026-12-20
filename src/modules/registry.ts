@@ -1,4 +1,4 @@
-import { Analytics01Icon, Award01Icon, Calendar03Icon, CheckListIcon, Compass01Icon, Home01Icon, QuillWrite01Icon, Timer02Icon, Brain02Icon } from "@hugeicons/core-free-icons";
+import { BrainIcon, CalendarBlankIcon, ChartBarIcon, CompassIcon, FeatherIcon, HouseIcon, ListChecksIcon, MedalIcon, TimerIcon } from "@phosphor-icons/react";
 import { lazy } from "react";
 import type { Command, ModuleDef, NavItem } from "./types";
 import { navigate, useApp } from "@/lib/store";
@@ -7,31 +7,31 @@ import { timer } from "./focus/timer";
 const home: ModuleDef = {
   id: "home",
   pages: { home: lazy(() => import("./home/HomePage")) },
-  nav: [{ label: "Home", icon: Home01Icon, route: "home", tint: "sky", order: 0, shortcut: "Ctrl+1" }],
+  nav: [{ label: "Home", icon: HouseIcon, route: "home", tint: "sky", order: 0, shortcut: "Ctrl+1" }],
 };
 
 const focus: ModuleDef = {
   id: "focus",
   pages: { focus: lazy(() => import("./focus/FocusPage")) },
-  nav: [{ label: "Focus", icon: Timer02Icon, route: "focus", tint: "rose", order: 1, shortcut: "Ctrl+2" }],
+  nav: [{ label: "Focus", icon: TimerIcon, route: "focus", tint: "rose", order: 1, shortcut: "Ctrl+2" }],
   commands: [
-    { id: "focus.toggle", label: "Start / pause focus timer", group: "Focus", icon: Timer02Icon, hint: "Ctrl+Shift+Space", run: () => timer.toggle() },
-    { id: "focus.finish", label: "Finish focus session & log time", group: "Focus", icon: Timer02Icon, run: () => timer.finish() },
+    { id: "focus.toggle", label: "Start / pause focus timer", group: "Focus", icon: TimerIcon, hint: "Ctrl+Shift+Space", run: () => timer.toggle() },
+    { id: "focus.finish", label: "Finish focus session & log time", group: "Focus", icon: TimerIcon, run: () => timer.finish() },
   ],
 };
 
 const tasks: ModuleDef = {
   id: "tasks",
   pages: { tasks: lazy(() => import("./tasks/TasksPage")) },
-  nav: [{ label: "Tasks", icon: CheckListIcon, route: "tasks", tint: "peach", order: 2, shortcut: "Ctrl+3" }],
-  commands: [{ id: "tasks.new", label: "New task", group: "Create", icon: CheckListIcon, hint: "Ctrl+N", run: () => navigate("tasks", { new: "1" }) }],
+  nav: [{ label: "Tasks", icon: ListChecksIcon, route: "tasks", tint: "peach", order: 2, shortcut: "Ctrl+3" }],
+  commands: [{ id: "tasks.new", label: "New task", group: "Create", icon: ListChecksIcon, hint: "Ctrl+N", run: () => navigate("tasks", { new: "1" }) }],
 };
 
 const exams: ModuleDef = {
   id: "exams",
   pages: { exams: lazy(() => import("./exams/ExamsPage")) },
-  nav: [{ label: "Exams", icon: Calendar03Icon, route: "exams", tint: "lilac", order: 3, shortcut: "Ctrl+4" }],
-  commands: [{ id: "exams.new", label: "New quiz / trial", group: "Create", icon: Calendar03Icon, run: () => navigate("exams", { new: "1" }) }],
+  nav: [{ label: "Exams", icon: CalendarBlankIcon, route: "exams", tint: "lilac", order: 3, shortcut: "Ctrl+4" }],
+  commands: [{ id: "exams.new", label: "New quiz / trial", group: "Create", icon: CalendarBlankIcon, run: () => navigate("exams", { new: "1" }) }],
 };
 
 const study: ModuleDef = {
@@ -41,36 +41,36 @@ const study: ModuleDef = {
     lesson: lazy(() => import("./study/LessonPage")),
     review: lazy(() => import("./study/ReviewPage")),
   },
-  nav: [{ label: "Review", icon: Brain02Icon, route: "review", tint: "mint", order: 4, shortcut: "Ctrl+5" }],
+  nav: [{ label: "Review", icon: BrainIcon, route: "review", tint: "mint", order: 4, shortcut: "Ctrl+5" }],
   commands: [
-    { id: "study.log", label: "Log a mistake", group: "Create", icon: Brain02Icon, hint: "Ctrl+Shift+M", keywords: "wrong question error", run: () => useApp.setState({ mistakeDialog: { lessonId: useApp.getState().route.name === "lesson" ? useApp.getState().route.params.id : undefined } }) },
-    { id: "study.review", label: "Review due mistakes", group: "Study", icon: Brain02Icon, run: () => navigate("review") },
+    { id: "study.log", label: "Log a mistake", group: "Create", icon: BrainIcon, hint: "Ctrl+Shift+M", keywords: "wrong question error", run: () => useApp.setState({ mistakeDialog: { lessonId: useApp.getState().route.name === "lesson" ? useApp.getState().route.params.id : undefined } }) },
+    { id: "study.review", label: "Review due mistakes", group: "Study", icon: BrainIcon, run: () => navigate("review") },
   ],
 };
 
 const analytics: ModuleDef = {
   id: "analytics",
   pages: { analytics: lazy(() => import("./analytics/AnalyticsPage")) },
-  nav: [{ label: "Analytics", icon: Analytics01Icon, route: "analytics", tint: "teal", order: 5, shortcut: "Ctrl+6" }],
+  nav: [{ label: "Analytics", icon: ChartBarIcon, route: "analytics", tint: "teal", order: 5, shortcut: "Ctrl+6" }],
 };
 
 const vision: ModuleDef = {
   id: "vision",
   pages: { vision: lazy(() => import("./vision/VisionPage")) },
-  nav: [{ label: "Vision", icon: Compass01Icon, route: "vision", tint: "butter", order: 6, shortcut: "Ctrl+7" }],
+  nav: [{ label: "Vision", icon: CompassIcon, route: "vision", tint: "butter", order: 6, shortcut: "Ctrl+7" }],
   commands: [
-    { id: "vision.goal", label: "New life goal", group: "Create", icon: Compass01Icon, keywords: "vision pillar goal target habit", run: () => navigate("vision", { new: "goal" }) },
-    { id: "vision.win", label: "Log an accomplishment / win", group: "Create", icon: Award01Icon, keywords: "achievement win milestone trophy", run: () => navigate("vision", { view: "wins", new: "win" }) },
+    { id: "vision.goal", label: "New life goal", group: "Create", icon: CompassIcon, keywords: "vision pillar goal target habit", run: () => navigate("vision", { new: "goal" }) },
+    { id: "vision.win", label: "Log an accomplishment / win", group: "Create", icon: MedalIcon, keywords: "achievement win milestone trophy", run: () => navigate("vision", { view: "wins", new: "win" }) },
   ],
 };
 
 const journal: ModuleDef = {
   id: "journal",
   pages: { journal: lazy(() => import("./journal/JournalPage")) },
-  nav: [{ label: "Journal", icon: QuillWrite01Icon, route: "journal", tint: "rose", order: 7, shortcut: "Ctrl+8" }],
+  nav: [{ label: "Journal", icon: FeatherIcon, route: "journal", tint: "rose", order: 7, shortcut: "Ctrl+8" }],
   commands: [
-    { id: "journal.today", label: "Open today's journal", group: "Create", icon: QuillWrite01Icon, hint: "Ctrl+J", keywords: "diary daily note reflection journey", run: () => navigate("journal") },
-    { id: "journal.timeline", label: "Browse journal timeline", group: "Navigate", icon: QuillWrite01Icon, keywords: "diary history past entries", run: () => navigate("journal", { view: "timeline" }) },
+    { id: "journal.today", label: "Open today's journal", group: "Create", icon: FeatherIcon, hint: "Ctrl+J", keywords: "diary daily note reflection journey", run: () => navigate("journal") },
+    { id: "journal.timeline", label: "Browse journal timeline", group: "Navigate", icon: FeatherIcon, keywords: "diary history past entries", run: () => navigate("journal", { view: "timeline" }) },
   ],
 };
 

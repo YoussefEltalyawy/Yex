@@ -1,4 +1,4 @@
-import { Sun03Icon, TaskDone01Icon } from "@hugeicons/core-free-icons";
+import { CheckCircleIcon, SunIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { addDays, daysUntil, relativeDay, toDateStr, today, weekStart } from "@/lib/dates";
@@ -109,7 +109,7 @@ export default function TasksPage({ params }: PageProps) {
             {view !== "done" && <QuickAdd ref={addRef} defaults={defaults} className="mb-3" placeholder={view === "today" ? "Add a task for today…" : "Add a task… (try “tomorrow 30m !high #math”)"} />}
             {!isLoading && visible.length === 0 && (
               <Empty
-                icon={view === "done" ? TaskDone01Icon : Sun03Icon}
+                icon={view === "done" ? CheckCircleIcon : SunIcon}
                 tint={view === "done" ? "mint" : "butter"}
                 title={view === "done" ? "Nothing completed yet" : view === "today" ? "Your day is clear" : "Nothing here"}
                 hint={view === "done" ? "Finished tasks will collect here." : "Type above and press Enter. Natural language works: “Solve physics sheet tomorrow 45m !high”."}

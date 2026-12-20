@@ -10,6 +10,7 @@ export interface Backend {
   remove(entity: EntityName, id: Id): Promise<void>;
   restore<E extends EntityName>(entity: E, id: Id): Promise<EntityMap[E]>;
   reviewMistake(id: Id, grade: ReviewGrade): Promise<EntityMap["mistake"]>;
+  reviewFlashcard(id: Id, grade: ReviewGrade): Promise<EntityMap["flashcard"]>;
   overview(): Promise<Overview>;
   settings(): Promise<Record<string, unknown>>;
   setSetting(key: string, value: unknown): Promise<void>;

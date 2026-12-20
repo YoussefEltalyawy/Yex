@@ -126,6 +126,11 @@ fn crud_chain_via_tools() {
     assert_eq!(r["review_count"], 1);
     assert_eq!(r["status"], "reviewing");
 
+    let fc = c.call("yex_create", json!({"entity": "flashcard", "data": {"lesson_id": l["id"], "format": "cloze", "front": "Adenine pairs with {{Thymine}}."}}));
+    let fr = c.call("yex_review_flashcard", json!({"id": fc["id"], "grade": "good"}));
+    assert_eq!(fr["review_count"], 1);
+    assert_eq!(fr["status"], "learning");
+
     let o = c.call("yex_overview", json!({}));
     assert!(o["today"].is_string());
 

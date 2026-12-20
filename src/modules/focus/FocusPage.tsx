@@ -1,20 +1,4 @@
-import {
-  Add01Icon,
-  ArrowReloadHorizontalIcon,
-  Cancel01Icon,
-  Clock01Icon,
-  ImageAdd01Icon,
-  Moon02Icon,
-  NextIcon,
-  PaintBoardIcon,
-  PauseIcon,
-  PlayIcon,
-  Settings02Icon,
-  StopIcon,
-  Sun03Icon,
-  VolumeHighIcon,
-  VolumeOffIcon,
-} from "@hugeicons/core-free-icons";
+import { ArrowsClockwiseIcon, ClockIcon, ImageIcon, MoonIcon, PaletteIcon, PauseIcon, PlayIcon, PlusIcon, SkipForwardIcon, SlidersHorizontalIcon, SpeakerHighIcon, SpeakerSlashIcon, StopIcon, SunIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { backend } from "@/lib/backend";
@@ -112,7 +96,7 @@ function SettingsPopover() {
   const set = (patch: Partial<TimerSettings>) => timer.setSettings(patch);
   return (
     <>
-      <IconButton ref={p.ref} icon={Settings02Icon} label="Timer settings" size="md" onClick={p.toggle} />
+      <IconButton ref={p.ref} icon={SlidersHorizontalIcon} label="Timer settings" size="md" onClick={p.toggle} />
       <Popover open={p.open} onClose={p.close} anchor={p.ref} align="end" className="w-[280px] p-1.5">
         <div className="px-2 pb-1 pt-1 text-xs font-medium text-fg-3">Pomodoro</div>
         <NumberField label="Focus" value={s.focus} onChange={(focus) => set({ focus })} />
@@ -183,7 +167,7 @@ function ClockStylePicker({ value, onChange }: { value: ClockStyle; onChange: (s
   const p = usePopover();
   return (
     <>
-      <IconButton ref={p.ref} icon={Clock01Icon} label="Clock style" size="md" onClick={p.toggle} />
+      <IconButton ref={p.ref} icon={ClockIcon} label="Clock style" size="md" onClick={p.toggle} />
       <Popover open={p.open} onClose={p.close} anchor={p.ref} align="end" className="w-[310px] p-2.5">
         <div className="px-1 pb-2 text-xs font-semibold">Clock style</div>
         <div className="grid grid-cols-2 gap-1.5">
@@ -251,7 +235,7 @@ function ScenePicker({
 
   return (
     <>
-      <IconButton ref={p.ref} icon={PaintBoardIcon} label="Scenes & backgrounds" size="md" onClick={p.toggle} />
+      <IconButton ref={p.ref} icon={PaletteIcon} label="Scenes & backgrounds" size="md" onClick={p.toggle} />
       <Popover open={p.open} onClose={p.close} anchor={p.ref} align="end" className="w-[440px] p-3">
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <Segmented<SceneTab>
@@ -265,7 +249,7 @@ function ScenePicker({
               { value: "images", label: `Saved${gallery.length ? ` (${gallery.length})` : ""}` },
             ]}
           />
-          <Button size="xs" variant="outline" icon={ImageAdd01Icon} onClick={() => file.current?.click()}>
+          <Button size="xs" variant="outline" icon={ImageIcon} onClick={() => file.current?.click()}>
             Upload
           </Button>
         </div>
@@ -277,7 +261,7 @@ function ScenePicker({
                 <span className="text-2xs font-semibold uppercase tracking-[0.08em] text-fg-3">Your saved images</span>
                 {gallery.length > 0 && (
                   <button onClick={() => file.current?.click()} className="flex items-center gap-1 text-2xs font-medium text-accent hover:underline">
-                    <Icon icon={Add01Icon} size={11} /> Add more
+                    <Icon icon={PlusIcon} size={11} /> Add more
                   </button>
                 )}
               </div>
@@ -286,7 +270,7 @@ function ScenePicker({
                   onClick={() => file.current?.click()}
                   className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-stroke-strong bg-surface-2/60 px-3 py-4 text-xs font-medium text-fg-3 transition-colors hover:bg-hover hover:text-fg-2"
                 >
-                  <Icon icon={ImageAdd01Icon} size={15} />
+                  <Icon icon={ImageIcon} size={15} />
                   Upload wallpapers or art — saved here to switch anytime
                 </button>
               ) : (
@@ -324,7 +308,7 @@ function ScenePicker({
                             }}
                             className="grid size-5 place-items-center rounded-md bg-black/65 text-white backdrop-blur-sm hover:bg-black/85"
                           >
-                            <Icon icon={img.dark ? Sun03Icon : Moon02Icon} size={11} />
+                            <Icon icon={img.dark ? SunIcon : MoonIcon} size={11} />
                           </button>
                           <button
                             type="button"
@@ -335,7 +319,7 @@ function ScenePicker({
                             }}
                             className="grid size-5 place-items-center rounded-md bg-black/65 text-white backdrop-blur-sm hover:bg-danger"
                           >
-                            <Icon icon={Cancel01Icon} size={11} />
+                            <Icon icon={XIcon} size={11} />
                           </button>
                         </span>
                       </div>
@@ -524,7 +508,7 @@ export default function FocusPage(_: PageProps) {
         actions={
           <>
             <IconButton
-              icon={tick ? VolumeHighIcon : VolumeOffIcon}
+              icon={tick ? SpeakerHighIcon : SpeakerSlashIcon}
               label={tick ? "Ticking clock: on" : "Ticking clock: off"}
               size="md"
               onClick={() => (setTick(!tick), localStorage.setItem("yex-focus-tick", tick ? "off" : "on"))}
@@ -583,7 +567,7 @@ export default function FocusPage(_: PageProps) {
         <TaskPicker className={cn("mt-7 text-md", glass, dark && "hover:bg-white/15")} />
 
         <div className="mt-7 flex items-center gap-3">
-          <IconButton icon={ArrowReloadHorizontalIcon} label="Reset" size="lg" className={cn("rounded-full", glass)} onClick={timer.reset} disabled={t.status === "idle" && t.elapsed === 0} />
+          <IconButton icon={ArrowsClockwiseIcon} label="Reset" size="lg" className={cn("rounded-full", glass)} onClick={timer.reset} disabled={t.status === "idle" && t.elapsed === 0} />
           <button
             onClick={timer.toggle}
             className={cn(
@@ -597,7 +581,7 @@ export default function FocusPage(_: PageProps) {
           {t.mode === "stopwatch" || t.status !== "idle" ? (
             <IconButton icon={StopIcon} label="Finish & log" size="lg" className={cn("rounded-full", glass)} onClick={() => timer.finish()} disabled={t.elapsed < 1} />
           ) : (
-            <IconButton icon={NextIcon} label="Skip to next phase" size="lg" className={cn("rounded-full", glass)} onClick={timer.skip} />
+            <IconButton icon={SkipForwardIcon} label="Skip to next phase" size="lg" className={cn("rounded-full", glass)} onClick={timer.skip} />
           )}
         </div>
       </div>

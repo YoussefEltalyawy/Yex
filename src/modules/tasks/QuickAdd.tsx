@@ -1,4 +1,4 @@
-import { Add01Icon, Calendar03Icon, Clock01Icon, Flag02Icon, RepeatIcon } from "@hugeicons/core-free-icons";
+import { CalendarBlankIcon, ClockIcon, FlagIcon, PlusIcon, RepeatIcon } from "@phosphor-icons/react";
 import { forwardRef, useMemo, useState } from "react";
 import { fmtMinutes, relativeDay } from "@/lib/dates";
 import { useCreate, useList } from "@/lib/query";
@@ -21,11 +21,11 @@ export const QuickAdd = forwardRef<HTMLInputElement, { defaults?: Partial<Task>;
   const parsed = useMemo(() => parseQuickTask(text, subjects), [text, subjects]);
   const subject = subjects.find((s) => s.id === parsed.subject_id);
   const chips = [
-    parsed.due_date && { icon: Calendar03Icon, label: relativeDay(parsed.due_date) },
-    parsed.estimate_min && { icon: Clock01Icon, label: fmtMinutes(parsed.estimate_min) },
-    parsed.priority && { icon: Flag02Icon, label: parsed.priority },
+    parsed.due_date && { icon: CalendarBlankIcon, label: relativeDay(parsed.due_date) },
+    parsed.estimate_min && { icon: ClockIcon, label: fmtMinutes(parsed.estimate_min) },
+    parsed.priority && { icon: FlagIcon, label: parsed.priority },
     parsed.repeat && { icon: RepeatIcon, label: parsed.repeat },
-  ].filter(Boolean) as { icon: typeof Add01Icon; label: string }[];
+  ].filter(Boolean) as { icon: typeof PlusIcon; label: string }[];
 
   const submit = async () => {
     if (!parsed.title) return;
@@ -40,7 +40,7 @@ export const QuickAdd = forwardRef<HTMLInputElement, { defaults?: Partial<Task>;
     <div className={cn("rounded-lg transition-colors", focused ? "bg-surface shadow-[0_0_0_1px_var(--color-stroke-strong)]" : "hover:bg-hover", className)}>
       <div className="flex h-9 items-center gap-3 px-2.5">
         <span className={cn("grid size-[18px] shrink-0 place-items-center rounded-full", focused ? "text-accent" : "text-fg-3")}>
-          <Icon icon={Add01Icon} size={16} strokeWidth={2} />
+          <Icon icon={PlusIcon} size={16} strokeWidth={2} />
         </span>
         <input
           ref={ref}

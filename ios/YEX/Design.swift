@@ -318,7 +318,20 @@ func subjectIcon(_ key: String) -> String {
         "code":"chevron.left.forwardslash.chevron.right", "laptop":"laptopcomputer", "palette":"paintpalette", "music":"music.note",
         "dumbbell":"dumbbell", "brain":"brain", "idea":"lightbulb", "target":"target", "star":"star", "fire":"flame",
         "coins":"dollarsign.circle", "stethoscope":"stethoscope", "graduation":"graduationcap", "mic":"mic", "award":"medal",
-        "crown":"crown", "heart":"heart"
+        "crown":"crown", "heart":"heart",
+        "ph-math":"x.squareroot", "ph-function":"function", "ph-pi":"pi", "ph-sigma":"sum",
+        "ph-calculator":"plus.forwardslash.minus", "ph-ruler":"ruler", "ph-compass-tool":"compass.drawing", "ph-triangle":"triangle",
+        "ph-chart":"chart.line.uptrend.xyaxis", "ph-atom":"atom", "ph-magnet":"magnet", "ph-lightning":"bolt",
+        "ph-wave":"waveform.path", "ph-planet":"globe.americas", "ph-microscope":"microscope", "ph-flask":"flask",
+        "ph-test-tube":"testtube.2", "ph-dna":"dna", "ph-leaf":"leaf", "ph-plant":"camera.macro",
+        "ph-book":"book.closed", "ph-book-open":"book", "ph-books":"books.vertical", "ph-notebook":"note.text",
+        "ph-feather":"feather", "ph-pen-nib":"pencil.tip", "ph-translate":"translate", "ph-text-aa":"textformat",
+        "ph-chat":"bubble.left.and.bubble.right", "ph-globe":"globe.europe.africa", "ph-bank":"building.columns", "ph-scroll":"scroll",
+        "ph-hourglass":"hourglass", "ph-code":"chevron.left.forwardslash.chevron.right", "ph-laptop":"laptopcomputer", "ph-palette":"paintpalette",
+        "ph-music":"music.note", "ph-barbell":"dumbbell", "ph-brain":"brain", "ph-lightbulb":"lightbulb",
+        "ph-target":"target", "ph-star":"star", "ph-fire":"flame", "ph-coins":"dollarsign.circle",
+        "ph-heartbeat":"waveform.path.ecg", "ph-graduation":"graduationcap", "ph-microphone":"mic", "ph-trophy":"trophy",
+        "ph-crown":"crown", "ph-heart":"heart"
     ]
     let symbol = symbols[key] ?? "book.closed"
     return UIImage(systemName: symbol) == nil ? "book.closed" : symbol

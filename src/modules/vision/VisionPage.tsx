@@ -1,16 +1,5 @@
-import {
-  Add01Icon,
-  ArrowRight01Icon,
-  Award01Icon,
-  Calendar03Icon,
-  Compass01Icon,
-  Delete02Icon,
-  Edit02Icon,
-  MoreHorizontalIcon,
-  SparklesIcon,
-  Target02Icon,
-  Tick02Icon,
-} from "@hugeicons/core-free-icons";
+import { CalendarBlankIcon, CaretRightIcon, CheckIcon, CompassIcon, DotsThreeIcon, MedalIcon, PencilSimpleIcon, PlusIcon, SparkleIcon, TargetIcon, TrashIcon } from "@phosphor-icons/react";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { fmtMonthDay, parseDate, relativeDay, today } from "@/lib/dates";
@@ -19,7 +8,7 @@ import { play } from "@/lib/sound";
 import { useApp } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import type { Goal, GoalHorizon, Pillar, Win } from "@/lib/types";
-import { cn, groupBy, plural } from "@/lib/utils";
+import { cn, groupBy } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
 import { Button, Card, Empty, Icon, IconButton } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
@@ -43,9 +32,9 @@ function ManifestoCard() {
     <Card className="anim-rise relative overflow-hidden p-6">
       <div className="mb-3 flex items-center justify-between gap-3">
         <span className="flex items-center gap-2 text-2xs font-bold uppercase tracking-[0.12em] text-fg-3">
-          <Icon icon={Compass01Icon} size={13} /> Manifesto · North Star
+          <Icon icon={CompassIcon} size={13} /> Manifesto · North Star
         </span>
-        <Button size="xs" variant={editing ? "solid" : "ghost"} icon={editing ? Tick02Icon : Edit02Icon} onClick={() => setEditing((e) => !e)}>
+        <Button size="xs" variant={editing ? "solid" : "ghost"} icon={editing ? CheckIcon : PencilSimpleIcon} onClick={() => setEditing((e) => !e)}>
           {editing ? "Done" : manifesto.trim() ? "Edit" : "Write manifesto"}
         </Button>
       </div>
@@ -167,7 +156,7 @@ function GoalItem({
           </div>
         )}
 
-        {(showPillar || goal.target_date || goal.horizon === "now") && (
+        {(showPillar || goal.target_date) && (
           <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-fg-3">
             {showPillar && pillar && (
               <span className="flex items-center gap-1">
@@ -175,10 +164,10 @@ function GoalItem({
                 {pillar.name}
               </span>
             )}
-            <span>{HORIZON_LABEL[goal.horizon]}</span>
+            {showPillar && <span>{HORIZON_LABEL[goal.horizon]}</span>}
             {goal.target_date && (
               <span className="flex items-center gap-1">
-                <Icon icon={Calendar03Icon} size={11} />
+                <Icon icon={CalendarBlankIcon} size={11} />
                 {relativeDay(goal.target_date)}
               </span>
             )}
@@ -209,7 +198,7 @@ function GoalItem({
             onClick={() => onCelebrateWin(goal)}
             className="inline-flex h-6 items-center gap-1 rounded-md bg-surface px-1.5 text-2xs font-medium text-fg-2 shadow-raised hover:text-fg"
           >
-            <Icon icon={Award01Icon} size={11} /> Win
+            <Icon icon={MedalIcon} size={11} /> Win
           </button>
         </div>
       )}
@@ -222,7 +211,6 @@ function GoalItem({
 function PillarCard({
   pillar,
   goals,
-  winsCount,
   selectedGoalId,
   onSelectGoal,
   onAddGoal,
@@ -232,7 +220,6 @@ function PillarCard({
 }: {
   pillar: Pillar;
   goals: Goal[];
-  winsCount: number;
   selectedGoalId?: string;
   onSelectGoal: (id: string) => void;
   onAddGoal: () => void;
@@ -246,23 +233,26 @@ function PillarCard({
   const achievedCount = goals.filter((g) => g.status === "achieved").length;
 
   return (
-    <Card className={cn("anim-rise flex flex-col p-5", `tint-${pillar.color}`)} style={{ animationDelay: `${delay}ms` }} onContextMenu={menu.openAt}>
+    <Card className={cn("group/pillar anim-rise flex flex-col p-5", `tint-${pillar.color}`)} style={{ animationDelay: `${delay}ms` }} onContextMenu={menu.openAt}>
       <div className="flex items-start gap-3">
-        <SubjectBadge icon={pillar.icon} color={pillar.color} size={40} />
+        <SubjectBadge icon={pillar.icon} color={pillar.color} size={36} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h3 className="truncate text-[15px] font-semibold tracking-[-0.01em] text-fg" dir="auto">
               {pillar.name}
             </h3>
             <div className="flex-1" />
-            <span className="shrink-0 text-xs text-fg-3 tabular">
-              {achievedCount > 0 ? `${achievedCount} achieved` : active.length ? plural(active.length, "goal") : ""}
-              {winsCount > 0 ? `${achievedCount || active.length ? " · " : ""}${plural(winsCount, "win")}` : ""}
-            </span>
-            <IconButton ref={menu.ref} icon={MoreHorizontalIcon} label="Pillar options" size="xs" onClick={menu.toggle} />
+            <IconButton
+              ref={menu.ref}
+              icon={DotsThreeIcon}
+              label="Pillar options"
+              size="xs"
+              className={cn("opacity-0 transition-opacity group-hover/pillar:opacity-100", menu.open && "opacity-100")}
+              onClick={menu.toggle}
+            />
           </div>
           {pillar.identity && (
-            <p className="mt-0.5 font-quote text-[14.5px] italic leading-snug text-fg-2" dir="auto">
+            <p className="mt-0.5 line-clamp-2 font-quote text-[14px] italic leading-snug text-fg-3" dir="auto">
               “{pillar.identity}”
             </p>
           )}
@@ -295,20 +285,12 @@ function PillarCard({
         )}
       </div>
 
-      <div className="mt-3 flex items-center gap-2 border-t border-stroke pt-2.5">
-        <button
-          onClick={onAddGoal}
-          className="flex h-7 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-fg-3 transition-colors hover:bg-hover hover:text-fg"
-        >
-          <Icon icon={Add01Icon} size={13} /> Add goal
-        </button>
-        <button
-          onClick={() => onLogWin({ pillar_id: pillar.id })}
-          className="flex h-7 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-fg-3 transition-colors hover:bg-hover hover:text-fg"
-        >
-          <Icon icon={Award01Icon} size={13} /> Log win
-        </button>
-      </div>
+      <button
+        onClick={onAddGoal}
+        className="mt-1 flex h-7 items-center gap-1.5 self-start rounded-lg px-2.5 text-xs font-medium text-fg-4 opacity-0 transition-[opacity,color,background] hover:bg-hover hover:text-fg group-hover/pillar:opacity-100"
+      >
+        <Icon icon={PlusIcon} size={13} /> Add goal
+      </button>
 
       <Menu
         open={menu.open}
@@ -317,11 +299,11 @@ function PillarCard({
         point={menu.point}
         align="end"
         items={[
-          { label: "Add goal", icon: Add01Icon, onSelect: onAddGoal },
-          { label: "Log accomplishment", icon: Award01Icon, onSelect: () => onLogWin({ pillar_id: pillar.id }) },
-          { label: "Edit pillar…", icon: Edit02Icon, onSelect: onEditPillar },
+          { label: "Add goal", icon: PlusIcon, onSelect: onAddGoal },
+          { label: "Log accomplishment", icon: MedalIcon, onSelect: () => onLogWin({ pillar_id: pillar.id }) },
+          { label: "Edit pillar…", icon: PencilSimpleIcon, onSelect: onEditPillar },
           { separator: true, label: "" },
-          { label: "Delete pillar", icon: Delete02Icon, danger: true, onSelect: () => remove.mutate(pillar.id) },
+          { label: "Delete pillar", icon: TrashIcon, danger: true, onSelect: () => remove.mutate(pillar.id) },
         ]}
       />
     </Card>
@@ -356,7 +338,7 @@ function WinCard({ win, pillar, onEdit }: { win: Win; pillar?: Pillar; onEdit: (
             <div className="flex-1" />
             <IconButton
               ref={menu.ref}
-              icon={MoreHorizontalIcon}
+              icon={DotsThreeIcon}
               label="More"
               size="xs"
               className={cn("opacity-0 transition-opacity group-hover:opacity-100", menu.open && "opacity-100")}
@@ -383,12 +365,34 @@ function WinCard({ win, pillar, onEdit }: { win: Win; pillar?: Pillar; onEdit: (
         point={menu.point}
         align="end"
         items={[
-          { label: "Edit", icon: Edit02Icon, onSelect: onEdit },
+          { label: "Edit", icon: PencilSimpleIcon, onSelect: onEdit },
           { separator: true, label: "" },
-          { label: "Delete", icon: Delete02Icon, danger: true, onSelect: () => remove.mutate(win.id) },
+          { label: "Delete", icon: TrashIcon, danger: true, onSelect: () => remove.mutate(win.id) },
         ]}
       />
     </Card>
+  );
+}
+
+/** One-line win for the overview: icon, title, pillar · date. */
+function WinRow({ win, pillar, onEdit }: { win: Win; pillar?: Pillar; onEdit: () => void }) {
+  const meta = IMPACT_META[win.impact] ?? IMPACT_META.win;
+  return (
+    <button onClick={onEdit} className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-hover">
+      <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg tint-bg tint-text", `tint-${meta.tint}`)} title={meta.label}>
+        <Icon icon={meta.icon} size={15} />
+      </span>
+      <span className="min-w-0 flex-1 truncate text-base font-medium text-fg" dir="auto">
+        {win.title}
+      </span>
+      {pillar && (
+        <span className="hidden shrink-0 items-center gap-1 text-xs text-fg-3 sm:flex">
+          <SubjectBadge icon={pillar.icon} color={pillar.color} size={12} />
+          <span className="max-w-[160px] truncate">{pillar.name}</span>
+        </span>
+      )}
+      <span className="w-14 shrink-0 whitespace-nowrap text-right text-xs text-fg-4 tabular">{fmtMonthDay(win.date)}</span>
+    </button>
   );
 }
 
@@ -437,11 +441,6 @@ export default function VisionPage({ params }: PageProps) {
 
   const byPillar = useMemo(() => Object.fromEntries(pillars.map((p) => [p.id, p])), [pillars]);
   const goalsByPillar = useMemo(() => groupBy(goals, (g) => g.pillar_id ?? "_none"), [goals]);
-  const winsCountByPillar = useMemo(() => {
-    const m: Record<string, number> = {};
-    for (const w of wins) if (w.pillar_id) m[w.pillar_id] = (m[w.pillar_id] ?? 0) + 1;
-    return m;
-  }, [wins]);
 
   const seedStarterPillars = async () => {
     for (let i = 0; i < STARTER_PILLARS.length; i++) {
@@ -507,8 +506,6 @@ export default function VisionPage({ params }: PageProps) {
     <>
       <PageHeader
         crumbs={[{ label: "Vision" }]}
-        onAdd={() => (view === "wins" ? setWinModal({ open: true }) : setGoalModal({ open: true, pillarId: pillarFilter === "all" ? undefined : pillarFilter }))}
-        addLabel={view === "wins" ? "Log accomplishment" : "New goal"}
         actions={
           <>
             <Segmented<View>
@@ -521,10 +518,10 @@ export default function VisionPage({ params }: PageProps) {
                 { value: "wins", label: `Wins${wins.length ? ` ${wins.length}` : ""}` },
               ]}
             />
-            <Button size="sm" variant="outline" icon={Award01Icon} onClick={() => setWinModal({ open: true })}>
+            <Button size="sm" variant="ghost" icon={MedalIcon} onClick={() => setWinModal({ open: true })}>
               Log win
             </Button>
-            <Button size="sm" variant="solid" icon={Add01Icon} onClick={() => setGoalModal({ open: true, pillarId: pillarFilter === "all" ? undefined : pillarFilter })}>
+            <Button size="sm" variant="solid" icon={PlusIcon} onClick={() => setGoalModal({ open: true, pillarId: pillarFilter === "all" ? undefined : pillarFilter })}>
               New goal
             </Button>
           </>
@@ -541,11 +538,8 @@ export default function VisionPage({ params }: PageProps) {
 
                 <section>
                   <div className="mb-3 flex items-center justify-between px-1">
-                    <div>
-                      <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-fg">Life pillars</h2>
-                      <p className="text-xs text-fg-3">The identities & standards you are building across every area of life</p>
-                    </div>
-                    <Button size="sm" variant="ghost" icon={Add01Icon} onClick={() => setPillarModal({ open: true })}>
+                    <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-fg">Life pillars</h2>
+                    <Button size="sm" variant="ghost" icon={PlusIcon} onClick={() => setPillarModal({ open: true })}>
                       New pillar
                     </Button>
                   </div>
@@ -563,10 +557,10 @@ export default function VisionPage({ params }: PageProps) {
                           </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
-                          <Button variant="outline" icon={Add01Icon} onClick={() => setPillarModal({ open: true })}>
+                          <Button variant="outline" icon={PlusIcon} onClick={() => setPillarModal({ open: true })}>
                             Custom pillar
                           </Button>
-                          <Button variant="solid" icon={SparklesIcon} onClick={seedStarterPillars}>
+                          <Button variant="solid" icon={SparkleIcon} onClick={seedStarterPillars}>
                             Start with these 4
                           </Button>
                         </div>
@@ -579,7 +573,6 @@ export default function VisionPage({ params }: PageProps) {
                           key={p.id}
                           pillar={p}
                           goals={goalsByPillar[p.id] ?? []}
-                          winsCount={winsCountByPillar[p.id] ?? 0}
                           selectedGoalId={selectedGoalId}
                           onSelectGoal={selectGoal}
                           onAddGoal={() => setGoalModal({ open: true, pillarId: p.id })}
@@ -610,11 +603,8 @@ export default function VisionPage({ params }: PageProps) {
                 {/* Recent Accomplishments */}
                 <section className="anim-rise" style={{ animationDelay: "180ms" }}>
                   <div className="mb-3 flex items-center justify-between px-1">
-                    <div>
-                      <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-fg">Recent accomplishments</h2>
-                      <p className="text-xs text-fg-3">Concrete proof that you are becoming who you said you would be</p>
-                    </div>
-                    <Button size="sm" variant="ghost" iconRight={ArrowRight01Icon} onClick={() => switchView("wins")}>
+                    <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-fg">Recent wins</h2>
+                    <Button size="sm" variant="ghost" iconRight={CaretRightIcon} onClick={() => switchView("wins")}>
                       All wins ({wins.length})
                     </Button>
                   </div>
@@ -623,23 +613,23 @@ export default function VisionPage({ params }: PageProps) {
                     <Card className="flex items-center justify-between gap-4 px-5 py-4">
                       <div className="flex items-center gap-3.5">
                         <div className="grid size-10 shrink-0 place-items-center rounded-xl tint-butter tint-bg tint-text">
-                          <Icon icon={Award01Icon} size={20} />
+                          <Icon icon={MedalIcon} size={20} />
                         </div>
                         <div>
                           <div className="text-base font-semibold">Start your trophy wall</div>
                           <div className="text-sm text-fg-3">Record breakthroughs, personal records, shipped projects, and milestones you're proud of.</div>
                         </div>
                       </div>
-                      <Button size="sm" variant="outline" icon={Add01Icon} onClick={() => setWinModal({ open: true })}>
+                      <Button size="sm" variant="outline" icon={PlusIcon} onClick={() => setWinModal({ open: true })}>
                         Log first win
                       </Button>
                     </Card>
                   ) : (
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                      {wins.slice(0, 4).map((w) => (
-                        <WinCard key={w.id} win={w} pillar={w.pillar_id ? byPillar[w.pillar_id] : undefined} onEdit={() => setWinModal({ open: true, win: w })} />
+                    <Card className="divide-y divide-stroke px-2 py-1">
+                      {wins.slice(0, 5).map((w) => (
+                        <WinRow key={w.id} win={w} pillar={w.pillar_id ? byPillar[w.pillar_id] : undefined} onEdit={() => setWinModal({ open: true, win: w })} />
                       ))}
-                    </div>
+                    </Card>
                   )}
                 </section>
               </div>
@@ -673,7 +663,7 @@ export default function VisionPage({ params }: PageProps) {
                       ]}
                     />
                   </div>
-                  <Button size="sm" variant="ghost" icon={Add01Icon} onClick={() => setPillarModal({ open: true })}>
+                  <Button size="sm" variant="ghost" icon={PlusIcon} onClick={() => setPillarModal({ open: true })}>
                     New pillar
                   </Button>
                 </div>
@@ -681,12 +671,12 @@ export default function VisionPage({ params }: PageProps) {
                 {horizonGroups.length === 0 ? (
                   <Card>
                     <Empty
-                      icon={Target02Icon}
+                      icon={TargetIcon}
                       tint="sky"
                       title={horizonFilter === "achieved" ? "No achieved goals yet" : "No goals in this view"}
                       hint="Break your vision down into measurable targets, milestones, and identity habits."
                       action={
-                        <Button variant="solid" icon={Add01Icon} onClick={() => setGoalModal({ open: true, pillarId: pillarFilter === "all" ? undefined : pillarFilter })}>
+                        <Button variant="solid" icon={PlusIcon} onClick={() => setGoalModal({ open: true, pillarId: pillarFilter === "all" ? undefined : pillarFilter })}>
                           Add a goal
                         </Button>
                       }
@@ -759,12 +749,12 @@ export default function VisionPage({ params }: PageProps) {
                 {winsByMonth.length === 0 ? (
                   <Card>
                     <Empty
-                      icon={Award01Icon}
+                      icon={MedalIcon}
                       tint="butter"
                       title="Your accomplishments live here"
                       hint="Every exam you ace, project you ship, habit streak you keep, or fear you conquer — write it down so you never forget how far you've come."
                       action={
-                        <Button variant="solid" icon={Add01Icon} onClick={() => setWinModal({ open: true })}>
+                        <Button variant="solid" icon={PlusIcon} onClick={() => setWinModal({ open: true })}>
                           Log an accomplishment
                         </Button>
                       }

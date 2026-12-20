@@ -1,4 +1,4 @@
-import { Add01Icon, ArrowRight01Icon, Brain02Icon, Delete02Icon, Edit02Icon, MoreHorizontalIcon, Note01Icon, AlertCircleIcon } from "@hugeicons/core-free-icons";
+import { BrainIcon, CaretRightIcon, DotsThreeIcon, NoteIcon, PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { countdown, today } from "@/lib/dates";
@@ -36,7 +36,7 @@ function LessonRow({ lesson, mistakes }: { lesson: Lesson; mistakes: Mistake[] }
         <span className="truncate text-base" dir="auto">
           {lesson.name}
         </span>
-        {lesson.notes && <Icon icon={Note01Icon} size={13} className="shrink-0 text-fg-4" />}
+        {lesson.notes && <Icon icon={NoteIcon} size={13} className="shrink-0 text-fg-4" />}
         <span className="flex-1" />
         {mistakes.length > 0 && (
           <span
@@ -46,11 +46,11 @@ function LessonRow({ lesson, mistakes }: { lesson: Lesson; mistakes: Mistake[] }
             }}
             className={cn("flex h-5 items-center gap-1 rounded-md px-1.5 text-xs font-medium tabular", open ? "bg-[color-mix(in_srgb,var(--rose)_12%,transparent)] text-[var(--rose-fg)]" : "text-fg-4")}
           >
-            <Icon icon={AlertCircleIcon} size={11} />
+            <Icon icon={WarningCircleIcon} size={11} />
             {open || mistakes.length}
           </span>
         )}
-        <Icon icon={ArrowRight01Icon} size={14} className="text-fg-4 opacity-0 transition-opacity group-hover:opacity-100" />
+        <Icon icon={CaretRightIcon} size={14} className="text-fg-4 opacity-0 transition-opacity group-hover:opacity-100" />
       </button>
     </div>
   );
@@ -105,17 +105,17 @@ function ChapterCard({ chapter, lessons, mistakes, highlight }: { chapter: Chapt
             </div>
           </div>
           <Select value={chapter.status} options={PROGRESS_OPTIONS} onChange={(status) => update.mutate({ id: chapter.id, patch: { status } })} align="end" />
-          <IconButton ref={menu.ref} icon={MoreHorizontalIcon} label="Chapter options" size="sm" onClick={menu.toggle} />
+          <IconButton ref={menu.ref} icon={DotsThreeIcon} label="Chapter options" size="sm" onClick={menu.toggle} />
           <Menu
             open={menu.open}
             onClose={menu.close}
             anchor={menu.ref}
             align="end"
             items={[
-              { label: "Rename", icon: Edit02Icon, onSelect: () => setRenaming(true) },
-              { label: "Add lesson", icon: Add01Icon, onSelect: () => setAdding(true) },
+              { label: "Rename", icon: PencilSimpleIcon, onSelect: () => setRenaming(true) },
+              { label: "Add lesson", icon: PlusIcon, onSelect: () => setAdding(true) },
               { separator: true, label: "" },
-              { label: "Delete chapter", icon: Delete02Icon, danger: true, onSelect: () => remove.mutate(chapter.id) },
+              { label: "Delete chapter", icon: TrashIcon, danger: true, onSelect: () => remove.mutate(chapter.id) },
             ]}
           />
         </div>
@@ -142,7 +142,7 @@ function ChapterCard({ chapter, lessons, mistakes, highlight }: { chapter: Chapt
             </div>
           ) : (
             <button onClick={() => setAdding(true)} className="flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm text-fg-3 transition-colors hover:bg-hover hover:text-fg-2">
-              <Icon icon={Add01Icon} size={14} />
+              <Icon icon={PlusIcon} size={14} />
               Add lesson
             </button>
           )}
@@ -188,11 +188,11 @@ export default function SubjectPage({ params }: PageProps) {
         actions={
           <>
             {openMistakes.length > 0 && (
-              <Button size="sm" variant="ghost" icon={Brain02Icon} onClick={() => navigate("review", { subject: subject.id })}>
+              <Button size="sm" variant="ghost" icon={BrainIcon} onClick={() => navigate("review", { subject: subject.id })}>
                 Review
               </Button>
             )}
-            <IconButton icon={Edit02Icon} label="Edit subject" onClick={() => setEditing(true)} />
+            <IconButton icon={PencilSimpleIcon} label="Edit subject" onClick={() => setEditing(true)} />
           </>
         }
       />
@@ -231,7 +231,7 @@ export default function SubjectPage({ params }: PageProps) {
               ))}
               {chapters.length === 0 && <Empty icon={subjectIcon(subject.icon)} tint={subject.color} title="Start with your first chapter" hint="Add the chapters from your syllabus, then the lessons inside each. Every lesson gets a notes page and a mistakes log." />}
               <div className="flex h-11 items-center gap-3 rounded-xl px-4 shadow-[inset_0_0_0_1px_var(--color-stroke)] transition-colors focus-within:bg-surface focus-within:shadow-[inset_0_0_0_1px_var(--color-stroke-strong)]">
-                <Icon icon={Add01Icon} size={16} className="text-fg-3" />
+                <Icon icon={PlusIcon} size={16} className="text-fg-3" />
                 <BareInput placeholder="New chapter…" value={newChapter} onChange={(e) => setNewChapter(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addChapter()} className="text-base" />
               </div>
             </div>

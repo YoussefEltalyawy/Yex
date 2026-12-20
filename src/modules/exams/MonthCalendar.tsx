@@ -1,4 +1,4 @@
-import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { addDays, parseDate, toDateStr, today, weekStart } from "@/lib/dates";
 import type { Exam, Subject } from "@/lib/types";
@@ -37,10 +37,10 @@ export function MonthCalendar({ exams, subjects, day, onDay }: { exams: Exam[]; 
           </button>
         )}
         <button aria-label="Previous month" className="grid size-6 place-items-center rounded-md text-fg-3 hover:bg-hover hover:text-fg" onClick={() => shift(-1)}>
-          <Icon icon={ArrowLeft01Icon} size={14} />
+          <Icon icon={CaretLeftIcon} size={14} />
         </button>
         <button aria-label="Next month" className="grid size-6 place-items-center rounded-md text-fg-3 hover:bg-hover hover:text-fg" onClick={() => shift(1)}>
-          <Icon icon={ArrowRight01Icon} size={14} />
+          <Icon icon={CaretRightIcon} size={14} />
         </button>
       </div>
       <div className="grid grid-cols-7 text-center text-2xs font-medium text-fg-4">

@@ -1,4 +1,5 @@
-import { Cancel01Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
+import type { Editor } from "@tiptap/core";
 import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import { TableKit } from "@tiptap/extension-table";
@@ -13,6 +14,10 @@ import { play } from "@/lib/sound";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { Icon } from "./core";
+import { BlockHandle } from "./editor/BlockHandle";
+import { AutoDir, YexCallout, YexHighlight, YexInlineMath, YexMathBlock, YexSubscript, YexSuperscript, YexTextColor, YexToggle } from "./editor/extensions";
+import { SelectionToolbar } from "./editor/SelectionToolbar";
+import { SlashMenu } from "./editor/SlashMenu";
 import { ImageLightbox } from "./Markdown";
 
 const IMG_EXT = /\.(png|jpe?g|webp|gif|bmp|svg)$/i;
@@ -81,7 +86,7 @@ function ImageNodeView({ node, selected, deleteNode }: ReactNodeViewProps) {
             }}
             className="grid size-6 place-items-center rounded-md bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/85"
           >
-            <Icon icon={Search01Icon} size={13} />
+            <Icon icon={MagnifyingGlassIcon} size={13} />
           </button>
           <button
             type="button"
@@ -93,7 +98,7 @@ function ImageNodeView({ node, selected, deleteNode }: ReactNodeViewProps) {
             }}
             className="grid size-6 place-items-center rounded-md bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-danger"
           >
-            <Icon icon={Cancel01Icon} size={13} />
+            <Icon icon={XIcon} size={13} />
           </button>
         </span>
       </span>
@@ -133,6 +138,10 @@ export interface RichEditorProps {
   onChange: (markdown: string) => void;
   placeholder?: string;
   compact?: boolean;
+  /** Enable Craft-style block hover handles & table bar. */
+  craft?: boolean;
+  /** Expose the live TipTap Editor instance (e.g. for an inspector panel). */
+  onEditorReady?: (editor: Editor | null) => void;
   autofocus?: boolean;
   className?: string;
   /** ms to debounce change events (notes autosave). 0 = every keystroke. */
@@ -141,25 +150,51 @@ export interface RichEditorProps {
 }
 
 export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEditor(
-  { value, onChange, placeholder = "Write something…", compact, autofocus, className, debounce = 400, onSubmit },
+  { value, onChange, placeholder = "Write something…", compact, craft, onEditorReady, autofocus, className, debounce = 400, onSubmit },
   ref,
 ) {
   const timer = useRef<number>(0);
   const fileInput = useRef<HTMLInputElement>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const latest = useRef(value ?? "");
   const lastProp = useRef(value ?? "");
   // Until the user interacts, updates are only schema normalization: track them as the baseline, never save.
   const touched = useRef(false);
-  const cb = useRef({ onChange, onSubmit });
-  cb.current = { onChange, onSubmit };
+  // True while local keystrokes are waiting in the debounce timer before saving.
+  const dirty = useRef(false);
+  const pendingExternal = useRef<string | null>(null);
+  const cb = useRef({ onChange, onSubmit, onEditorReady });
+  cb.current = { onChange, onSubmit, onEditorReady };
 
   const flush = (md: string) => {
     clearTimeout(timer.current);
+    dirty.current = false;
     if (!touched.current) return void (latest.current = md);
     if (md !== latest.current) {
       latest.current = md;
       cb.current.onChange(md);
+    }
+  };
+
+  const applyExternal = (ed: NonNullable<typeof editor>, next: string) => {
+    if (ed.isDestroyed) return;
+    pendingExternal.current = null;
+    if (next === latest.current) return;
+    const wasFocused = ed.isFocused;
+    const prevSel = ed.state.selection;
+    ed.commands.setContent(next, { contentType: "markdown", emitUpdate: false });
+    latest.current = ed.getMarkdown();
+    lastProp.current = next;
+    if (wasFocused) {
+      try {
+        const maxPos = ed.state.doc.content.size;
+        const from = Math.min(Math.max(1, prevSel.from), Math.max(1, maxPos));
+        const to = Math.min(Math.max(1, prevSel.to), Math.max(1, maxPos));
+        ed.commands.setTextSelection({ from, to });
+      } catch {
+        // Ignore selection restoration failures on radically reshaped docs.
+      }
     }
   };
 
@@ -191,11 +226,19 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
       TaskItem.configure({ nested: true }),
       YexImage,
       TableKit.configure({ table: { resizable: false } }),
+      YexHighlight,
+      YexTextColor,
+      YexSubscript,
+      YexSuperscript,
+      YexInlineMath,
+      YexMathBlock,
+      YexCallout,
+      YexToggle,
+      AutoDir,
       Markdown,
     ],
     content: value ?? "",
     contentType: "markdown",
-    textDirection: "auto",
     autofocus: autofocus ? "end" : false,
     immediatelyRender: true,
     shouldRerenderOnTransaction: false,
@@ -242,11 +285,17 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
     },
     onUpdate: ({ editor }) => {
       clearTimeout(timer.current);
+      if (touched.current) dirty.current = true;
       const run = () => flush(editor.getMarkdown());
       if (debounce) timer.current = window.setTimeout(run, debounce);
       else run();
     },
-    onBlur: ({ editor }) => flush(editor.getMarkdown()),
+    onBlur: ({ editor }) => {
+      flush(editor.getMarkdown());
+      if (pendingExternal.current !== null && pendingExternal.current !== latest.current) {
+        applyExternal(editor, pendingExternal.current);
+      }
+    },
     // Baseline is the editor's normalized markdown so merely opening a doc never triggers a save.
     onCreate: ({ editor }) => void (latest.current = editor.getMarkdown()),
   });
@@ -256,26 +305,40 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
     insertImages: (files) => insertFiles(files),
   }));
 
+  useEffect(() => {
+    cb.current.onEditorReady?.(editor ?? null);
+    return () => cb.current.onEditorReady?.(null);
+  }, [editor]);
+
   // Flush pending edits when unmounting (e.g. navigating away mid-typing).
   useEffect(() => () => {
     if (editor && !editor.isDestroyed) flush(editor.getMarkdown());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
 
-  // Accept external updates (another window, an AI agent via MCP) when not focused.
+  // Accept external updates (another window, an AI agent via MCP) immediately,
+  // even while the editor keeps focus (e.g. cursor stays inside WebView2 while Alt-Tabbed).
+  // Only defer during the brief debounce window while unsaved local keystrokes are pending.
   useEffect(() => {
-    if (!editor || editor.isFocused) return;
+    if (!editor) return;
     const next = value ?? "";
     if (next === lastProp.current) return;
     lastProp.current = next;
-    if (next !== latest.current) {
-      editor.commands.setContent(next, { contentType: "markdown", emitUpdate: false });
-      latest.current = editor.getMarkdown();
+    if (next === latest.current) {
+      pendingExternal.current = null;
+      return;
     }
+    if (dirty.current) {
+      pendingExternal.current = next;
+      return;
+    }
+    applyExternal(editor, next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, editor]);
 
   return (
     <div
+      ref={wrapperRef}
       onDragEnter={(e) => {
         if (Array.from(e.dataTransfer?.types ?? []).includes("Files")) setDragOver(true);
       }}
@@ -297,7 +360,10 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
       className={cn("relative rounded-lg transition-colors", dragOver && "bg-accent-soft ring-2 ring-accent/50", className)}
       onClick={() => editor?.isEmpty && editor.commands.focus()}
     >
+      {craft && <BlockHandle editor={editor} containerRef={wrapperRef} />}
       <EditorContent editor={editor} className="cursor-text" />
+      {!compact && <SlashMenu editor={editor} onInsertImage={() => fileInput.current?.click()} />}
+      {!compact && <SelectionToolbar editor={editor} />}
       <input
         ref={fileInput}
         type="file"

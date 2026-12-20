@@ -1,4 +1,5 @@
-import { Award01Icon, Calendar03Icon, CrownIcon, ImageAdd01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
+import { CalendarBlankIcon, CrownIcon, ImageIcon, MedalIcon, SparkleIcon } from "@phosphor-icons/react";
+
 import { useEffect, useRef, useState } from "react";
 import { relativeDay, today } from "@/lib/dates";
 import { useCreate, useList, useUpdate } from "@/lib/query";
@@ -6,7 +7,7 @@ import { play } from "@/lib/sound";
 import { SUBJECT_COLORS, type Goal, type GoalHorizon, type GoalKind, type Pillar, type SubjectColor, type Win, type WinImpact } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button, Icon, type IconType, Input } from "@/ui/core";
-import { SUBJECT_ICONS, SubjectBadge } from "@/ui/icons";
+import { SubjectBadge, SubjectIconPicker } from "@/ui/icons";
 import { DatePicker, Dialog, Segmented, Select } from "@/ui/overlay";
 import { RichEditor, type RichEditorHandle } from "@/ui/RichEditor";
 
@@ -24,8 +25,8 @@ export const KIND_LABEL: Record<GoalKind, string> = {
 };
 
 export const IMPACT_META: Record<WinImpact, { label: string; tint: string; icon: IconType }> = {
-  win: { label: "Win", tint: "mint", icon: Award01Icon },
-  milestone: { label: "Milestone", tint: "butter", icon: SparklesIcon },
+  win: { label: "Win", tint: "mint", icon: MedalIcon },
+  milestone: { label: "Milestone", tint: "butter", icon: SparkleIcon },
   breakthrough: { label: "Breakthrough", tint: "lilac", icon: CrownIcon },
 };
 
@@ -129,18 +130,7 @@ export function PillarDialog({ open, onClose, pillar }: { open: boolean; onClose
         </div>
         <div>
           <div className="mb-1.5 text-xs font-medium text-fg-3">Icon</div>
-          <div className="grid max-h-[168px] grid-cols-11 gap-1 overflow-y-auto p-0.5">
-            {Object.entries(SUBJECT_ICONS).map(([k, ic]) => (
-              <button
-                key={k}
-                title={k}
-                onClick={() => setIcon(k)}
-                className={cn("grid size-8 place-items-center rounded-lg text-fg-2 transition-colors hover:bg-hover", k === icon && cn("tint-bg tint-text", `tint-${color}`))}
-              >
-                <Icon icon={ic} size={17} />
-              </button>
-            ))}
-          </div>
+          <SubjectIconPicker value={icon} color={color} onChange={setIcon} />
         </div>
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="ghost" onClick={onClose}>
@@ -288,7 +278,7 @@ export function GoalDialog({
             onChange={(v) => setPillarId(v === "none" ? "" : v)}
           />
           <DatePicker value={targetDate} onChange={setTargetDate} className="h-8 bg-surface shadow-raised">
-            <Icon icon={Calendar03Icon} size={14} className="text-fg-3" />
+            <Icon icon={CalendarBlankIcon} size={14} className="text-fg-3" />
             {targetDate ? relativeDay(targetDate) : <span className="text-fg-3">Target date</span>}
           </DatePicker>
           <div className="flex-1" />
@@ -389,7 +379,7 @@ export function WinDialog({
               onClick={() => notesRef.current?.openImagePicker()}
               className="inline-flex h-6 items-center gap-1 rounded-md px-2 text-2xs font-medium text-fg-2 shadow-[inset_0_0_0_1px_var(--color-stroke-strong)] transition-colors hover:bg-hover hover:text-fg"
             >
-              <Icon icon={ImageAdd01Icon} size={12} /> Add image
+              <Icon icon={ImageIcon} size={12} /> Add image
             </button>
           </div>
           <div className="rounded-xl bg-surface-2 px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--color-stroke)] focus-within:bg-surface focus-within:shadow-[inset_0_0_0_1px_var(--color-accent),0_0_0_3px_var(--color-accent-soft)]">
@@ -417,7 +407,7 @@ export function WinDialog({
             onChange={(v) => setPillarId(v === "none" ? "" : v)}
           />
           <DatePicker value={date} allowClear={false} onChange={(d) => d && setDate(d)} className="h-8 bg-surface shadow-raised">
-            <Icon icon={Calendar03Icon} size={14} className="text-fg-3" />
+            <Icon icon={CalendarBlankIcon} size={14} className="text-fg-3" />
             {relativeDay(date)}
           </DatePicker>
           <div className="flex-1" />

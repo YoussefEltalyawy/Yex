@@ -1,4 +1,4 @@
-import { Add01Icon, ArrowRight01Icon, Calendar03Icon, Cancel01Icon, CheckListIcon, Leaf01Icon, Target02Icon } from "@hugeicons/core-free-icons";
+import { CalendarBlankIcon, CaretRightIcon, LeafIcon, ListChecksIcon, PlusIcon, TargetIcon, XIcon } from "@phosphor-icons/react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { addDays, countdown, daysUntil, fmtMonthDay, parseDate, relativeDay, toDateStr, today, weekStart } from "@/lib/dates";
@@ -121,7 +121,7 @@ function NextUp({ exam, subject, defaultMax, onOpen }: { exam: Exam; subject?: S
         <div className="mt-4 rounded-xl bg-surface-2/70 px-3 py-2 shadow-[inset_0_0_0_1px_var(--color-stroke)]" onClick={(e) => e.stopPropagation()}>
           <div className="mb-1 flex items-center justify-between px-1 text-xs font-medium text-fg-3">
             <span className="flex items-center gap-1.5">
-              <Icon icon={CheckListIcon} size={13} /> Prep checklist
+              <Icon icon={ListChecksIcon} size={13} /> Prep checklist
             </span>
             <span className="tabular">{done}/{tasks.length}</span>
           </div>
@@ -142,7 +142,7 @@ function NextUp({ exam, subject, defaultMax, onOpen }: { exam: Exam; subject?: S
         <PrepareButton exam={exam} variant="solid" size="sm" />
         <LogScoreButton exam={exam} defaultMax={defaultMax} variant="outline" size="sm" />
         <div className="flex-1" />
-        <Button size="sm" variant="ghost" iconRight={ArrowRight01Icon} onClick={onOpen} className="text-fg-3">
+        <Button size="sm" variant="ghost" iconRight={CaretRightIcon} onClick={onOpen} className="text-fg-3">
           Details
         </Button>
       </div>
@@ -283,7 +283,7 @@ export default function ExamsPage({ params }: PageProps) {
                 { value: "other", label: "Other" },
               ]}
             />
-            <Button variant="solid" size="sm" icon={Add01Icon} onClick={() => setParams({ ...(selectedId ? { exam: selectedId } : {}), new: "1" })}>
+            <Button variant="solid" size="sm" icon={PlusIcon} onClick={() => setParams({ ...(selectedId ? { exam: selectedId } : {}), new: "1" })}>
               New
             </Button>
           </>
@@ -300,12 +300,12 @@ export default function ExamsPage({ params }: PageProps) {
               {!isLoading && exams.length === 0 ? (
                 <Card className="anim-rise">
                   <Empty
-                    icon={Calendar03Icon}
+                    icon={CalendarBlankIcon}
                     tint="lilac"
                     title="No quizzes or trials yet"
                     hint="Schedule upcoming quizzes and trials to track countdowns, build prep checklists, and keep a score record."
                     action={
-                      <Button variant="solid" icon={Add01Icon} onClick={() => setParams({ new: "1" })}>
+                      <Button variant="solid" icon={PlusIcon} onClick={() => setParams({ new: "1" })}>
                         Schedule an exam
                       </Button>
                     }
@@ -315,16 +315,16 @@ export default function ExamsPage({ params }: PageProps) {
                 <>
                   {day && (
                     <Card className="anim-rise mb-4 flex items-center gap-2 py-2 pl-4 pr-2">
-                      <Icon icon={Calendar03Icon} size={15} className="text-accent" />
+                      <Icon icon={CalendarBlankIcon} size={15} className="text-accent" />
                       <span className="flex-1 text-sm">
                         <span className="font-semibold">{relativeDay(day)}</span>
                         {!/\d/.test(relativeDay(day)) && <span className="text-fg-3">, {fmtMonthDay(day)}</span>}
                         <span className="text-fg-3"> · {visible.length ? plural(visible.length, "exam") : "nothing scheduled"}</span>
                       </span>
-                      <Button size="xs" variant="ghost" icon={Add01Icon} onClick={() => setParams({ new: "1", ...(selectedId ? { exam: selectedId } : {}) })}>
+                      <Button size="xs" variant="ghost" icon={PlusIcon} onClick={() => setParams({ new: "1", ...(selectedId ? { exam: selectedId } : {}) })}>
                         Add on this day
                       </Button>
-                      <Button size="xs" variant="ghost" icon={Cancel01Icon} onClick={() => pickDay(null)}>
+                      <Button size="xs" variant="ghost" icon={XIcon} onClick={() => pickDay(null)}>
                         Clear
                       </Button>
                     </Card>
@@ -336,13 +336,13 @@ export default function ExamsPage({ params }: PageProps) {
                     !day && (
                       <Card className="anim-rise mb-5 flex items-center gap-4 px-5 py-4">
                         <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-selected text-fg-2">
-                          <Icon icon={Leaf01Icon} size={19} />
+                          <Icon icon={LeafIcon} size={19} />
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="text-[14px] font-semibold">Nothing coming up</div>
                           <div className="text-sm text-fg-3">{subjectFilter !== "all" || kind !== "all" ? "No upcoming exams match these filters." : "Enjoy the breathing room — or schedule your next quiz."}</div>
                         </div>
-                        <Button variant="outline" size="sm" icon={Add01Icon} onClick={() => setParams({ new: "1" })}>
+                        <Button variant="outline" size="sm" icon={PlusIcon} onClick={() => setParams({ new: "1" })}>
                           Schedule
                         </Button>
                       </Card>
@@ -386,14 +386,14 @@ export default function ExamsPage({ params }: PageProps) {
                           {pastShown.map((e) => row(e, true))}
                           {past.length > pastShown.length && (
                             <button onClick={() => setShowAllPast(true)} className="mt-1 flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-fg-3 hover:bg-hover hover:text-fg-2">
-                              <Icon icon={ArrowRight01Icon} size={12} />
+                              <Icon icon={CaretRightIcon} size={12} />
                               Show {past.length - pastShown.length} more
                             </button>
                           )}
                         </div>
                       ) : (
                         <div className="mx-4 mb-2 mt-1 flex items-center gap-3 rounded-xl bg-selected px-4 py-3.5 text-sm text-fg-3">
-                          <Icon icon={Target02Icon} size={16} className="shrink-0 text-fg-4" />
+                          <Icon icon={TargetIcon} size={16} className="shrink-0 text-fg-4" />
                           <span>Scores you log after each quiz or trial will build your grade history here.</span>
                         </div>
                       )}

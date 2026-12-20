@@ -1,4 +1,4 @@
-import { ArrowLeft01Icon, ArrowRight01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { CaretLeftIcon, CaretRightIcon, CheckIcon } from "@phosphor-icons/react";
 import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { addDays, parseDate, toDateStr, today as todayStr, weekStart } from "@/lib/dates";
@@ -176,7 +176,7 @@ export function MenuList({ items, onClose, className }: { items: MenuItem[]; onC
             {it.lead ? <span className="grid w-4 place-items-center">{it.lead}</span> : it.icon ? <Icon icon={it.icon} size={15} className={it.danger ? "" : "text-fg-2"} /> : null}
             <span className="flex-1 truncate">{it.label}</span>
             {it.hint && <span className="text-xs text-fg-4">{it.hint}</span>}
-            {it.checked && <Icon icon={Tick02Icon} size={14} className="text-accent" />}
+            {it.checked && <Icon icon={CheckIcon} size={14} className="text-accent" />}
           </button>
         ),
       )}
@@ -347,11 +347,11 @@ export function Check({ checked, onChange, priority = "none", size = 18, classNa
     >
       {checked ? (
         <span key={burst} style={{ animation: "check-pop 320ms var(--ease-spring)" }} className="text-accent-fg">
-          <Icon icon={Tick02Icon} size={size - 5} strokeWidth={2.8} />
+          <Icon icon={CheckIcon} size={size - 5} strokeWidth={2.8} />
         </span>
       ) : (
         <span className="text-fg-3 opacity-0 transition-opacity group-hover/check:opacity-50">
-          <Icon icon={Tick02Icon} size={size - 5} strokeWidth={2.4} />
+          <Icon icon={CheckIcon} size={size - 5} strokeWidth={2.4} />
         </span>
       )}
       {burst > 0 && checked && (
@@ -395,10 +395,10 @@ export function DatePanel({ value, onChange, allowClear = true }: { value: strin
         <span className="text-sm font-semibold">{month.toLocaleDateString("en", { month: "long", year: "numeric" })}</span>
         <div className="flex">
           <button className="grid size-6 place-items-center rounded-md text-fg-3 hover:bg-hover" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
-            <Icon icon={ArrowLeft01Icon} size={14} />
+            <Icon icon={CaretLeftIcon} size={14} />
           </button>
           <button className="grid size-6 place-items-center rounded-md text-fg-3 hover:bg-hover" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>
-            <Icon icon={ArrowRight01Icon} size={14} />
+            <Icon icon={CaretRightIcon} size={14} />
           </button>
         </div>
       </div>

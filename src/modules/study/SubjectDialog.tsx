@@ -3,8 +3,8 @@ import { useCreate, useList, useUpdate } from "@/lib/query";
 import { navigate } from "@/lib/store";
 import { SUBJECT_COLORS, type Subject, type SubjectColor } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Button, Icon, Input } from "@/ui/core";
-import { SUBJECT_ICONS, SubjectBadge } from "@/ui/icons";
+import { Button, Input } from "@/ui/core";
+import { SubjectBadge, SubjectIconPicker } from "@/ui/icons";
 import { Dialog } from "@/ui/overlay";
 
 export const EMOJIS = ["📐", "➗", "📊", "⚛️", "🔭", "⚡", "🧲", "🧪", "⚗️", "🧬", "🌱", "📜", "✍️", "📖", "🔤", "🗣️", "🌍", "🏛️", "💻", "🎨", "🎵", "🏋️", "🧠", "💡", "📘", "📗", "📕", "📙", "🗂️", "⭐", "🔥", "🎯"];
@@ -57,13 +57,7 @@ export function SubjectDialog({ open, onClose, subject }: { open: boolean; onClo
         </div>
         <div>
           <div className="mb-1.5 text-xs font-medium text-fg-3">Icon</div>
-          <div className="grid grid-cols-10 gap-1">
-            {Object.entries(SUBJECT_ICONS).map(([k, ic]) => (
-              <button key={k} title={k} onClick={() => setIcon(k)} className={cn("grid size-8 place-items-center rounded-lg text-fg-2 transition-colors hover:bg-hover", k === icon && cn("tint-bg tint-text", `tint-${color}`))}>
-                <Icon icon={ic} size={17} />
-              </button>
-            ))}
-          </div>
+          <SubjectIconPicker value={icon} color={color} onChange={setIcon} />
         </div>
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="ghost" onClick={onClose}>

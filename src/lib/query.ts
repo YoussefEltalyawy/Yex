@@ -81,6 +81,14 @@ export function useReview() {
   });
 }
 
+export function useReviewFlashcard() {
+  return useMutation({
+    mutationFn: ({ id, grade }: { id: Id; grade: ReviewGrade }) => backend().reviewFlashcard(id, grade),
+    onSuccess: invalidateAll,
+    onError: report,
+  });
+}
+
 export function useSettings() {
   return useQuery({ queryKey: ["settings"], queryFn: () => backend().settings(), staleTime: Infinity });
 }

@@ -9,8 +9,8 @@ pub const PROTOCOL_VERSIONS: [&str; 4] = ["2024-11-05", "2025-03-26", "2025-06-1
 const DEFAULT_PROTOCOL: &str = "2025-06-18";
 
 const INSTRUCTIONS: &str = "YEX is a local student life dashboard. Data model: subject > chapter > lesson. \
-Each lesson has `notes` (Markdown). Mistakes (wrong-answered questions) attach to a lesson; chapter_id/subject_id are derived \
-from the parent when omitted, and mistakes support spaced review via yex_review_mistake. Mistakes have a `format`: `mcq` (set `choices` as an array of option texts A,B,C,D…, plus 0-based `correct_choice` and `my_choice`; option texts may be empty strings when they are only in a pasted image) or `essay` (`my_answer` = what the student wrote, `correct_answer` = model answer, `key_points` = array of points a full-mark answer needs, optional `marks`/`max_marks`). Subject `icon` is an icon key from the schema options (no emoji). Tasks with due_date = today appear on \
+Each lesson has `notes` (rich Markdown). Notes, journal entries, and vision manifesto support standard Markdown plus `<u>underline</u>`, `<sub>sub</sub>`, `<sup>sup</sup>`, inline math `$...$`, display math `$$...$$`, chemistry equations via mhchem (`$\\ce{H2SO4}$` or `$$\\ce{2Fe + 3Cl2 ->[\\Delta] 2FeCl3}$$`), `- [ ]` checklists, tables, `>` focus quotes, callout cards (`> [!tint]` where tint is sky|mint|butter|peach|lilac|rose|sand|teal or GFM note|tip|warning|important|caution), collapsible toggles (`<details open>\n<summary>Title</summary>\n\nBody\n</details>`), highlights (`==text==` or `<mark data-tint=\"sky|mint|butter|peach|lilac|rose|#rrggbb\">text</mark>`), and text colors (`<span data-color=\"muted|sky|mint|butter|peach|lilac|rose|teal|#rrggbb\">text</span>`). Mistakes (wrong-answered questions) attach to a lesson; chapter_id/subject_id are derived \
+from the parent when omitted, and mistakes support spaced review via yex_review_mistake. Mistakes have a `format`: `mcq` (set `choices` as an array of option texts A,B,C,D…, plus 0-based `correct_choice` and `my_choice`; option texts may be empty strings when they are only in a pasted image) or `essay` (`my_answer` = what the student wrote, `correct_answer` = model answer, `key_points` = array of points a full-mark answer needs, optional `marks`/`max_marks`). Flashcards (`flashcard` entity) support spaced repetition via `yex_review_flashcard` and 4 formats: `basic` (`front`/`back`), `cloze` (wrap blanks in `{{...}}` inside `front`), `mcq` (`front`, `choices`, 0-based `correct_choice`), and `tf` (`front`, `correct_bool`). `lesson_id`/`subject_id` are optional on flashcards; use `yex_bulk_create` to generate decks from lesson notes. Subject `icon` is an icon key from the schema options (no emoji). Tasks with due_date = today appear on \
 the dashboard; exams are dated quizzes/trials; focus_session rows log timer sessions. Vision module: `pillar` (life identity areas like Physique, Articulate, Financial Independence), `goal` (milestone/metric/habit goals inside pillars), `win` (accomplishments & achievements on the Trophy Wall), and `vision.manifesto` setting (Markdown personal manifesto via yex_settings_get/yex_settings_set). Journal module: `journal_entry` stores one daily diary entry per `date` (YYYY-MM-DD) with `title`, `content` (Markdown), `mood`, `energy` (1-5), `highlight`, and `pinned`. Dates are YYYY-MM-DD (local), datetimes \
 RFC3339. Deletes are soft (cascade to children) and can be undone with yex_restore. Call yex_schema first to learn the exact \
 fields, options and defaults of each entity; yex_overview gives today's date and what matters now. The desktop app shares \
@@ -129,6 +129,12 @@ pub fn tools() -> Vec<Value> {
         tool(
             "yex_review_mistake",
             "Record a spaced-repetition review of a mistake: again (forgot) | hard | good | easy. Updates review_count, status and next_review_at.",
+            json!({"id": id, "grade": {"type": "string", "enum": ["again", "hard", "good", "easy"]}}),
+            &["id", "grade"],
+        ),
+        tool(
+            "yex_review_flashcard",
+            "Record a spaced-repetition review of a flashcard: again (forgot) | hard | good | easy. Updates review_count, status and next_review_at.",
             json!({"id": id, "grade": {"type": "string", "enum": ["again", "hard", "good", "easy"]}}),
             &["id", "grade"],
         ),
@@ -303,6 +309,7 @@ impl Server {
             }
             "yex_restore" => crud::restore(c, str_arg(a, "entity")?, str_arg(a, "id")?)?,
             "yex_review_mistake" => hooks::review_mistake(c, str_arg(a, "id")?, str_arg(a, "grade")?)?,
+            "yex_review_flashcard" => hooks::review_flashcard(c, str_arg(a, "id")?, str_arg(a, "grade")?)?,
             "yex_bulk_create" => {
                 let ent = str_arg(a, "entity")?;
                 let items = a.get("items").and_then(Value::as_array).ok_or_else(|| anyhow!("argument 'items' must be an array"))?;

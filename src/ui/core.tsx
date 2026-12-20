@@ -1,11 +1,15 @@
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import type { Icon as PhosphorIcon, IconWeight } from "@phosphor-icons/react";
 import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
-export type IconType = IconSvgElement;
+/** UI icons are Phosphor components; subject icons stay Hugeicons SVG arrays. */
+export type IconType = PhosphorIcon | IconSvgElement;
 
-export function Icon({ icon, size = 16, className, strokeWidth = 1.7 }: { icon: IconType; size?: number; className?: string; strokeWidth?: number }) {
-  return <HugeiconsIcon icon={icon} size={size} strokeWidth={strokeWidth} className={cn("shrink-0", className)} />;
+export function Icon({ icon, size = 16, className, strokeWidth = 1.7, weight }: { icon: IconType; size?: number; className?: string; strokeWidth?: number; weight?: IconWeight }) {
+  if (Array.isArray(icon)) return <HugeiconsIcon icon={icon} size={size} strokeWidth={strokeWidth} className={cn("shrink-0", className)} />;
+  const P = icon as PhosphorIcon;
+  return <P size={size} weight={weight ?? (strokeWidth >= 2.1 ? "bold" : "regular")} className={cn("shrink-0", className)} />;
 }
 
 type Variant = "solid" | "accent" | "ghost" | "subtle" | "outline" | "danger";

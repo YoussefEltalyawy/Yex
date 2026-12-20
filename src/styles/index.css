@@ -383,8 +383,13 @@ button {
   letter-spacing: -0.01em;
 }
 /* Soft colored "cover" behind page titles (uses the current tint). */
+/* Soft glow behind the page title that fades out on every edge, so it never shows a hard seam against the chrome. */
 .tint-cover {
-  background: linear-gradient(180deg, rgb(var(--tint-rgb) / 0.07) 0%, rgb(var(--tint-rgb) / 0) 100%);
+  background: radial-gradient(120% 100% at 50% 0%, rgb(var(--tint-rgb) / 0.11) 0%, rgb(var(--tint-rgb) / 0.05) 45%, rgb(var(--tint-rgb) / 0) 80%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%), linear-gradient(180deg, transparent 0, #000 56px, #000 55%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%), linear-gradient(180deg, transparent 0, #000 56px, #000 55%, transparent 100%);
+  mask-composite: intersect;
 }
 .home-cover {
   background: linear-gradient(180deg, rgb(var(--fg-rgb) / 0.025) 0%, transparent 100%);
@@ -469,6 +474,26 @@ button {
 .anim-rise { animation: rise-in 260ms var(--ease-out) both; }
 .anim-sheet { animation: sheet-in 220ms var(--ease-out); }
 
+@keyframes card-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); }
+  88% { transform: translateX(2px); }
+}
+@keyframes card-correct {
+  0% { box-shadow: var(--shadow-card), 0 0 0 0 rgb(var(--mint-rgb) / 0.45); }
+  45% { box-shadow: var(--shadow-card), 0 0 0 6px rgb(var(--mint-rgb) / 0.22); }
+  100% { box-shadow: var(--shadow-card), 0 0 0 12px rgb(var(--mint-rgb) / 0); }
+}
+@keyframes answer-reveal {
+  from { opacity: 0; transform: translateY(6px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.anim-card-shake { animation: card-shake 320ms var(--ease-out); }
+.anim-card-correct { animation: card-correct 520ms var(--ease-out); }
+.anim-answer-reveal { animation: answer-reveal 240ms var(--ease-spring) both; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
@@ -486,27 +511,90 @@ button {
 .prose-yex h3 { font-size: 1.08em; font-weight: 650; margin-top: 0.9em; }
 .prose-yex > :first-child { margin-top: 0; }
 .prose-yex p:empty::after { content: "\00a0"; }
-.prose-yex ul, .prose-yex ol { padding-inline-start: 1.4em; }
+.prose-yex ul, .prose-yex ol { padding-inline-start: 1.5em; padding-inline-end: 0; }
 .prose-yex ul { list-style: disc; }
 .prose-yex ol { list-style: decimal; }
 .prose-yex li > p { margin: 0; }
 .prose-yex li + li { margin-top: 0.2em; }
-.prose-yex li::marker { color: rgb(var(--fg-rgb) / 0.4); }
+.prose-yex li::marker { color: rgb(var(--fg-rgb) / 0.42); }
 .prose-yex strong { font-weight: 650; }
 .prose-yex a { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); text-underline-offset: 2px; }
 .prose-yex code { font-family: var(--font-mono); font-size: 0.86em; padding: 0.12em 0.36em; border-radius: 5px; background: rgb(var(--fg-rgb) / 0.06); }
-.prose-yex pre { font-family: var(--font-mono); font-size: 0.85em; padding: 12px 14px; border-radius: 10px; background: rgb(var(--fg-rgb) / 0.05); overflow-x: auto; }
+.prose-yex pre { font-family: var(--font-mono); font-size: 0.85em; padding: 12px 14px; border-radius: 10px; background: rgb(var(--fg-rgb) / 0.05); overflow-x: auto; direction: ltr; text-align: left; }
 .prose-yex pre code { background: none; padding: 0; }
-.prose-yex blockquote { border-inline-start: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); padding: 0.5em 0.9em; border-radius: 0 10px 10px 0; background: color-mix(in srgb, var(--accent) 7%, transparent); color: rgb(var(--fg-rgb) / 0.8); }
-.prose-yex hr { border: none; height: 1px; background: rgb(var(--fg-rgb) / 0.1); margin: 1.2em 0; }
+.prose-yex blockquote {
+  border-inline-start: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  padding: 0.55em 0.95em;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-start-end-radius: 10px;
+  border-end-end-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  color: rgb(var(--fg-rgb) / 0.82);
+}
+.prose-yex hr { border: none; height: 1px; background: rgb(var(--fg-rgb) / 0.1); margin: 1.25em 0; }
 .prose-yex img { max-width: 100%; border-radius: 10px; box-shadow: 0 0 0 1px rgb(var(--fg-rgb) / 0.08); }
 .prose-yex img.ProseMirror-selectednode { outline: 2px solid var(--accent); }
-.prose-yex mark { background: color-mix(in srgb, var(--butter) 70%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
-.prose-yex ul[data-type="taskList"] { list-style: none; padding-inline-start: 0.2em; }
-.prose-yex ul[data-type="taskList"] li { display: flex; gap: 0.55em; align-items: flex-start; }
-.prose-yex ul[data-type="taskList"] li > label { margin-top: 0.3em; }
-.prose-yex ul[data-type="taskList"] li > div { flex: 1; }
-.prose-yex ul[data-type="taskList"] li[data-checked="true"] > div { color: rgb(var(--fg-rgb) / 0.45); text-decoration: line-through; }
+.prose-yex mark,
+.prose-yex .yex-mark { background: color-mix(in srgb, var(--butter) 52%, transparent); color: inherit; border-radius: 4px; padding: 0.04em 0.2em; }
+.prose-yex .yex-mark-butter { background: color-mix(in srgb, var(--butter) 52%, transparent); }
+.prose-yex .yex-mark-mint { background: color-mix(in srgb, var(--mint) 28%, transparent); }
+.prose-yex .yex-mark-sky { background: color-mix(in srgb, var(--sky) 24%, transparent); }
+.prose-yex .yex-mark-peach { background: color-mix(in srgb, var(--peach) 30%, transparent); }
+.prose-yex .yex-mark-lilac { background: color-mix(in srgb, var(--lilac) 24%, transparent); }
+.prose-yex .yex-mark-rose { background: color-mix(in srgb, var(--rose) 24%, transparent); }
+.prose-yex .yex-mark-teal { background: color-mix(in srgb, var(--teal) 24%, transparent); }
+.prose-yex .yex-mark-sand { background: color-mix(in srgb, var(--sand) 24%, transparent); }
+
+.prose-yex .yex-color-muted { color: rgb(var(--fg-rgb) / 0.52); }
+.prose-yex .yex-color-sky { color: var(--sky-ink); }
+.prose-yex .yex-color-mint { color: var(--mint-ink); }
+.prose-yex .yex-color-butter { color: var(--butter-ink); }
+.prose-yex .yex-color-peach { color: var(--peach-ink); }
+.prose-yex .yex-color-lilac { color: var(--lilac-ink); }
+.prose-yex .yex-color-rose { color: var(--rose-ink); }
+.prose-yex .yex-color-teal { color: var(--teal-ink); }
+
+.prose-yex .yex-callout {
+  border-radius: 12px;
+  padding: 0.8em 1.05em;
+  background: rgb(var(--tint-rgb) / var(--tint-alpha));
+  box-shadow: inset 0 0 0 1px rgb(var(--tint-rgb) / 0.18), 0 1px 2px rgb(0 0 0 / 0.025);
+}
+.prose-yex .yex-callout-body > * + * { margin-top: 0.45em; }
+.prose-yex .yex-callout-body > :first-child { margin-top: 0; }
+
+.prose-yex .yex-toggle {
+  border-radius: 10px;
+  padding: 0.15em 0;
+}
+.prose-yex .yex-toggle-body {
+  padding-inline-start: 1.85em;
+  padding-top: 0.25em;
+}
+.prose-yex .yex-toggle-body > * + * { margin-top: 0.45em; }
+.prose-yex .yex-toggle-body > :first-child { margin-top: 0; }
+
+.prose-yex sub,
+.prose-yex sup {
+  font-size: 0.74em;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+}
+.prose-yex sub { bottom: -0.22em; }
+.prose-yex sup { top: -0.42em; }
+
+.prose-yex .yex-math-block .katex-display { margin: 0.2em 0; }
+.prose-yex .yex-math-block .katex { font-size: 1.24em; }
+.prose-yex .yex-inline-math .katex { font-size: 1.2em; }
+.tint-bg .prose-yex .yex-math-block { background: transparent; padding-block: 0.2rem; }
+
+.prose-yex ul[data-type="taskList"] { list-style: none; padding-inline-start: 0.1em; }
+.prose-yex ul[data-type="taskList"] li { display: flex; gap: 0.6em; align-items: flex-start; }
+.prose-yex ul[data-type="taskList"] li > label { margin-top: 0.22em; flex-shrink: 0; display: inline-flex; align-items: center; }
+.prose-yex ul[data-type="taskList"] li > div { flex: 1; min-width: 0; }
+.prose-yex ul[data-type="taskList"] li[data-checked="true"] > div { color: rgb(var(--fg-rgb) / 0.48); text-decoration: line-through; }
 .prose-yex .tableWrapper { overflow-x: auto; }
 .prose-yex table { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: 10px; box-shadow: 0 0 0 1px rgb(var(--fg-rgb) / 0.1); overflow: hidden; font-size: 0.95em; }
 .prose-yex th, .prose-yex td { padding: 0.45em 0.75em; vertical-align: top; text-align: start; border-bottom: 1px solid rgb(var(--fg-rgb) / 0.08); }
@@ -515,15 +603,84 @@ button {
 .prose-yex th { font-weight: 650; background: rgb(var(--fg-rgb) / 0.04); }
 .prose-yex :is(th, td) > p { margin: 0; }
 .prose-yex .selectedCell { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.prose-yex table:has(tr:first-child > :first-child:dir(rtl)) { direction: rtl; }
-.prose-yex input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px; }
+.prose-yex table:has(tr:first-child > :first-child[dir="rtl"]),
+.prose-yex table[dir="rtl"] { direction: rtl; }
+.prose-yex input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  border-radius: 5px;
+  cursor: pointer;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px rgb(var(--fg-rgb) / 0.28);
+  transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.prose-yex input[type="checkbox"]:hover:not(:checked) {
+  background: rgb(var(--fg-rgb) / 0.05);
+  box-shadow: inset 0 0 0 1.5px rgb(var(--fg-rgb) / 0.42);
+}
+.prose-yex input[type="checkbox"]:active {
+  transform: scale(0.9);
+}
+.prose-yex input[type="checkbox"]:checked {
+  background: var(--accent);
+  box-shadow: none;
+}
+.prose-yex input[type="checkbox"]:checked::after {
+  content: "";
+  width: 11px;
+  height: 11px;
+  background: var(--accent-fg);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.2 8.4L6.4 11.6L12.8 4.8' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.2 8.4L6.4 11.6L12.8 4.8' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  animation: check-pop 280ms var(--ease-spring);
+}
 .prose-yex.compact { font-size: var(--text-base); line-height: 1.6; }
-.prose-yex :dir(rtl) { font-family: "IBM Plex Sans Arabic", var(--font-sans); }
-/* Lists / quotes follow the direction of their first block so bullets and bars sit on the right side for Arabic. */
-.prose-yex :is(ul, ol):has(> li:first-child > :first-child:dir(rtl)),
-.prose-yex :is(ul, ol):has(> li:first-child[dir]:dir(rtl)),
-.prose-yex li:has(> :first-child:dir(rtl)),
-.prose-yex blockquote:has(> :first-child:dir(rtl)) { direction: rtl; }
+
+/* Explicit direction rules driven by AutoDir decorations (editor) and renderMarkdown (read-only). */
+.prose-yex [dir="rtl"],
+.prose-yex :dir(rtl) {
+  font-family: "IBM Plex Sans Arabic", var(--font-sans);
+}
+.prose-yex [dir="rtl"] {
+  direction: rtl;
+  text-align: start;
+}
+.prose-yex [dir="ltr"] {
+  direction: ltr;
+  text-align: start;
+}
+/* Mixed lists: an RTL item inside an LTR list keeps its bullet inline on the right edge. */
+.prose-yex :is(ul, ol)[dir="ltr"] > li[dir="rtl"],
+.prose-yex :is(ul, ol)[dir="rtl"] > li[dir="ltr"] {
+  list-style-position: inside;
+  padding-inline-start: 0;
+}
+.prose-yex :is(ul, ol)[dir="ltr"] > li[dir="rtl"] > p,
+.prose-yex :is(ul, ol)[dir="rtl"] > li[dir="ltr"] > p {
+  display: inline;
+}
+.prose-yex ul[data-type="taskList"][dir="ltr"] > li[dir="rtl"],
+.prose-yex ul[data-type="taskList"][dir="rtl"] > li[dir="ltr"] {
+  list-style: none;
+}
+/* Fallback for read-only Markdown or nested blocks without explicit dir attr. */
+.prose-yex :is(ul, ol):not([dir]):has(> li:first-child[dir="rtl"]),
+.prose-yex blockquote:not([dir]):has(> :first-child[dir="rtl"]) {
+  direction: rtl;
+  text-align: start;
+}
 
 .ProseMirror { outline: none; min-height: 1.6em; }
 .ProseMirror p.is-editor-empty:first-child::before,

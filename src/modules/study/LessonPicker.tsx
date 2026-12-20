@@ -1,4 +1,4 @@
-import { ArrowDown01Icon, Note01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { CaretDownIcon, CheckIcon, NoteIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { useList } from "@/lib/query";
 import type { Id } from "@/lib/types";
@@ -33,11 +33,11 @@ export function LessonPicker({ value, onChange, className }: { value: Id | null;
         onClick={p.toggle}
         className={cn("inline-flex h-8 min-w-0 max-w-[280px] items-center gap-2 rounded-lg px-2.5 text-sm shadow-[inset_0_0_0_1px_var(--color-stroke-strong)] transition-colors hover:bg-hover", className)}
       >
-        {cur ? <SubjectBadge icon={cur.s?.icon} color={cur.s?.color ?? "sand"} size={18} /> : <Icon icon={Note01Icon} size={14} className="text-fg-3" />}
+        {cur ? <SubjectBadge icon={cur.s?.icon} color={cur.s?.color ?? "sand"} size={18} /> : <Icon icon={NoteIcon} size={14} className="text-fg-3" />}
         <span className={cn("truncate", !cur && "text-fg-3")} dir="auto">
           {cur ? cur.l.name : "Choose lesson"}
         </span>
-        <Icon icon={ArrowDown01Icon} size={12} className="shrink-0 text-fg-4" />
+        <Icon icon={CaretDownIcon} size={12} className="shrink-0 text-fg-4" />
       </button>
       <Popover open={p.open} onClose={p.close} anchor={p.ref} className="w-[340px]">
         <input autoFocus dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search lessons…" className="mb-1 h-8 w-full rounded-lg bg-hover px-2.5 text-base outline-none placeholder:text-fg-4" />
@@ -52,7 +52,7 @@ export function LessonPicker({ value, onChange, className }: { value: Id | null;
                 <span className="block truncate text-base" dir="auto">{l.name}</span>
                 <span className="block truncate text-xs text-fg-3" dir="auto">{[s?.name, c?.name].filter(Boolean).join(" › ")}</span>
               </span>
-              {l.id === value && <Icon icon={Tick02Icon} size={14} className="text-accent" />}
+              {l.id === value && <Icon icon={CheckIcon} size={14} className="text-accent" />}
             </button>
           ))}
           {shown.length === 0 && <div className="px-2 py-4 text-center text-sm text-fg-3">No matching lessons</div>}

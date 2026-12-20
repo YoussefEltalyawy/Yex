@@ -175,11 +175,34 @@ export interface JournalEntry extends Row {
   pinned: boolean;
 }
 
+export type FlashcardFormat = "basic" | "cloze" | "mcq" | "tf";
+export type FlashcardStatus = "new" | "learning" | "mastered";
+
+export interface Flashcard extends Row {
+  format: FlashcardFormat;
+  front: string;
+  back: string | null;
+  hint: string | null;
+  explanation: string | null;
+  choices: string[];
+  correct_choice: number | null;
+  correct_bool: boolean;
+  lesson_id: Id | null;
+  chapter_id: Id | null;
+  subject_id: Id | null;
+  status: FlashcardStatus;
+  review_count: number;
+  last_reviewed_at: string | null;
+  next_review_at: string | null;
+  tags: string[];
+}
+
 export interface EntityMap {
   subject: Subject;
   chapter: Chapter;
   lesson: Lesson;
   mistake: Mistake;
+  flashcard: Flashcard;
   task: Task;
   exam: Exam;
   focus_session: FocusSession;
@@ -206,6 +229,7 @@ export interface Overview {
   overdue_tasks: Task[];
   upcoming_exams: Exam[];
   mistakes_due_for_review: Mistake[];
+  flashcards_due_for_review?: Flashcard[];
   focus_minutes_today: number;
   focus_minutes_last_7_days: number;
 }

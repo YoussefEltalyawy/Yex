@@ -69,6 +69,13 @@ fn mistake_review(state: State<Db>, handle: State<SyncHandle>, id: String, grade
 }
 
 #[tauri::command]
+fn flashcard_review(state: State<Db>, handle: State<SyncHandle>, id: String, grade: String) -> Result<Value> {
+    let out = with(&state, |c| hooks::review_flashcard(c, &id, &grade))?;
+    handle.wake();
+    Ok(out)
+}
+
+#[tauri::command]
 fn get_overview(state: State<Db>) -> Result<Value> {
     with(&state, overview::overview)
 }
@@ -228,7 +235,7 @@ fn spawn_db_watcher(app: tauri::AppHandle, handle: SyncHandle) {
         let Ok(conn) = db::open(&db::default_db_path()) else { return };
         let mut last = db::data_version(&conn).unwrap_or(0);
         loop {
-            std::thread::sleep(Duration::from_millis(700));
+            std::thread::sleep(Duration::from_millis(250));
             if let Ok(v) = db::data_version(&conn) {
                 if v != last {
                     last = v;
@@ -276,6 +283,9 @@ pub fn run() {
                     set_low_memory(&w, w.is_minimized().unwrap_or(false));
                 }
             }
+            if let tauri::WindowEvent::Focused(true) = event {
+                let _ = window.app_handle().emit("db-changed", ());
+            }
         })
         .setup(|app| {
             let _ = app.asset_protocol_scope().allow_directory(data_dir(), true);
@@ -294,6 +304,7 @@ pub fn run() {
             db_delete,
             db_restore,
             mistake_review,
+            flashcard_review,
             get_overview,
             settings_all,
             setting_set,

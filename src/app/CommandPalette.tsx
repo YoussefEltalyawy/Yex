@@ -1,4 +1,4 @@
-import { Award01Icon, Book02Icon, Calendar03Icon, CheckListIcon, Compass01Icon, Note01Icon, QuillWrite01Icon, Search01Icon, Target02Icon, AlertCircleIcon } from "@hugeicons/core-free-icons";
+import { BookIcon, CalendarBlankIcon, CompassIcon, FeatherIcon, ListChecksIcon, MagnifyingGlassIcon, MedalIcon, NoteIcon, TargetIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -33,18 +33,18 @@ function useEntitySearch(q: string) {
       ]);
       return [
         ...subjects.map((s) => ({ id: s.id, label: s.name, lead: <SubjectBadge icon={s.icon} color={s.color} size={18} />, group: "Subjects", run: () => navigate("subject", { id: s.id }) })),
-        ...entries.map((j) => ({ id: j.id, label: j.title || relativeDay(j.date), icon: QuillWrite01Icon, hint: j.date, group: "Journal", run: () => navigate("journal", { date: j.date }) })),
-        ...pillars.map((p) => ({ id: p.id, label: p.name, lead: <SubjectBadge icon={p.icon} color={p.color} size={18} />, icon: Compass01Icon, group: "Vision", run: () => navigate("vision", { pillar: p.id, view: "goals" }) })),
-        ...goals.map((g) => ({ id: g.id, label: g.title, icon: Target02Icon, hint: g.status === "achieved" ? "Achieved" : undefined, group: "Goals", run: () => navigate("vision", { view: "goals", goal: g.id }) })),
-        ...wins.map((w) => ({ id: w.id, label: w.title, icon: Award01Icon, hint: relativeDay(w.date), group: "Wins", run: () => navigate("vision", { view: "wins" }) })),
-        ...lessons.map((l) => ({ id: l.id, label: l.name, icon: Note01Icon, group: "Lessons", run: () => navigate("lesson", { id: l.id }) })),
-        ...chapters.map((c) => ({ id: c.id, label: c.name, icon: Book02Icon, group: "Chapters", run: () => navigate("subject", { id: c.subject_id, chapter: c.id }) })),
-        ...tasks.map((t) => ({ id: t.id, label: t.title, icon: CheckListIcon, hint: t.done ? "Done" : t.due_date ? relativeDay(t.due_date) : undefined, group: "Tasks", run: () => navigate("tasks", { task: t.id }) })),
-        ...exams.map((e) => ({ id: e.id, label: e.title, icon: Calendar03Icon, hint: relativeDay(e.date), group: "Exams", run: () => navigate("exams", { exam: e.id }) })),
+        ...entries.map((j) => ({ id: j.id, label: j.title || relativeDay(j.date), icon: FeatherIcon, hint: j.date, group: "Journal", run: () => navigate("journal", { date: j.date }) })),
+        ...pillars.map((p) => ({ id: p.id, label: p.name, lead: <SubjectBadge icon={p.icon} color={p.color} size={18} />, icon: CompassIcon, group: "Vision", run: () => navigate("vision", { pillar: p.id, view: "goals" }) })),
+        ...goals.map((g) => ({ id: g.id, label: g.title, icon: TargetIcon, hint: g.status === "achieved" ? "Achieved" : undefined, group: "Goals", run: () => navigate("vision", { view: "goals", goal: g.id }) })),
+        ...wins.map((w) => ({ id: w.id, label: w.title, icon: MedalIcon, hint: relativeDay(w.date), group: "Wins", run: () => navigate("vision", { view: "wins" }) })),
+        ...lessons.map((l) => ({ id: l.id, label: l.name, icon: NoteIcon, group: "Lessons", run: () => navigate("lesson", { id: l.id }) })),
+        ...chapters.map((c) => ({ id: c.id, label: c.name, icon: BookIcon, group: "Chapters", run: () => navigate("subject", { id: c.subject_id, chapter: c.id }) })),
+        ...tasks.map((t) => ({ id: t.id, label: t.title, icon: ListChecksIcon, hint: t.done ? "Done" : t.due_date ? relativeDay(t.due_date) : undefined, group: "Tasks", run: () => navigate("tasks", { task: t.id }) })),
+        ...exams.map((e) => ({ id: e.id, label: e.title, icon: CalendarBlankIcon, hint: relativeDay(e.date), group: "Exams", run: () => navigate("exams", { exam: e.id }) })),
         ...mistakes.map((m) => ({
           id: m.id,
           label: m.title || m.question.slice(0, 80),
-          icon: AlertCircleIcon,
+          icon: WarningCircleIcon,
           group: "Mistakes",
           run: () => (m.lesson_id ? navigate("lesson", { id: m.lesson_id, tab: "mistakes", focus: m.id }) : navigate("review")),
         })),
@@ -90,7 +90,7 @@ export function CommandPalette() {
     <div className="anim-fade fixed inset-0 z-50 flex items-start justify-center bg-black/20 pt-[14vh] dark:bg-black/45" onPointerDown={(e) => e.target === e.currentTarget && setOpen(false)}>
       <div className="anim-pop w-[600px] max-w-[calc(100vw-32px)] overflow-hidden rounded-2xl bg-surface shadow-pop">
         <div className="flex h-13 items-center gap-3 border-b border-stroke px-4">
-          <Icon icon={Search01Icon} size={18} className="text-fg-3" />
+          <Icon icon={MagnifyingGlassIcon} size={18} className="text-fg-3" />
           <input
             autoFocus
             dir="auto"

@@ -1,4 +1,4 @@
-import { Add01Icon, Cancel01Icon, CheckListIcon, Delete02Icon, Edit02Icon, ImageAdd01Icon, MoreHorizontalIcon, Tick02Icon, ViewIcon, ViewOffIcon, TextAlignLeftIcon } from "@hugeicons/core-free-icons";
+import { CheckIcon, DotsThreeIcon, EyeIcon, EyeSlashIcon, ImageIcon, ListChecksIcon, PencilSimpleIcon, PlusIcon, TextAlignLeftIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { relativeDay, timeAgo } from "@/lib/dates";
 import { useCreate, useList, useRemove, useUpdate } from "@/lib/query";
@@ -92,7 +92,7 @@ export function ChoiceList({
                 st === "correct" ? "bg-[var(--mint-fg)] text-white dark:text-black" : st === "wrong" ? "bg-[var(--rose-fg)] text-white dark:text-black" : "bg-surface text-fg-2 shadow-raised",
               )}
             >
-              {st === "correct" ? <Icon icon={Tick02Icon} size={13} strokeWidth={2.6} /> : st === "wrong" ? <Icon icon={Cancel01Icon} size={12} strokeWidth={2.6} /> : letter(i)}
+              {st === "correct" ? <Icon icon={CheckIcon} size={13} strokeWidth={2.6} /> : st === "wrong" ? <Icon icon={XIcon} size={12} strokeWidth={2.6} /> : letter(i)}
             </span>
             <span className={cn("min-w-0 flex-1", st === "dim" && "text-fg-3", st === "wrong" && "text-fg-2")} dir="auto">
               {c}
@@ -129,7 +129,7 @@ export function KeyPoints({ points, checked, onToggle }: { points: string[]; che
           >
             {onToggle ? (
               <span className={cn("mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-[6px] transition-colors", checked?.[i] ? "bg-accent text-accent-fg" : "shadow-[inset_0_0_0_1.5px_var(--color-fg-4)]")}>
-                {checked?.[i] && <Icon icon={Tick02Icon} size={12} strokeWidth={2.6} />}
+                {checked?.[i] && <Icon icon={CheckIcon} size={12} strokeWidth={2.6} />}
               </span>
             ) : (
               <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-accent" />
@@ -169,7 +169,7 @@ export function MistakeCard({ m, context, highlight }: { m: Mistake; context?: s
     <article id={`m-${m.id}`} className={cn("group rounded-2xl bg-surface shadow-card transition-shadow", highlight && "ring-2 ring-accent/40")} onDoubleClick={() => setEditing(true)} onContextMenu={menu.openAt}>
       <div className="flex items-center gap-1.5 px-5 pt-4">
         <span className="inline-flex h-[22px] items-center gap-1 rounded-full bg-hover px-2 text-xs font-semibold text-fg-2">
-          <Icon icon={isMcq ? CheckListIcon : TextAlignLeftIcon} size={12} strokeWidth={2} />
+          <Icon icon={isMcq ? ListChecksIcon : TextAlignLeftIcon} size={12} strokeWidth={2} />
           {isMcq ? "MCQ" : "Essay"}
         </span>
         <span className={cn("inline-flex h-[22px] items-center rounded-full px-2 text-xs font-semibold tint-bg tint-text", `tint-${KIND_TINT[m.kind]}`)}>{MISTAKE_KINDS[m.kind]}</span>
@@ -181,7 +181,7 @@ export function MistakeCard({ m, context, highlight }: { m: Mistake; context?: s
         {context && <span className="truncate text-xs text-fg-3">{context}</span>}
         <div className="flex-1" />
         {m.status !== "mastered" && m.next_review_at && <span className="text-xs text-fg-4">Review {relativeDay(m.next_review_at).toLowerCase()}</span>}
-        <IconButton ref={menu.ref} icon={MoreHorizontalIcon} label="More" size="xs" className="opacity-0 group-hover:opacity-100" onClick={menu.toggle} />
+        <IconButton ref={menu.ref} icon={DotsThreeIcon} label="More" size="xs" className="opacity-0 group-hover:opacity-100" onClick={menu.toggle} />
         <Menu
           open={menu.open}
           onClose={menu.close}
@@ -189,12 +189,12 @@ export function MistakeCard({ m, context, highlight }: { m: Mistake; context?: s
           point={menu.point}
           align="end"
           items={[
-            { label: "Edit", icon: Edit02Icon, onSelect: () => setEditing(true) },
+            { label: "Edit", icon: PencilSimpleIcon, onSelect: () => setEditing(true) },
             m.status === "mastered"
-              ? { label: "Mark as reviewing", icon: ViewIcon, onSelect: () => update.mutate({ id: m.id, patch: { status: "reviewing" } }) }
-              : { label: "Mark as mastered", icon: Tick02Icon, onSelect: () => update.mutate({ id: m.id, patch: { status: "mastered" } }) },
+              ? { label: "Mark as reviewing", icon: EyeIcon, onSelect: () => update.mutate({ id: m.id, patch: { status: "reviewing" } }) }
+              : { label: "Mark as mastered", icon: CheckIcon, onSelect: () => update.mutate({ id: m.id, patch: { status: "mastered" } }) },
             { separator: true, label: "" },
-            { label: "Delete", icon: Delete02Icon, danger: true, onSelect: () => remove.mutate(m.id) },
+            { label: "Delete", icon: TrashIcon, danger: true, onSelect: () => remove.mutate(m.id) },
           ]}
         />
       </div>
@@ -212,7 +212,7 @@ export function MistakeCard({ m, context, highlight }: { m: Mistake; context?: s
         )}
         {hasAnswer && (
           <button onClick={() => setOpen((o) => !o)} className="-ml-2 mt-3 inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-fg-3 transition-colors hover:bg-hover hover:text-fg">
-            <Icon icon={open ? ViewOffIcon : ViewIcon} size={14} />
+            <Icon icon={open ? EyeSlashIcon : EyeIcon} size={14} />
             {open ? "Hide answer" : "Show answer"}
           </button>
         )}
@@ -295,7 +295,7 @@ function ImageUploadButton({ onClick, label = "Add image" }: { onClick: () => vo
       onClick={onClick}
       className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-2 text-2xs font-medium text-fg-2 shadow-[inset_0_0_0_1px_var(--color-stroke-strong)] transition-colors hover:bg-hover hover:text-fg"
     >
-      <Icon icon={ImageAdd01Icon} size={12} />
+      <Icon icon={ImageIcon} size={12} />
       {label}
     </button>
   );
@@ -342,22 +342,22 @@ function ChoiceEditor({ choices, correct, mine, onChange }: { choices: string[];
               className={cn("flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-semibold transition-colors", i === correct ? "tint-mint tint-bg tint-text" : "text-fg-3 hover:bg-hover hover:text-fg")}
               title="Mark as the correct answer"
             >
-              <Icon icon={Tick02Icon} size={13} strokeWidth={2.4} /> Correct
+              <Icon icon={CheckIcon} size={13} strokeWidth={2.4} /> Correct
             </button>
             <button
               onClick={() => onChange({ my_choice: i === mine ? null : i })}
               className={cn("flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-semibold transition-colors", i === mine ? "tint-rose tint-bg tint-text" : "text-fg-3 hover:bg-hover hover:text-fg")}
               title="Mark as the option I picked"
             >
-              <Icon icon={Cancel01Icon} size={12} strokeWidth={2.4} /> Mine
+              <Icon icon={XIcon} size={12} strokeWidth={2.4} /> Mine
             </button>
-            <IconButton icon={Delete02Icon} label="Remove option" size="xs" className="opacity-0 group-hover/opt:opacity-100" disabled={choices.length <= 2} onClick={() => removeAt(i)} />
+            <IconButton icon={TrashIcon} label="Remove option" size="xs" className="opacity-0 group-hover/opt:opacity-100" disabled={choices.length <= 2} onClick={() => removeAt(i)} />
           </div>
         ))}
       </div>
       {choices.length < 8 && (
         <button onClick={() => onChange({ choices: [...choices, ""] })} className="mt-1.5 flex h-8 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-fg-3 hover:bg-hover hover:text-fg">
-          <Icon icon={Add01Icon} size={14} /> Add option
+          <Icon icon={PlusIcon} size={14} /> Add option
         </button>
       )}
     </div>

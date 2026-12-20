@@ -1,22 +1,26 @@
-import { ArrowRight01Icon, Award01Icon, Brain02Icon, Leaf01Icon, ViewIcon } from "@hugeicons/core-free-icons";
-import { useEffect, useMemo, useState } from "react";
+import { BrainIcon, CaretRightIcon, CheckCircleIcon, EyeIcon, FireIcon, LeafIcon, MedalIcon, PlusIcon, XCircleIcon } from "@phosphor-icons/react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { today } from "@/lib/dates";
+import { useList, useReview, useReviewFlashcard, useRow } from "@/lib/query";
 import { play } from "@/lib/sound";
-import { useList, useReview, useRow } from "@/lib/query";
 import { navigate } from "@/lib/store";
-import type { Mistake, ReviewGrade } from "@/lib/types";
+import type { Flashcard, Mistake, ReviewGrade } from "@/lib/types";
 import { cn, MISTAKE_KINDS, plural } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
 import { AutoTextarea, Button, Empty, Icon, Kbd, Progress } from "@/ui/core";
-import { Segmented } from "@/ui/overlay";
 import { SubjectBadge } from "@/ui/icons";
 import { Markdown } from "@/ui/Markdown";
+import { ConfettiBurst } from "@/ui/Motion";
+import { Segmented } from "@/ui/overlay";
+import { matchClozeAnswer, parseCloze } from "./cloze";
+import { FLASHCARD_FORMAT_LABEL, FlashcardEditor } from "./flashcards";
 import { ChoiceList, KeyPoints, KIND_TINT, letter, MarksPill } from "./mistakes";
 
 const LADDER = [1, 3, 7, 14, 30, 60];
 const stage = (n: number) => LADDER[Math.min(Math.max(n, 0), LADDER.length - 1)];
-const interval = (m: Mistake, g: ReviewGrade) => (g === "again" ? 1 : g === "hard" ? Math.min(stage(m.review_count), 3) : g === "good" ? stage(m.review_count) : stage(m.review_count + 1));
+const intervalDays = (reviewCount: number, g: ReviewGrade) =>
+  g === "again" ? 1 : g === "hard" ? Math.min(stage(reviewCount), 3) : g === "good" ? stage(reviewCount) : stage(reviewCount + 1);
 const fmtDays = (d: number) => (d === 1 ? "1 day" : d < 30 ? `${d} days` : d < 60 ? "1 month" : "2 months");
 
 const GRADES: { g: ReviewGrade; label: string; key: string; cls: string }[] = [
@@ -26,82 +30,206 @@ const GRADES: { g: ReviewGrade; label: string; key: string; cls: string }[] = [
   { g: "easy", label: "Easy", key: "4", cls: "tint-mint" },
 ];
 
+type SourceFilter = "all" | "flashcards" | "mistakes";
 type FormatFilter = "all" | "mcq" | "essay";
+type QueueItem = { kind: "mistake"; item: Mistake } | { kind: "flashcard"; item: Flashcard };
 
 export default function ReviewPage({ params }: PageProps) {
+  const initialSource: SourceFilter =
+    params.source === "flashcards" || params.source === "mistakes" ? params.source : "all";
+  const [source, setSource] = useState<SourceFilter>(initialSource);
   const [all, setAll] = useState(false);
   const [format, setFormat] = useState<FormatFilter>("all");
+  const [addingCard, setAddingCard] = useState(false);
+
   const scope = params.lesson ? { lesson_id: params.lesson } : params.subject ? { subject_id: params.subject } : {};
-  const filter = { ...scope, status: { ne: "mastered" }, ...(format !== "all" ? { format } : {}), ...(all || params.lesson ? {} : { next_review_at: { lte: today() } }) };
-  const { data: fetched, isLoading } = useList("mistake", { filter, order_by: "next_review_at, created_at" });
+  const dueClause = all || params.lesson ? {} : { next_review_at: { lte: today() } };
+
+  const mistakeFilter = { ...scope, status: { ne: "mastered" }, ...(format !== "all" ? { format } : {}), ...dueClause };
+  const cardFilter = { ...scope, status: { ne: "mastered" }, ...dueClause };
+
+  const wantMistakes = source !== "flashcards";
+  const wantCards = source !== "mistakes";
+
+  const { data: fetchedMistakes, isLoading: loadingM } = useList("mistake", { filter: mistakeFilter, order_by: "next_review_at, created_at" }, wantMistakes);
+  const { data: fetchedCards, isLoading: loadingC } = useList("flashcard", { filter: cardFilter, order_by: "next_review_at, created_at" }, wantCards);
   const { data: subjects = [] } = useList("subject");
   const { data: lessons = [] } = useList("lesson");
   const { data: scopeLesson } = useRow("lesson", params.lesson);
   const { data: scopeSubject } = useRow("subject", params.subject);
-  const review = useReview();
+  const reviewMistake = useReview();
+  const reviewFlashcard = useReviewFlashcard();
 
-  // Freeze the queue when the session starts so graded cards don't reshuffle it.
-  const [queue, setQueue] = useState<Mistake[] | null>(null);
+  const isLoading = (wantMistakes && loadingM) || (wantCards && loadingC);
+
+  // Freeze queue at session start so graded cards don't reshuffle it mid-session.
+  const [queue, setQueue] = useState<QueueItem[] | null>(null);
   const [idx, setIdx] = useState(0);
   const [revealed, setRevealed] = useState(false);
+  const [hintShown, setHintShown] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
+  const [pickedBool, setPickedBool] = useState<boolean | null>(null);
+  const [clozeInputs, setClozeInputs] = useState<string[]>([]);
+  const [clozeChecked, setClozeChecked] = useState(false);
   const [attempt, setAttempt] = useState("");
   const [covered, setCovered] = useState<boolean[]>([]);
   const [tally, setTally] = useState<Record<ReviewGrade, number>>({ again: 0, hard: 0, good: 0, easy: 0 });
-  useEffect(() => {
-    if (fetched && queue === null) setQueue(fetched);
-  }, [fetched, queue]);
+  const [feedback, setFeedback] = useState<{ kind: "correct" | "wrong"; n: number } | null>(null);
+  const [streak, setStreak] = useState(0);
+  const celebratedRef = useRef(false);
 
-  const m = queue?.[idx];
-  const subject = subjects.find((s) => s.id === m?.subject_id);
-  const lesson = lessons.find((l) => l.id === m?.lesson_id);
+  useEffect(() => {
+    const nextSource: SourceFilter = params.source === "flashcards" || params.source === "mistakes" ? params.source : "all";
+    setSource(nextSource);
+    setAll(false);
+    setFormat("all");
+    setQueue(null);
+    setIdx(0);
+    setRevealed(false);
+    setHintShown(false);
+    setPicked(null);
+    setPickedBool(null);
+    setClozeInputs([]);
+    setClozeChecked(false);
+    setAttempt("");
+    setCovered([]);
+    setFeedback(null);
+    celebratedRef.current = false;
+  }, [params.lesson, params.subject, params.source]);
+
+  useEffect(() => {
+    if (queue !== null) return;
+    if (wantMistakes && !fetchedMistakes) return;
+    if (wantCards && !fetchedCards) return;
+    const next: QueueItem[] = [];
+    if (wantCards && fetchedCards) for (const item of fetchedCards) next.push({ kind: "flashcard", item });
+    if (wantMistakes && fetchedMistakes) for (const item of fetchedMistakes) next.push({ kind: "mistake", item });
+    setQueue(next);
+  }, [fetchedMistakes, fetchedCards, wantMistakes, wantCards, queue]);
+
+  const current = queue?.[idx];
+  const m = current?.kind === "mistake" ? current.item : undefined;
+  const fc = current?.kind === "flashcard" ? current.item : undefined;
+  const subject = subjects.find((s) => s.id === current?.item.subject_id);
+  const lesson = lessons.find((l) => l.id === current?.item.lesson_id);
   const done = queue && idx >= queue.length;
-  const interactiveMcq = !!m && m.format === "mcq" && m.correct_choice != null && m.choices.length > 0;
+
+  useEffect(() => {
+    if (done && queue && queue.length > 0 && !celebratedRef.current) {
+      celebratedRef.current = true;
+      play("complete");
+    }
+  }, [done, queue]);
+
+  const clozeParts = useMemo(() => (fc?.format === "cloze" ? parseCloze(fc.front) : []), [fc]);
+  const clozeExpected = useMemo(
+    () => clozeParts.filter((p): p is { kind: "blank"; answer: string; index: number } => p.kind === "blank").map((p) => p.answer),
+    [clozeParts],
+  );
+  const clozeResults = useMemo(
+    () => clozeExpected.map((exp, i) => matchClozeAnswer(clozeInputs[i] ?? "", exp)),
+    [clozeExpected, clozeInputs],
+  );
+
+  const interactiveMistakeMcq = !!m && m.format === "mcq" && m.correct_choice != null && m.choices.length > 0;
+  const interactiveCardMcq = !!fc && fc.format === "mcq" && fc.correct_choice != null && fc.choices.length > 0;
+  const interactiveCardTf = !!fc && fc.format === "tf";
+  const interactiveCardCloze = !!fc && fc.format === "cloze" && clozeExpected.length > 0;
 
   const suggested: ReviewGrade | null = useMemo(() => {
-    if (!m || !revealed) return null;
-    if (interactiveMcq && picked != null) return picked === m.correct_choice ? "good" : "again";
-    if (m.format === "essay" && m.key_points.length) {
-      const r = covered.filter(Boolean).length / m.key_points.length;
-      return r === 1 ? "easy" : r >= 0.75 ? "good" : r >= 0.4 ? "hard" : "again";
+    if (!revealed || !current) return null;
+    if (m) {
+      if (interactiveMistakeMcq && picked != null) return picked === m.correct_choice ? "good" : "again";
+      if (m.format === "essay" && m.key_points.length) {
+        const r = covered.filter(Boolean).length / m.key_points.length;
+        return r === 1 ? "easy" : r >= 0.75 ? "good" : r >= 0.4 ? "hard" : "again";
+      }
+      return null;
+    }
+    if (fc) {
+      if (interactiveCardMcq && picked != null) return picked === fc.correct_choice ? "good" : "again";
+      if (interactiveCardTf && pickedBool != null) return pickedBool === fc.correct_bool ? "good" : "again";
+      if (interactiveCardCloze && clozeChecked) {
+        const right = clozeResults.filter(Boolean).length;
+        if (right === clozeExpected.length) return "good";
+        if (right > 0) return "hard";
+        return "again";
+      }
     }
     return null;
-  }, [m, revealed, picked, covered, interactiveMcq]);
+  }, [revealed, current, m, fc, interactiveMistakeMcq, interactiveCardMcq, interactiveCardTf, interactiveCardCloze, picked, pickedBool, covered, clozeChecked, clozeResults, clozeExpected.length]);
 
   const resetCard = () => {
     setRevealed(false);
+    setHintShown(false);
     setPicked(null);
+    setPickedBool(null);
+    setClozeInputs([]);
+    setClozeChecked(false);
     setAttempt("");
     setCovered([]);
+    setFeedback(null);
+  };
+
+  const reveal = () => {
+    if (revealed) return;
+    setRevealed(true);
+    play("flip");
   };
 
   const grade = (g: ReviewGrade) => {
-    if (!m || !revealed) return;
-    review.mutate({ id: m.id, grade: g });
+    if (!current || !revealed) return;
+    if (current.kind === "mistake") reviewMistake.mutate({ id: current.item.id, grade: g });
+    else reviewFlashcard.mutate({ id: current.item.id, grade: g });
     play("grade");
     setTally((t) => ({ ...t, [g]: t[g] + 1 }));
-    if (g === "again" && queue) setQueue([...queue, m]);
+    setStreak((s) => (g === "again" ? 0 : g === "good" || g === "easy" ? s + 1 : s));
+    if (g === "again" && queue) setQueue([...queue, current]);
     resetCard();
     setIdx((i) => i + 1);
   };
 
-  const pick = (i: number) => {
+  const pickMcq = (i: number) => {
     if (revealed) return;
+    const correct = m?.correct_choice ?? fc?.correct_choice;
+    const ok = i === correct;
     setPicked(i);
     setRevealed(true);
-    play(i === m?.correct_choice ? "tick" : "error");
+    setFeedback((f) => ({ kind: ok ? "correct" : "wrong", n: (f?.n ?? 0) + 1 }));
+    play(ok ? "tick" : "error");
+  };
+
+  const pickTf = (val: boolean) => {
+    if (revealed || !fc) return;
+    const ok = val === fc.correct_bool;
+    setPickedBool(val);
+    setRevealed(true);
+    setFeedback((f) => ({ kind: ok ? "correct" : "wrong", n: (f?.n ?? 0) + 1 }));
+    play(ok ? "tick" : "error");
+  };
+
+  const checkCloze = () => {
+    if (!interactiveCardCloze || revealed) return;
+    setClozeChecked(true);
+    setRevealed(true);
+    const allRight = clozeExpected.every((exp, i) => matchClozeAnswer(clozeInputs[i] ?? "", exp));
+    setFeedback((f) => ({ kind: allRight ? "correct" : "wrong", n: (f?.n ?? 0) + 1 }));
+    play(allRight ? "tick" : "error");
   };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest("input, textarea, [contenteditable='true']") || !m) return;
+      if ((e.target as HTMLElement).closest("input, textarea, [contenteditable='true']") || !current) return;
       if (!revealed) {
-        if (interactiveMcq && /^[a-h]$/i.test(e.key)) {
+        if ((interactiveMistakeMcq || interactiveCardMcq) && /^[a-h]$/i.test(e.key)) {
+          const choices = m?.choices ?? fc?.choices ?? [];
           const i = e.key.toUpperCase().charCodeAt(0) - 65;
-          if (i < m.choices.length) pick(i);
+          if (i < choices.length) pickMcq(i);
+        } else if (interactiveCardTf && (e.key.toLowerCase() === "t" || e.key.toLowerCase() === "f")) {
+          pickTf(e.key.toLowerCase() === "t");
         } else if (e.code === "Space" || e.key === "Enter") {
           e.preventDefault();
-          setRevealed(true);
+          reveal();
         }
         return;
       }
@@ -115,8 +243,9 @@ export default function ReviewPage({ params }: PageProps) {
 
   const scopeLabel = scopeLesson?.name ?? scopeSubject?.name;
   const reviewed = Object.values(tally).reduce((a, b) => a + b, 0);
-  const restart = (f: FormatFilter) => {
-    setFormat(f);
+  const restart = (nextSource: SourceFilter, nextFormat: FormatFilter) => {
+    setSource(nextSource);
+    setFormat(nextFormat);
     setQueue(null);
     setIdx(0);
     resetCard();
@@ -127,16 +256,33 @@ export default function ReviewPage({ params }: PageProps) {
       <PageHeader
         crumbs={[{ label: "Review", route: scopeLabel ? ["review"] : undefined }, ...(scopeLabel ? [{ label: scopeLabel }] : [])]}
         actions={
-          <Segmented<FormatFilter>
-            size="sm"
-            value={format}
-            onChange={restart}
-            options={[
-              { value: "all", label: "All" },
-              { value: "mcq", label: "MCQ" },
-              { value: "essay", label: "Essay" },
-            ]}
-          />
+          <div className="flex items-center gap-2">
+            <Segmented<SourceFilter>
+              size="sm"
+              value={source}
+              onChange={(s) => restart(s, format)}
+              options={[
+                { value: "all", label: "All" },
+                { value: "flashcards", label: "Flashcards" },
+                { value: "mistakes", label: "Mistakes" },
+              ]}
+            />
+            {source === "mistakes" && (
+              <Segmented<FormatFilter>
+                size="sm"
+                value={format}
+                onChange={(f) => restart(source, f)}
+                options={[
+                  { value: "all", label: "All" },
+                  { value: "mcq", label: "MCQ" },
+                  { value: "essay", label: "Essay" },
+                ]}
+              />
+            )}
+            <Button size="sm" variant="ghost" icon={PlusIcon} onClick={() => setAddingCard(true)}>
+              New card
+            </Button>
+          </div>
         }
       />
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -144,134 +290,334 @@ export default function ReviewPage({ params }: PageProps) {
           {!isLoading && queue && queue.length === 0 && (
             <Empty
               className="my-auto"
-              icon={Leaf01Icon}
+              icon={LeafIcon}
               tint="mint"
               title="All caught up"
-              hint={scopeLabel ? `No open mistakes in ${scopeLabel}.` : "Nothing is due for review today. Spaced review brings each question back right before you'd forget it."}
+              hint={
+                scopeLabel
+                  ? `Nothing due in ${scopeLabel} right now.`
+                  : "Nothing is due for review today. Spaced review brings each flashcard and mistake back right before you'd forget it."
+              }
               action={
-                !params.lesson && (
-                  <Button variant="outline" icon={Brain02Icon} onClick={() => (setAll(true), setQueue(null), setIdx(0))}>
-                    Review all open mistakes anyway
+                <div className="flex items-center gap-2">
+                  {!params.lesson && (
+                    <Button variant="outline" icon={BrainIcon} onClick={() => (setAll(true), setQueue(null), setIdx(0))}>
+                      Study all open items
+                    </Button>
+                  )}
+                  <Button variant="solid" icon={PlusIcon} onClick={() => setAddingCard(true)}>
+                    Add flashcard
                   </Button>
-                )
+                </div>
               }
             />
           )}
 
-          {queue && queue.length > 0 && !done && m && (
+          {queue && queue.length > 0 && !done && current && (
             <>
               <div className="mb-6 flex items-center gap-4">
                 <Progress value={(idx / queue.length) * 100} className="flex-1" />
+                {streak >= 2 && (
+                  <span
+                    key={streak}
+                    style={{ animation: "check-pop 280ms var(--ease-spring)" }}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular tint-peach tint-bg tint-text"
+                  >
+                    <Icon icon={FireIcon} size={13} weight="fill" />
+                    {streak} streak
+                  </span>
+                )}
                 <span className="text-sm tabular text-fg-3">
                   {idx + 1} / {queue.length}
                 </span>
               </div>
-              <article key={`${m.id}-${idx}`} className="anim-rise rounded-2xl bg-surface shadow-card">
+
+              <article
+                key={`${current.kind}-${current.item.id}-${idx}`}
+                className={cn(
+                  "anim-rise rounded-2xl bg-surface shadow-card",
+                  feedback?.kind === "correct" && "anim-card-correct",
+                  feedback?.kind === "wrong" && "anim-card-shake",
+                )}
+              >
                 <div className="flex items-center gap-2 px-6 pt-5 text-sm text-fg-3">
                   {subject && <SubjectBadge icon={subject.icon} color={subject.color} size={24} />}
                   <span className="truncate" dir="auto">
                     {[subject?.name, lesson?.name].filter(Boolean).join(" · ")}
                   </span>
                   <span className="flex-1" />
-                  <span className="rounded-full bg-hover px-2 py-0.5 text-xs font-semibold text-fg-2">{m.format === "mcq" ? "MCQ" : "Essay"}</span>
-                  <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold tint-bg tint-text", `tint-${KIND_TINT[m.kind]}`)}>{MISTAKE_KINDS[m.kind]}</span>
-                </div>
-                <div className="px-6 pb-6 pt-4">
-                  {m.title && (
-                    <div className="mb-2 font-display text-[22px] font-bold" dir="auto">
-                      {m.title}
-                    </div>
-                  )}
-                  <Markdown source={m.question} compact={false} />
-                  {m.format === "mcq" && m.choices.length > 0 && (
-                    <div className="mt-5">
-                      <ChoiceList choices={m.choices} correct={m.correct_choice} mine={interactiveMcq ? picked : m.my_choice} revealed={revealed} onPick={interactiveMcq ? pick : undefined} size="lg" wide />
-                      {!revealed && interactiveMcq && <div className="mt-3 text-xs text-fg-4">Pick an answer — click or press {m.choices.map((_, i) => letter(i)).join(" / ")}</div>}
-                    </div>
-                  )}
-                  {m.format === "essay" && !revealed && (
-                    <div className="mt-5 rounded-xl bg-surface-2 px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-stroke)] focus-within:bg-surface focus-within:shadow-[inset_0_0_0_1px_var(--color-accent),0_0_0_3px_var(--color-accent-soft)]">
-                      <AutoTextarea value={attempt} onChange={(e) => setAttempt(e.target.value)} placeholder="Write your answer from memory (optional) — then compare with the model answer." className="min-h-[72px] text-base leading-relaxed" />
-                    </div>
-                  )}
+                  {m ? (
+                    <>
+                      <span className="rounded-full bg-hover px-2 py-0.5 text-xs font-semibold text-fg-2">{m.format === "mcq" ? "MCQ" : "Essay"}</span>
+                      <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold tint-bg tint-text", `tint-${KIND_TINT[m.kind]}`)}>{MISTAKE_KINDS[m.kind]}</span>
+                    </>
+                  ) : fc ? (
+                    <>
+                      <span className="rounded-full bg-hover px-2 py-0.5 text-xs font-semibold text-fg-2">Flashcard</span>
+                      <span className="rounded-full px-2 py-0.5 text-xs font-semibold tint-sky tint-bg tint-text">{FLASHCARD_FORMAT_LABEL[fc.format]}</span>
+                    </>
+                  ) : null}
                 </div>
 
-                {revealed ? (
-                  <div className="anim-fade space-y-3 border-t border-stroke px-6 py-5">
-                    {interactiveMcq && picked != null && (
-                      <div className={cn("rounded-xl px-4 py-3 text-base font-semibold tint-bg tint-text", picked === m.correct_choice ? "tint-mint" : "tint-rose")}>
-                        {picked === m.correct_choice
-                          ? m.my_choice != null && m.my_choice !== m.correct_choice
-                            ? `Correct — last time you picked ${letter(m.my_choice)}.`
-                            : "Correct."
-                          : `Not quite — the answer is ${letter(m.correct_choice!)}.`}
-                      </div>
-                    )}
-                    {m.format === "mcq" && m.choices.length === 0 && m.correct_choice != null && (
-                      <div className="rounded-xl px-4 py-3 tint-mint tint-bg">
-                        <div className="text-xs font-bold uppercase tracking-wider tint-text">Answer</div>
-                        <div className="mt-0.5 text-md font-semibold">{letter(m.correct_choice)}</div>
-                      </div>
-                    )}
-                    {m.format === "essay" && (
-                      <>
-                        {attempt.trim() && (
-                          <div className="rounded-xl px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-stroke)]">
-                            <div className="text-xs font-bold uppercase tracking-wider text-fg-3">Your attempt</div>
-                            <div className="selectable mt-0.5 whitespace-pre-wrap text-base" dir="auto">
-                              {attempt}
-                            </div>
+                {/* ---------- MISTAKE CARD ---------- */}
+                {m && (
+                  <>
+                    <div className="px-6 pb-6 pt-4">
+                      {m.title && (
+                        <div className="mb-2 font-display text-[22px] font-bold" dir="auto">
+                          {m.title}
+                        </div>
+                      )}
+                      <Markdown source={m.question} compact={false} />
+                      {m.format === "mcq" && m.choices.length > 0 && (
+                        <div className="mt-5">
+                          <ChoiceList choices={m.choices} correct={m.correct_choice} mine={interactiveMistakeMcq ? picked : m.my_choice} revealed={revealed} onPick={interactiveMistakeMcq ? pickMcq : undefined} size="lg" wide />
+                          {!revealed && interactiveMistakeMcq && <div className="mt-3 text-xs text-fg-4">Pick an answer — click or press {m.choices.map((_, i) => letter(i)).join(" / ")}</div>}
+                        </div>
+                      )}
+                      {m.format === "essay" && !revealed && (
+                        <div className="mt-5 rounded-xl bg-surface-2 px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-stroke)] focus-within:bg-surface focus-within:shadow-[inset_0_0_0_1px_var(--color-accent),0_0_0_3px_var(--color-accent-soft)]">
+                          <AutoTextarea value={attempt} onChange={(e) => setAttempt(e.target.value)} placeholder="Write your answer from memory (optional) — then compare with the model answer." className="min-h-[72px] text-base leading-relaxed" />
+                        </div>
+                      )}
+                    </div>
+
+                    {revealed ? (
+                      <div className="anim-answer-reveal space-y-3 border-t border-stroke px-6 py-5">
+                        {interactiveMistakeMcq && picked != null && (
+                          <div className={cn("rounded-xl px-4 py-3 text-base font-semibold tint-bg tint-text", picked === m.correct_choice ? "tint-mint" : "tint-rose")}>
+                            {picked === m.correct_choice
+                              ? m.my_choice != null && m.my_choice !== m.correct_choice
+                                ? `Correct — last time you picked ${letter(m.my_choice)}.`
+                                : "Correct."
+                              : `Not quite — the answer is ${letter(m.correct_choice!)}.`}
                           </div>
                         )}
-                        {m.correct_answer && (
+                        {m.format === "mcq" && m.choices.length === 0 && m.correct_choice != null && (
                           <div className="rounded-xl px-4 py-3 tint-mint tint-bg">
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-bold uppercase tracking-wider tint-text">Model answer</span>
-                              <MarksPill m={m} />
-                            </div>
-                            <Markdown source={m.correct_answer} className="mt-1 text-md" />
+                            <div className="text-xs font-bold uppercase tracking-wider tint-text">Answer</div>
+                            <div className="mt-0.5 text-md font-semibold">{letter(m.correct_choice)}</div>
                           </div>
                         )}
-                        {m.key_points.length > 0 && (
-                          <div className="rounded-xl px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-stroke)]">
-                            <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-fg-3">
-                              <span>Tick the points you covered</span>
-                              <span className="tabular normal-case tracking-normal">
-                                {covered.filter(Boolean).length}/{m.key_points.length}
-                              </span>
-                            </div>
-                            <KeyPoints points={m.key_points} checked={covered} onToggle={(i) => setCovered((c) => Object.assign([...c], { [i]: !c[i] }))} />
-                          </div>
+                        {m.format === "essay" && (
+                          <>
+                            {attempt.trim() && (
+                              <div className="rounded-xl px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-stroke)]">
+                                <div className="text-xs font-bold uppercase tracking-wider text-fg-3">Your attempt</div>
+                                <div className="selectable mt-0.5 whitespace-pre-wrap text-base" dir="auto">
+                                  {attempt}
+                                </div>
+                              </div>
+                            )}
+                            {m.correct_answer && (
+                              <div className="rounded-xl px-4 py-3 tint-mint tint-bg">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs font-bold uppercase tracking-wider tint-text">Model answer</span>
+                                  <MarksPill m={m} />
+                                </div>
+                                <Markdown source={m.correct_answer} className="mt-1 text-md" />
+                              </div>
+                            )}
+                            {m.key_points.length > 0 && (
+                              <div className="rounded-xl px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-stroke)]">
+                                <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-fg-3">
+                                  <span>Tick the points you covered</span>
+                                  <span className="tabular normal-case tracking-normal">
+                                    {covered.filter(Boolean).length}/{m.key_points.length}
+                                  </span>
+                                </div>
+                                <KeyPoints points={m.key_points} checked={covered} onToggle={(i) => setCovered((c) => Object.assign([...c], { [i]: !c[i] }))} />
+                              </div>
+                            )}
+                            {m.my_answer && (
+                              <div className="text-sm">
+                                <span className="text-xs font-bold uppercase tracking-wider text-[var(--rose-fg)]">Last time you wrote</span>
+                                <Markdown source={m.my_answer} className="mt-0.5 text-fg-2" />
+                              </div>
+                            )}
+                          </>
                         )}
-                        {m.my_answer && (
+                        {m.format === "mcq" && m.my_answer && (
                           <div className="text-sm">
-                            <span className="text-xs font-bold uppercase tracking-wider text-[var(--rose-fg)]">Last time you wrote</span>
+                            <span className="text-xs font-bold uppercase tracking-wider text-fg-3">Why you picked it before</span>
                             <Markdown source={m.my_answer} className="mt-0.5 text-fg-2" />
                           </div>
                         )}
-                      </>
-                    )}
-                    {m.format === "mcq" && m.my_answer && (
-                      <div className="text-sm">
-                        <span className="text-xs font-bold uppercase tracking-wider text-fg-3">Why you picked it before</span>
-                        <Markdown source={m.my_answer} className="mt-0.5 text-fg-2" />
+                        {m.explanation && (
+                          <div className="rounded-xl px-4 py-3 tint-sky tint-bg">
+                            <div className="text-xs font-bold uppercase tracking-wider tint-text">Key idea</div>
+                            <Markdown source={m.explanation} className="mt-0.5" />
+                          </div>
+                        )}
                       </div>
+                    ) : (
+                      !interactiveMistakeMcq && (
+                        <button onClick={reveal} className="flex h-14 w-full items-center justify-center gap-2 rounded-b-2xl border-t border-stroke text-base font-medium text-fg-2 transition-colors hover:bg-hover hover:text-fg">
+                          <Icon icon={EyeIcon} size={16} /> {m.format === "essay" ? "Show model answer" : "Show answer"} <Kbd className="ml-1">Space</Kbd>
+                        </button>
+                      )
                     )}
-                    {m.explanation && (
-                      <div className="rounded-xl px-4 py-3 tint-sky tint-bg">
-                        <div className="text-xs font-bold uppercase tracking-wider tint-text">Key idea</div>
-                        <Markdown source={m.explanation} className="mt-0.5" />
+                  </>
+                )}
+
+                {/* ---------- FLASHCARD ---------- */}
+                {fc && (
+                  <>
+                    <div className="px-6 pb-6 pt-5">
+                      {fc.format === "cloze" ? (
+                        <div className="text-[19px] leading-[2.1] text-fg" dir="auto">
+                          {clozeParts.map((part, i) =>
+                            part.kind === "text" ? (
+                              <span key={i}>{part.value}</span>
+                            ) : revealed ? (
+                              <span
+                                key={i}
+                                className={cn(
+                                  "mx-1 inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[16px] font-semibold tint-bg tint-text",
+                                  clozeChecked
+                                    ? clozeResults[part.index]
+                                      ? "tint-mint"
+                                      : "tint-rose"
+                                    : "tint-sky",
+                                )}
+                              >
+                                {part.answer}
+                                {clozeChecked && !clozeResults[part.index] && clozeInputs[part.index]?.trim() && (
+                                  <span className="ml-1 text-xs font-normal opacity-75 line-through">{clozeInputs[part.index]}</span>
+                                )}
+                              </span>
+                            ) : (
+                              <input
+                                key={i}
+                                type="text"
+                                dir="auto"
+                                autoFocus={part.index === 0}
+                                value={clozeInputs[part.index] ?? ""}
+                                onChange={(e) =>
+                                  setClozeInputs((prev) => {
+                                    const next = [...prev];
+                                    next[part.index] = e.target.value;
+                                    return next;
+                                  })
+                                }
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    checkCloze();
+                                  }
+                                }}
+                                style={{ width: `${Math.max(part.answer.length + 3, 7)}ch` }}
+                                placeholder="…"
+                                className="mx-1 inline-block rounded-lg bg-surface-2 px-2 py-0.5 text-center text-[16px] font-medium text-fg shadow-[inset_0_0_0_1.5px_rgb(var(--fg-rgb)/0.2)] outline-none transition-all focus:bg-surface focus:shadow-[inset_0_0_0_1.5px_var(--accent),0_0_0_3px_var(--color-accent-soft)]"
+                              />
+                            ),
+                          )}
+                        </div>
+                      ) : (
+                        <Markdown source={fc.front} compact={false} className="text-[18px]" />
+                      )}
+
+                      {fc.hint && !revealed && (
+                        <div className="mt-4">
+                          {hintShown ? (
+                            <div className="rounded-xl bg-surface-2 px-3.5 py-2 text-sm text-fg-2" dir="auto">
+                              Hint: {fc.hint}
+                            </div>
+                          ) : (
+                            <button type="button" onClick={() => setHintShown(true)} className="text-xs font-medium text-fg-3 hover:text-fg">
+                              Show hint
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {fc.format === "mcq" && fc.choices.length > 0 && (
+                        <div className="mt-5">
+                          <ChoiceList choices={fc.choices} correct={fc.correct_choice} mine={picked} revealed={revealed} onPick={interactiveCardMcq ? pickMcq : undefined} size="lg" wide />
+                          {!revealed && interactiveCardMcq && <div className="mt-3 text-xs text-fg-4">Pick an answer — click or press {fc.choices.map((_, i) => letter(i)).join(" / ")}</div>}
+                        </div>
+                      )}
+
+                      {fc.format === "tf" && (
+                        <div className="mt-5 grid grid-cols-2 gap-3">
+                          {([true, false] as const).map((val) => {
+                            const isPicked = pickedBool === val;
+                            const isCorrect = fc.correct_bool === val;
+                            const tone = revealed
+                              ? isCorrect
+                                ? "tint-mint tint-bg shadow-[inset_0_0_0_2px_var(--tint-fg)]"
+                                : isPicked
+                                  ? "tint-rose tint-bg shadow-[inset_0_0_0_2px_var(--tint-fg)]"
+                                  : "bg-surface-2 opacity-50"
+                              : "bg-surface-2 hover:bg-hover";
+                            return (
+                              <button
+                                key={String(val)}
+                                type="button"
+                                disabled={revealed}
+                                onClick={() => pickTf(val)}
+                                className={cn("flex h-14 items-center justify-center gap-2 rounded-xl text-base font-semibold transition-all", tone)}
+                              >
+                                <Icon icon={val ? CheckCircleIcon : XCircleIcon} size={18} weight={revealed && (isCorrect || isPicked) ? "fill" : "regular"} />
+                                <span>{val ? "True" : "False"}</span>
+                                {!revealed && <Kbd className="ml-1">{val ? "T" : "F"}</Kbd>}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {revealed ? (
+                      <div className="anim-answer-reveal space-y-3 border-t border-stroke px-6 py-5">
+                        {fc.format === "basic" && fc.back && (
+                          <div className="rounded-xl px-4 py-3 tint-mint tint-bg">
+                            <div className="text-xs font-bold uppercase tracking-wider tint-text">Answer</div>
+                            <Markdown source={fc.back} className="mt-1 text-md" />
+                          </div>
+                        )}
+                        {interactiveCardMcq && picked != null && (
+                          <div className={cn("rounded-xl px-4 py-3 text-base font-semibold tint-bg tint-text", picked === fc.correct_choice ? "tint-mint" : "tint-rose")}>
+                            {picked === fc.correct_choice ? "Correct." : `Not quite — the answer is ${letter(fc.correct_choice!)}.`}
+                          </div>
+                        )}
+                        {interactiveCardTf && pickedBool != null && (
+                          <div className={cn("rounded-xl px-4 py-3 text-base font-semibold tint-bg tint-text", pickedBool === fc.correct_bool ? "tint-mint" : "tint-rose")}>
+                            {pickedBool === fc.correct_bool ? "Correct." : `Not quite — it's ${fc.correct_bool ? "True" : "False"}.`}
+                          </div>
+                        )}
+                        {interactiveCardCloze && clozeChecked && (
+                          <div className={cn("rounded-xl px-4 py-3 text-base font-semibold tint-bg tint-text", clozeResults.every(Boolean) ? "tint-mint" : clozeResults.some(Boolean) ? "tint-butter" : "tint-rose")}>
+                            {clozeResults.filter(Boolean).length} / {clozeExpected.length} correct
+                          </div>
+                        )}
+                        {fc.explanation && (
+                          <div className="rounded-xl px-4 py-3 tint-sky tint-bg">
+                            <div className="text-xs font-bold uppercase tracking-wider tint-text">Note</div>
+                            <Markdown source={fc.explanation} className="mt-0.5" />
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                ) : (
-                  !interactiveMcq && (
-                    <button onClick={() => setRevealed(true)} className="flex h-14 w-full items-center justify-center gap-2 rounded-b-2xl border-t border-stroke text-base font-medium text-fg-2 transition-colors hover:bg-hover hover:text-fg">
-                      <Icon icon={ViewIcon} size={16} /> {m.format === "essay" ? "Show model answer" : "Show answer"} <Kbd className="ml-1">Space</Kbd>
-                    </button>
-                  )
+                    ) : interactiveCardCloze ? (
+                      <div className="flex items-center gap-2 border-t border-stroke px-6 py-3">
+                        <Button variant="solid" onClick={checkCloze}>
+                          Check answer
+                        </Button>
+                        <Button variant="ghost" icon={EyeIcon} onClick={reveal}>
+                          Reveal
+                        </Button>
+                        <div className="flex-1" />
+                        <span className="text-xs text-fg-4">Press Enter to check</span>
+                      </div>
+                    ) : fc.format === "basic" ? (
+                      <button onClick={reveal} className="flex h-14 w-full items-center justify-center gap-2 rounded-b-2xl border-t border-stroke text-base font-medium text-fg-2 transition-colors hover:bg-hover hover:text-fg">
+                        <Icon icon={EyeIcon} size={16} /> Show answer <Kbd className="ml-1">Space</Kbd>
+                      </button>
+                    ) : null}
+                  </>
                 )}
               </article>
+
               {revealed && (
                 <>
                   <div className="anim-rise mx-auto mt-5 grid w-full max-w-[920px] grid-cols-4 gap-2">
@@ -287,7 +633,7 @@ export default function ReviewPage({ params }: PageProps) {
                         )}
                       >
                         <span className="text-base font-bold tint-text">{label}</span>
-                        <span className="text-xs text-fg-3">{fmtDays(interval(m, g))}</span>
+                        <span className="text-xs text-fg-3">{fmtDays(intervalDays(current.item.review_count, g))}</span>
                         <Kbd className="mt-1">{key}</Kbd>
                       </button>
                     ))}
@@ -295,16 +641,32 @@ export default function ReviewPage({ params }: PageProps) {
                   {suggested && <div className="mt-2 text-center text-xs text-fg-4">Enter accepts the suggestion</div>}
                 </>
               )}
-              <button onClick={() => m.lesson_id && navigate("lesson", { id: m.lesson_id, tab: "mistakes", focus: m.id })} className="mx-auto mt-6 flex items-center gap-1 text-xs text-fg-4 hover:text-fg-2">
-                Open in lesson <Icon icon={ArrowRight01Icon} size={12} />
-              </button>
+
+              {current.item.lesson_id && (
+                <button
+                  onClick={() =>
+                    navigate("lesson", {
+                      id: current.item.lesson_id!,
+                      tab: current.kind === "flashcard" ? "flashcards" : "mistakes",
+                      ...(current.kind === "mistake" ? { focus: current.item.id } : {}),
+                    })
+                  }
+                  className="mx-auto mt-6 flex items-center gap-1 text-xs text-fg-4 hover:text-fg-2"
+                >
+                  Open in lesson <Icon icon={CaretRightIcon} size={12} />
+                </button>
+              )}
             </>
           )}
 
           {done && queue!.length > 0 && (
             <div className="anim-rise my-auto text-center">
-              <div className="mx-auto mb-4 grid size-16 place-items-center rounded-2xl tint-butter tint-bg tint-text">
-                <Icon icon={Award01Icon} size={30} strokeWidth={1.6} />
+              <ConfettiBurst active />
+              <div
+                style={{ animation: "check-pop 420ms var(--ease-spring)" }}
+                className="mx-auto mb-4 grid size-16 place-items-center rounded-2xl tint-butter tint-bg tint-text"
+              >
+                <Icon icon={MedalIcon} size={30} strokeWidth={1.6} />
               </div>
               <h2 className="font-quote text-[28px] font-semibold">Session complete</h2>
               <p className="mt-1 text-base text-fg-3">You reviewed {plural(reviewed, "card")}. They'll come back right when you need them.</p>
@@ -323,6 +685,7 @@ export default function ReviewPage({ params }: PageProps) {
           )}
         </div>
       </div>
+      <FlashcardEditor open={addingCard} onClose={() => setAddingCard(false)} lessonId={params.lesson} subjectId={params.subject} />
     </>
   );
 }

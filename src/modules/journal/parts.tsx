@@ -1,17 +1,5 @@
-import {
-  AlertCircleIcon,
-  ArrowLeft01Icon,
-  ArrowRight01Icon,
-  Award01Icon,
-  Calendar03Icon,
-  CloudIcon,
-  Coffee02Icon,
-  Moon02Icon,
-  SparklesIcon,
-  Sun03Icon,
-  Tick02Icon,
-  Timer02Icon,
-} from "@hugeicons/core-free-icons";
+import { CalendarBlankIcon, CaretLeftIcon, CaretRightIcon, CheckIcon, CloudIcon, CoffeeIcon, MedalIcon, MoonIcon, SparkleIcon, SunIcon, TimerIcon, WarningCircleIcon } from "@phosphor-icons/react";
+
 import { useMemo, useState } from "react";
 import { addDays, fmtMinutes, parseDate, toDateStr, today, weekStart } from "@/lib/dates";
 import { useList } from "@/lib/query";
@@ -23,10 +11,10 @@ import { Card, Icon, type IconType } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
 
 export const MOOD_META: Record<JournalMood, { label: string; tint: string; icon: IconType }> = {
-  great: { label: "Great", tint: "mint", icon: SparklesIcon },
-  good: { label: "Good", tint: "sky", icon: Sun03Icon },
-  steady: { label: "Steady", tint: "sand", icon: Coffee02Icon },
-  tired: { label: "Tired", tint: "butter", icon: Moon02Icon },
+  great: { label: "Great", tint: "mint", icon: SparkleIcon },
+  good: { label: "Good", tint: "sky", icon: SunIcon },
+  steady: { label: "Steady", tint: "sand", icon: CoffeeIcon },
+  tired: { label: "Tired", tint: "butter", icon: MoonIcon },
   rough: { label: "Rough", tint: "rose", icon: CloudIcon },
 };
 
@@ -132,7 +120,7 @@ export function DayFootprintCard({
   if (fp.totalItems === 0 && fp.mistakesReviewedCount === 0) {
     return (
       <div className="mb-5 flex items-center gap-2 rounded-xl bg-selected px-4 py-2.5 text-xs text-fg-3">
-        <Icon icon={Calendar03Icon} size={14} className="text-fg-4" />
+        <Icon icon={CalendarBlankIcon} size={14} className="text-fg-4" />
         <span>No logged tasks, sessions, or exams on this date — just your own words below.</span>
       </div>
     );
@@ -149,13 +137,13 @@ export function DayFootprintCard({
 
         {fp.focusMinutes > 0 && (
           <span className="inline-flex h-5 items-center gap-1 rounded-md bg-selected px-2 text-xs font-medium text-fg-2 tabular">
-            <Icon icon={Timer02Icon} size={12} className="text-fg-3" />
+            <Icon icon={TimerIcon} size={12} className="text-fg-3" />
             {fmtMinutes(fp.focusMinutes)}
           </span>
         )}
         {fp.completedTasks.length > 0 && (
           <span className="inline-flex h-5 items-center gap-1 rounded-md tint-mint tint-bg px-2 text-xs font-medium tint-text tabular">
-            <Icon icon={Tick02Icon} size={12} />
+            <Icon icon={CheckIcon} size={12} />
             {plural(fp.completedTasks.length, "task")}
           </span>
         )}
@@ -163,7 +151,7 @@ export function DayFootprintCard({
           const p = pct(e.score, e.max_score);
           return (
             <span key={e.id} className="inline-flex h-5 items-center gap-1 rounded-md tint-lilac tint-bg px-2 text-xs font-medium tint-text">
-              <Icon icon={Calendar03Icon} size={11} />
+              <Icon icon={CalendarBlankIcon} size={11} />
               <span className="max-w-[140px] truncate">{e.title}</span>
               {p != null && <span className="font-bold tabular">· {p}%</span>}
             </span>
@@ -171,19 +159,19 @@ export function DayFootprintCard({
         })}
         {fp.mistakesLogged.length > 0 && (
           <span className="inline-flex h-5 items-center gap-1 rounded-md tint-rose tint-bg px-2 text-xs font-medium tint-text tabular">
-            <Icon icon={AlertCircleIcon} size={11} />
+            <Icon icon={WarningCircleIcon} size={11} />
             {plural(fp.mistakesLogged.length, "mistake")} logged
           </span>
         )}
         {fp.wins.length > 0 && (
           <span className="inline-flex h-5 items-center gap-1 rounded-md tint-butter tint-bg px-2 text-xs font-medium tint-text tabular">
-            <Icon icon={Award01Icon} size={12} />
+            <Icon icon={MedalIcon} size={12} />
             {plural(fp.wins.length, "win")}
           </span>
         )}
 
         <div className="flex-1" />
-        <Icon icon={ArrowRight01Icon} size={13} className={cn("text-fg-4 transition-transform duration-150", expanded && "rotate-90")} />
+        <Icon icon={CaretRightIcon} size={13} className={cn("text-fg-4 transition-transform duration-150", expanded && "rotate-90")} />
       </button>
 
       {expanded && (
@@ -201,7 +189,7 @@ export function DayFootprintCard({
                       onClick={() => navigate("exams", { exam: e.id })}
                       className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-hover"
                     >
-                      {s ? <SubjectBadge icon={s.icon} color={s.color} size={15} /> : <Icon icon={Calendar03Icon} size={14} className="text-fg-3" />}
+                      {s ? <SubjectBadge icon={s.icon} color={s.color} size={15} /> : <Icon icon={CalendarBlankIcon} size={14} className="text-fg-3" />}
                       <span className="font-medium text-fg">{e.title}</span>
                       <span className="text-xs text-fg-3">{EXAM_KINDS[e.kind]}</span>
                       {e.scope && <span className="min-w-0 flex-1 truncate text-xs text-fg-4">· {e.scope}</span>}
@@ -228,7 +216,7 @@ export function DayFootprintCard({
                       onClick={() => navigate("vision", { view: "wins" })}
                       className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1 text-left text-sm hover:bg-hover"
                     >
-                      <Icon icon={Award01Icon} size={14} className="tint-butter tint-text" />
+                      <Icon icon={MedalIcon} size={14} className="tint-butter tint-text" />
                       <span className="min-w-0 flex-1 truncate font-medium text-fg">{w.title}</span>
                       {pil && (
                         <span className="flex items-center gap-1 text-xs text-fg-3">
@@ -257,7 +245,7 @@ export function DayFootprintCard({
                       className="flex items-center gap-2 rounded-lg px-2 py-1 text-left text-sm hover:bg-hover"
                     >
                       <span className="grid size-4 shrink-0 place-items-center rounded-[4px] bg-accent/15 text-accent">
-                        <Icon icon={Tick02Icon} size={11} strokeWidth={2.5} />
+                        <Icon icon={CheckIcon} size={11} strokeWidth={2.5} />
                       </span>
                       <span className="min-w-0 flex-1 truncate text-fg-2" dir="auto">
                         {t.title}
@@ -314,12 +302,12 @@ export function FootprintPills({ fp }: { fp: DayFootprint }) {
     <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-stroke pt-2.5">
       {fp.focusMinutes > 0 && (
         <span className="inline-flex h-5 items-center gap-1 rounded-md bg-selected px-2 text-2xs font-medium text-fg-2 tabular">
-          <Icon icon={Timer02Icon} size={11} className="text-fg-3" /> {fmtMinutes(fp.focusMinutes)}
+          <Icon icon={TimerIcon} size={11} className="text-fg-3" /> {fmtMinutes(fp.focusMinutes)}
         </span>
       )}
       {fp.completedTasks.length > 0 && (
         <span className="inline-flex h-5 items-center gap-1 rounded-md tint-mint tint-bg px-2 text-2xs font-medium tint-text tabular">
-          <Icon icon={Tick02Icon} size={11} /> {plural(fp.completedTasks.length, "task")}
+          <Icon icon={CheckIcon} size={11} /> {plural(fp.completedTasks.length, "task")}
         </span>
       )}
       {fp.exams.map((e) => {
@@ -338,7 +326,7 @@ export function FootprintPills({ fp }: { fp: DayFootprint }) {
       )}
       {fp.wins.length > 0 && (
         <span className="inline-flex h-5 items-center gap-1 rounded-md tint-butter tint-bg px-2 text-2xs font-medium tint-text tabular">
-          <Icon icon={Award01Icon} size={11} /> {plural(fp.wins.length, "win")}
+          <Icon icon={MedalIcon} size={11} /> {plural(fp.wins.length, "win")}
         </span>
       )}
     </div>
@@ -391,10 +379,10 @@ export function JournalCalendar({
           </button>
         )}
         <button aria-label="Previous month" className="grid size-6 place-items-center rounded-md text-fg-3 hover:bg-hover hover:text-fg" onClick={() => shift(-1)}>
-          <Icon icon={ArrowLeft01Icon} size={14} />
+          <Icon icon={CaretLeftIcon} size={14} />
         </button>
         <button aria-label="Next month" className="grid size-6 place-items-center rounded-md text-fg-3 hover:bg-hover hover:text-fg" onClick={() => shift(1)}>
-          <Icon icon={ArrowRight01Icon} size={14} />
+          <Icon icon={CaretRightIcon} size={14} />
         </button>
       </div>
 
@@ -442,6 +430,66 @@ export function JournalCalendar({
           );
         })}
       </div>
+    </div>
+  );
+}
+
+const stripDayFmt = new Intl.DateTimeFormat("en", { weekday: "short" });
+
+/** Egyptian week (Sat–Fri) around the selected day, with entry / activity dots. */
+export function WeekStrip({
+  selectedDate,
+  onSelectDate,
+  entriesByDate,
+  activityDates,
+}: {
+  selectedDate: string;
+  onSelectDate: (d: string) => void;
+  entriesByDate: Record<string, JournalEntry>;
+  activityDates: Set<string>;
+}) {
+  const td = today();
+  const start = weekStart(parseDate(selectedDate));
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  const arrow = "grid w-8 shrink-0 place-items-center self-stretch rounded-xl text-fg-3 transition-colors hover:bg-hover hover:text-fg";
+  return (
+    <div className="flex select-none items-stretch gap-1">
+      <button aria-label="Previous week" className={arrow} onClick={() => onSelectDate(toDateStr(addDays(parseDate(selectedDate), -7)))}>
+        <Icon icon={CaretLeftIcon} size={15} />
+      </button>
+      <div className="grid flex-1 grid-cols-7 gap-1">
+        {days.map((d) => {
+          const s = toDateStr(d);
+          const selected = s === selectedDate;
+          const entry = entriesByDate[s];
+          const hasEntry = !!(entry && (entry.content?.trim() || entry.title?.trim() || entry.highlight?.trim()));
+          const future = s > td;
+          return (
+            <button
+              key={s}
+              onClick={() => onSelectDate(s)}
+              className={cn(
+                "flex flex-col items-center gap-1 rounded-xl py-2 transition-colors",
+                selected ? "bg-surface shadow-raised" : "hover:bg-hover",
+                future && !selected && "opacity-55",
+              )}
+            >
+              <span className={cn("text-2xs font-medium uppercase tracking-wide", s === td && !selected ? "text-accent" : "text-fg-3")}>{stripDayFmt.format(d)}</span>
+              <span className={cn("text-[17px] font-semibold leading-none tabular", s === td ? "text-accent" : "text-fg")}>{d.getDate()}</span>
+              <span className="flex h-[5px] items-center">
+                {hasEntry ? (
+                  <span className={cn("size-[5px] rounded-full", entry?.pinned ? "bg-[var(--butter)]" : "bg-accent")} />
+                ) : activityDates.has(s) ? (
+                  <span className="size-[4px] rounded-full bg-fg-4/60" />
+                ) : null}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <button aria-label="Next week" className={arrow} onClick={() => onSelectDate(toDateStr(addDays(parseDate(selectedDate), 7)))}>
+        <Icon icon={CaretRightIcon} size={15} />
+      </button>
     </div>
   );
 }

@@ -137,7 +137,7 @@ export function Shell() {
       <TopBar />
       <div className="flex min-h-0 flex-1">
         <Sidebar />
-        <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        <main className="relative isolate flex min-w-0 flex-1 flex-col overflow-hidden rounded-tl-[14px]">
           <PageHost />
         </main>
       </div>

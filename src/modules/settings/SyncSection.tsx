@@ -1,4 +1,4 @@
-import { ArrowDataTransferVerticalIcon, CloudIcon, Copy01Icon, Key01Icon, QrCodeIcon, RefreshIcon, ShieldIcon, SmartPhone01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { ArrowClockwiseIcon, ArrowsDownUpIcon, CheckIcon, CloudIcon, CopyIcon, DeviceMobileIcon, KeyIcon, QrCodeIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { backend } from "@/lib/backend";
 import { toast } from "@/lib/toast";
@@ -40,7 +40,7 @@ function CopyCmd({ code }: { code: string }) {
       <Button
         size="xs"
         variant="ghost"
-        icon={copied ? Tick02Icon : Copy01Icon}
+        icon={copied ? CheckIcon : CopyIcon}
         onClick={() => {
           navigator.clipboard.writeText(code);
           setCopied(true);
@@ -179,7 +179,7 @@ export default function SyncSection() {
   const keysReady = !!(status?.has_token && status?.has_key);
 
   return (
-    <Section id="sync" icon={SmartPhone01Icon} title="iPhone sync" desc="End-to-end encrypted sync to the YEX iPhone companion through your own $0 Cloudflare relay. The relay only ever sees encrypted blobs — it can't read your data.">
+    <Section id="sync" icon={DeviceMobileIcon} title="iPhone sync" desc="End-to-end encrypted sync to the YEX iPhone companion through your own $0 Cloudflare relay. The relay only ever sees encrypted blobs — it can't read your data.">
       <Row
         label="Sync"
         hint={
@@ -203,7 +203,7 @@ export default function SyncSection() {
             { value: "off", label: "Off" },
           ]}
         />
-        <Button size="sm" variant="outline" icon={RefreshIcon} disabled={busy || status?.syncing || !status?.configured || !status?.enabled} onClick={syncNow}>
+        <Button size="sm" variant="outline" icon={ArrowClockwiseIcon} disabled={busy || status?.syncing || !status?.configured || !status?.enabled} onClick={syncNow}>
           {busy || status?.syncing ? "Syncing…" : "Sync now"}
         </Button>
       </Row>
@@ -220,7 +220,7 @@ export default function SyncSection() {
 
       <Row label="Encryption & pairing" hint={keysReady ? "256-bit E2E key & token ready" : "One tap — generated on this PC, never leaves it unencrypted"}>
         {!keysReady ? (
-          <Button size="sm" variant="accent" icon={Key01Icon} onClick={generateKeys}>
+          <Button size="sm" variant="accent" icon={KeyIcon} onClick={generateKeys}>
             Generate keys
           </Button>
         ) : (
@@ -251,7 +251,7 @@ export default function SyncSection() {
                 <Button
                   size="xs"
                   variant="ghost"
-                  icon={ShieldIcon}
+                  icon={ShieldCheckIcon}
                   onClick={async () => {
                     try {
                       const token = await backend().syncGetToken();
@@ -269,7 +269,7 @@ export default function SyncSection() {
             )}
             <CopyCmd code="npx wrangler deploy" />
             <div className="flex items-center gap-2 pt-2">
-              <Button size="sm" variant="ghost" icon={ArrowDataTransferVerticalIcon} onClick={resetCursor}>
+              <Button size="sm" variant="ghost" icon={ArrowsDownUpIcon} onClick={resetCursor}>
                 Force full re-sync
               </Button>
               <span className="text-xs text-fg-4">re-uploads everything — use after relay data loss</span>
@@ -291,7 +291,7 @@ export default function SyncSection() {
             <Button
               size="sm"
               variant="outline"
-              icon={Copy01Icon}
+              icon={CopyIcon}
               onClick={() => {
                 if (pairing) {
                   navigator.clipboard.writeText(pairing.payload_json);
