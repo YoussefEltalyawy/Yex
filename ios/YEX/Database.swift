@@ -225,13 +225,44 @@ final class Database: @unchecked Sendable {
             let base = Dates.parseDay(after.text("due_date")) ?? today
             if var next = Self.nextOccurrence(recurrence, from: base) {
                 while Dates.distance(next, today) > 0, let following = Self.nextOccurrence(recurrence, from: next) { next = following }
-                let keys = ["title", "notes", "priority", "estimate_min", "repeat", "subject_id", "lesson_id", "position"]
+                let keys = ["title", "notes", "priority", "estimate_min", "repeat", "increment", "subject_id", "lesson_id", "position"]
                 var copy = after.filter { keys.contains($0.key) && !$0.value.isNull }
+                if after.flag("increment") {
+                    copy["title"] = .text(Self.bumpLastNumber(after.text("title")))
+                }
                 copy["due_date"] = .text(Dates.day(next))
                 _ = try write("task", id: nil, copy, today: today)
             }
         }
         return Row(data: after)
+    }
+
+    /// "Lecture 53 — limits" → "Lecture 54 — limits". Increments the last run of digits (ASCII or
+    /// Arabic-Indic), keeping zero padding ("Ep 09" → "Ep 10"); titles without a number are unchanged.
+    static func bumpLastNumber(_ title: String) -> String {
+        let chars = Array(title)
+        func digit(_ c: Character) -> (value: UInt32, arabic: Bool)? {
+            guard c.unicodeScalars.count == 1, let u = c.unicodeScalars.first?.value else { return nil }
+            if (0x30...0x39).contains(u) { return (u - 0x30, false) }
+            if (0x0660...0x0669).contains(u) { return (u - 0x0660, true) }
+            return nil
+        }
+        guard let end = chars.lastIndex(where: { digit($0) != nil }) else { return title }
+        var start = end
+        while start > 0 && digit(chars[start - 1]) != nil { start -= 1 }
+        let arabic = digit(chars[end])?.arabic ?? false
+        let digits = chars[start...end].compactMap { digit($0)?.value }
+        var carry: UInt32 = 1
+        var outDigits = [UInt32](repeating: 0, count: digits.count)
+        for i in stride(from: digits.count - 1, through: 0, by: -1) {
+            let sum = digits[i] + carry
+            outDigits[i] = sum % 10
+            carry = sum / 10
+        }
+        if carry > 0 { outDigits.insert(carry, at: 0) }
+        let base: UInt32 = arabic ? 0x0660 : 0x30
+        let next = String(outDigits.compactMap { UnicodeScalar(base + $0).map(Character.init) })
+        return String(chars[..<start]) + next + String(chars[(end + 1)...])
     }
     static func nextOccurrence(_ repeatRule: String, from day: Date) -> Date? {
         switch repeatRule {

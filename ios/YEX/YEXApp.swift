@@ -3,36 +3,44 @@ import UserNotifications
 
 @main
 struct YEXApp: App {
+    var body: some Scene {
+        WindowGroup { AppContainer() }
+    }
+}
+
+private struct AppContainer: View {
     @State private var model: AppModel?
     @State private var startupError: String?
     @State private var splash = true
     @State private var splashFading = false
-    var body: some Scene {
-        WindowGroup {
-            ZStack {
-                if let model { RootView().environment(model) }
-                else if let startupError { ContentUnavailableView("Could not open YEX", systemImage: "externaldrive.badge.exclamationmark", description: Text(startupError)) }
-                if splash {
-                    SplashView()
-                        .opacity(splashFading ? 0 : 1)
-                        .allowsHitTesting(!splashFading)
-                        .zIndex(1)
-                }
+
+    var body: some View {
+        ZStack {
+            if let model { RootView().environment(model) }
+            else if let startupError { ContentUnavailableView("Could not open YEX", systemImage: "externaldrive.badge.exclamationmark", description: Text(startupError)) }
+            if splash {
+                SplashView()
+                    .compositingGroup()
+                    .opacity(splashFading ? 0 : 1)
+                    .scaleEffect(splashFading ? 1.03 : 1)
+                    .animation(.easeInOut(duration: 0.55), value: splashFading)
+                    .allowsHitTesting(!splashFading)
+                    .zIndex(1)
             }
-            .task {
-                guard model == nil, startupError == nil else { return }
-                let started = Date()
-                do {
-                    let directory = URL.applicationSupportDirectory.appendingPathComponent("YEX", isDirectory: true)
-                    model = try AppModel(db: Database(directory: directory))
-                } catch { startupError = error.localizedDescription }
-                // Let the wordmark land so the hand-off from the launch screen doesn't flash.
-                let shown = Date().timeIntervalSince(started)
-                if shown < 0.7 { try? await Task.sleep(for: .seconds(0.7 - shown)) }
-                withAnimation(.easeOut(duration: 0.45)) { splashFading = true }
-                try? await Task.sleep(for: .milliseconds(480))
-                splash = false
-            }
+        }
+        .task {
+            guard model == nil, startupError == nil else { return }
+            let started = Date()
+            do {
+                let directory = URL.applicationSupportDirectory.appendingPathComponent("YEX", isDirectory: true)
+                model = try AppModel(db: Database(directory: directory))
+            } catch { startupError = error.localizedDescription }
+            // Let the wordmark land so the hand-off from the launch screen doesn't flash.
+            let shown = Date().timeIntervalSince(started)
+            if shown < 0.75 { try? await Task.sleep(for: .seconds(0.75 - shown)) }
+            splashFading = true
+            try? await Task.sleep(for: .milliseconds(620))
+            splash = false
         }
     }
 }
@@ -84,17 +92,25 @@ enum Route: Hashable {
     case review, journal, timeline, sync, appearance, countdown, profile, notifications
 }
 
-/// What a review session covers. Lessons always include every open item; subjects and the global queue are due-only unless `all`.
+/// What a review session covers. Lessons always include every open item; subjects, chapters, multi-deck selections and the global queue are due-only unless `all`.
 struct ReviewScope: Identifiable, Hashable {
-    enum Source: String { case all, flashcards, mistakes }
+    enum Source: String, Codable, Hashable { case all, flashcards, mistakes }
     var source: Source = .all
     var subject: String?
     var lesson: String?
+    var lessons: [String] = []
+    var chapters: [String] = []
     var all = false
+    var label: String?
     var id: Self { self }
+    var isMulti: Bool { !lessons.isEmpty || !chapters.isEmpty }
     static var due: Self { Self() }
-    static func subject(_ id: String, all: Bool = true, source: Source = .all) -> Self { Self(source: source, subject: id, all: all) }
-    static func lesson(_ id: String, source: Source = .all) -> Self { Self(source: source, lesson: id) }
+    static func subject(_ id: String, all: Bool = true, source: Source = .all, label: String? = nil) -> Self { Self(source: source, subject: id, all: all, label: label) }
+    static func lesson(_ id: String, source: Source = .all, label: String? = nil) -> Self { Self(source: source, lesson: id, label: label) }
+    static func chapter(_ id: String, all: Bool = false, source: Source = .all, label: String? = nil) -> Self { Self(source: source, chapters: [id], all: all, label: label) }
+    static func multi(lessons: [String], chapters: [String], all: Bool = false, source: Source = .all, label: String? = nil) -> Self {
+        Self(source: source, lessons: lessons, chapters: chapters, all: all, label: label)
+    }
 }
 
 @MainActor @Observable

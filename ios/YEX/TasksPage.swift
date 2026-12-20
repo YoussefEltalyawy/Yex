@@ -150,6 +150,7 @@ struct TaskSheet: View {
     @State private var hasDue = false
     @State private var due = Dates.day()
     @State private var repeatRule = "none"
+    @State private var increment = false
     @State private var subject = ""
     @State private var loaded = false
     var body: some View {
@@ -163,8 +164,22 @@ struct TaskSheet: View {
                     .pickerStyle(.segmented)
                 Toggle("Due date", isOn: $hasDue.animation())
                 if hasDue { DateField(title: "Due", value: $due) }
-                Picker("Repeat", selection: $repeatRule) {
+                Picker("Repeat", selection: $repeatRule.animation()) {
                     Text("Never").tag("none"); Text("Daily").tag("daily"); Text("Weekdays (Sat–Thu)").tag("weekdays"); Text("Weekly").tag("weekly")
+                }
+                if repeatRule != "none" {
+                    let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let bumped = Database.bumpLastNumber(trimmed)
+                    Toggle(isOn: $increment) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Numbering")
+                            Text(increment
+                                 ? (bumped != trimmed ? "Next: \(bumped)" : "Add a number to the title (e.g. Lecture 53)")
+                                 : "Auto-number each repeat")
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                .textDirection(trimmed)
+                        }
+                    }
                 }
                 SubjectPicker(selection: $subject)
             }
@@ -178,7 +193,7 @@ struct TaskSheet: View {
             if let t = task {
                 title = t["title"]; notes = t["notes"]; priority = t["priority"].isEmpty ? "none" : t["priority"]
                 hasDue = !t["due_date"].isEmpty; due = hasDue ? t["due_date"] : Dates.day()
-                repeatRule = t["repeat"].isEmpty ? "none" : t["repeat"]; subject = t["subject_id"]
+                repeatRule = t["repeat"].isEmpty ? "none" : t["repeat"]; increment = t.data.flag("increment"); subject = t["subject_id"]
             } else if !defaultDue.isEmpty { hasDue = true; due = defaultDue }
         }
     }
@@ -187,6 +202,7 @@ struct TaskSheet: View {
         guard !trimmed.isEmpty else { model.error = "Give the task a title."; return false }
         var data: Record = ["title": .text(trimmed), "notes": .text(notes), "priority": .text(priority),
                             "due_date": hasDue ? .text(due) : .null, "repeat": .text(repeatRule),
+                            "increment": .bool(repeatRule != "none" && increment),
                             "subject_id": subject.isEmpty ? .null : .text(subject)]
         if task == nil, !examID.isEmpty { data["exam_id"] = .text(examID) }
         return model.save("task", task?.id, data)

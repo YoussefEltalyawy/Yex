@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### iOS companion 1.5.0 (build 14)
+- Added: mobile Review hub inside Study → Review with a subject → chapter → lesson tree, tri-state checkboxes, multi-deck sessions (combining lessons and whole chapters), "Review chapter / Practice chapter" actions, and a Today card with reviewed-today count, open items, and a 7-day due forecast.
+- Added: synced review presets stored under the desktop `review.presets` setting (`{id, name, lessons, chapters, source?}`), with one-tap Review/Practice, Study all, Edit decks, Rename, and Delete.
+- Added: Fisher–Yates session shuffle enabled by default, with a locally persisted toggle in both the Review hub and the Review session toolbar.
+- Added: auto-numbered repeating tasks (`increment` flag) using the exact desktop `bump_last_number` rules (ASCII and Arabic-Indic digits, zero-padding preserved), plus a "Numbering" toggle and live "Next: …" preview in the task editor.
+- Changed: polished the "Deck cleared" review summary with larger brand-navy sparkles, tinted Again/Hard/Good/Easy stat cards, balanced subtitle wrapping, and a full-width Done button.
+- Fixed: moved splash fade state into a `View` container with `.compositingGroup()` and an explicit `.animation(.easeInOut(duration: 0.55), value:)` so the splash screen reliably fades out instead of snapping away.
+
 ### iOS companion 1.4.3 (build 13)
 - Fixed: inline math containing spaces no longer splits across lines or clips past the right edge; long equations scale to fit inside narrow lines and callouts, math inside headings matches the heading size, and `\sqrt{x^2}` keeps its superscripts.
 - Fixed: Arabic notes now align right per paragraph (headings, paragraphs, bullets and callouts), and Arabic lesson, subject and journal titles use SF Arabic Semibold instead of falling back to a thin font.

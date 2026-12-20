@@ -28,18 +28,21 @@ struct StudyPage: View {
         } content: {
             NavigationLink(value: Route.review) {
                 HStack(spacing: 12) {
-                    Tile(icon: "brain.head.profile", color: "lilac", size: 34)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(due > 0 ? "\(due) due for review" : "Review").font(.subheadline.weight(.semibold))
-                        Text(due > 0 ? "\(cardsDue) flashcard\(cardsDue == 1 ? "" : "s") · \(mistakesDue) mistake\(mistakesDue == 1 ? "" : "s")" : "Flashcards and mistakes by deck")
+                    Tile(icon: "brain.head.profile", color: "lilac", size: 36)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Review").font(.subheadline.weight(.semibold))
+                        Text(due > 0 ? "\(cardsDue) flashcard\(cardsDue == 1 ? "" : "s") · \(mistakesDue) mistake\(mistakesDue == 1 ? "" : "s") due" : "Pick decks, chapters, or presets")
                             .font(.caption).foregroundStyle(theme.muted)
                     }
                     Spacer()
                     if due > 0 {
-                        Button("Review") { router.review = .due }.font(.subheadline.weight(.semibold)).yexButton(prominent: true)
-                    } else {
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(theme.muted)
+                        Text("\(due) due")
+                            .font(.caption.weight(.semibold)).monospacedDigit()
+                            .foregroundStyle(theme.dark ? theme.canvas : .white)
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(theme.accent, in: Capsule())
                     }
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(theme.muted)
                 }
                 .padding(14).cardSurface()
             }.buttonStyle(.plain)
