@@ -793,19 +793,6 @@ struct ReviewHome: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
-
-                Menu {
-                    Button("Study all open items", systemImage: "books.vertical") { router.review = .subject(s.id, all: true, label: s["name"]) }
-                    Button("Cards only", systemImage: "rectangle.on.rectangle.angled") { router.review = .subject(s.id, all: true, source: .flashcards, label: s["name"]) }
-                        .disabled(st.cards == 0)
-                    Button("Mistakes only", systemImage: "exclamationmark.circle") { router.review = .subject(s.id, all: true, source: .mistakes, label: s["name"]) }
-                        .disabled(st.mistakes == 0)
-                } label: {
-                    Text(st.due > 0 ? "Review \(st.due)" : "Study").font(.caption.weight(.semibold)).monospacedDigit()
-                } primaryAction: {
-                    router.review = st.due > 0 ? .subject(s.id, all: false, label: s["name"]) : .subject(s.id, all: true, label: s["name"])
-                }
-                .yexButton(prominent: st.due > 0)
             }
             .padding(.horizontal, 12).padding(.vertical, 12)
             .textDirection(s["name"])
@@ -846,25 +833,19 @@ struct ReviewHome: View {
                     }
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(theme.muted)
-                            .rotationEffect(.degrees(isOpen ? 90 : 0)).flipsForRightToLeftLayoutDirection(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(c["name"]).font(.subheadline.weight(.semibold)).lineLimit(1)
                             Counts(t: ct)
                         }
                         Spacer(minLength: 4)
+                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(theme.muted)
+                            .rotationEffect(.degrees(isOpen ? 90 : 0)).flipsForRightToLeftLayoutDirection(true)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-
-                Button(ct.due > 0 ? "Review chapter · \(ct.due)" : "Practice chapter") {
-                    router.review = .chapter(c.id, all: ct.due == 0, label: c["name"])
-                }
-                .font(.caption.weight(.semibold)).monospacedDigit()
-                .yexButton(prominent: ct.due > 0)
             }
-            .padding(.leading, 22).padding(.trailing, 12).padding(.vertical, 10)
+            .padding(.leading, 22).padding(.trailing, 14).padding(.vertical, 10)
             .textDirection(c["name"])
 
             if isOpen {
@@ -905,13 +886,8 @@ struct ReviewHome: View {
                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            Button(lt.due > 0 ? "Review \(lt.due)" : "Practice") {
-                router.review = .lesson(l.id, label: l["name"])
-            }
-            .font(.caption.weight(.semibold)).monospacedDigit()
-            .yexButton(prominent: lt.due > 0)
         }
-        .padding(.leading, indent).padding(.trailing, 12).padding(.vertical, 8)
+        .padding(.leading, indent).padding(.trailing, 14).padding(.vertical, 8)
         .textDirection(l["name"])
     }
 
@@ -926,57 +902,111 @@ struct ReviewHome: View {
         let due = tally.due(for: selSource)
         let open = tally.open(for: selSource)
         let editing = editingPresetID.flatMap { id in presets.first { $0.id == id } }
-        return VStack(spacing: 10) {
-            HStack {
+        let emptyLabel: String = {
+            switch selSource {
+            case .flashcards: return "No flashcards in this selection"
+            case .mistakes: return "No mistakes in this selection"
+            case .all: return "No open items in this selection"
+            }
+        }()
+        return VStack(spacing: 12) {
+            HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(editing.map { "Editing “\($0.name)”" } ?? "\(deckCount) deck\(deckCount == 1 ? "" : "s") selected")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.subheadline.weight(.semibold)).lineLimit(1)
                     Text("\(due) due · \(open) open").font(.caption).monospacedDigit().foregroundStyle(theme.muted)
                 }
-                Spacer()
-                Button { clearSelection() } label: {
-                    Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(theme.muted)
-                }
-                .buttonStyle(.plain).accessibilityLabel("Clear selection")
-            }
-            Picker("Source", selection: $selSource) {
-                Text("All").tag(ReviewScope.Source.all)
-                Text("Cards").tag(ReviewScope.Source.flashcards)
-                Text("Mistakes").tag(ReviewScope.Source.mistakes)
-            }
-            .pickerStyle(.segmented)
-            HStack(spacing: 8) {
+                Spacer(minLength: 4)
                 if let editing {
-                    Button("Update") {
+                    Button {
                         savePresets(presets.map {
                             $0.id == editing.id
                                 ? ReviewPreset(id: $0.id, name: $0.name, lessons: scope.lessons, chapters: scope.chapters, source: selSource == .all ? nil : selSource)
                                 : $0
                         })
                         clearSelection()
+                    } label: {
+                        Label("Update", systemImage: "bookmark.fill").font(.caption.weight(.semibold)).lineLimit(1)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(theme.ink.opacity(0.08), in: Capsule())
+                            .foregroundStyle(theme.ink)
                     }
-                    .font(.subheadline.weight(.semibold)).yexButton()
+                    .buttonStyle(.plain)
                 } else {
-                    Button("Save preset") {
+                    Button {
                         let defaultName = suggestedPresetName(scope: scope, chapters: allChapters, lessons: allLessons)
                         presetSheet = .create(defaultName: defaultName)
+                    } label: {
+                        Label("Save preset", systemImage: "bookmark").font(.caption.weight(.semibold)).lineLimit(1)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(theme.ink.opacity(0.08), in: Capsule())
+                            .foregroundStyle(theme.ink)
                     }
-                    .font(.subheadline.weight(.semibold)).yexButton()
+                    .buttonStyle(.plain)
                 }
-                Button("Study all (\(open))") {
+                Button { clearSelection() } label: {
+                    Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(theme.muted)
+                }
+                .buttonStyle(.plain).accessibilityLabel("Clear selection")
+            }
+
+            Picker("Source", selection: $selSource) {
+                Text("All").tag(ReviewScope.Source.all)
+                Text("Cards").tag(ReviewScope.Source.flashcards)
+                Text("Mistakes").tag(ReviewScope.Source.mistakes)
+            }
+            .pickerStyle(.segmented)
+
+            if open == 0 {
+                Text(emptyLabel)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(theme.muted)
+                    .frame(maxWidth: .infinity).frame(height: 44)
+                    .background(theme.ink.opacity(0.06), in: Capsule())
+            } else if due == 0 {
+                Button {
                     router.review = .multi(lessons: scope.lessons, chapters: scope.chapters, all: true, source: selSource, label: editing?.name)
+                } label: {
+                    Text("Practice all (\(open))").font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
+                        .frame(maxWidth: .infinity).frame(height: 30)
                 }
-                .font(.subheadline.weight(.semibold)).monospacedDigit().yexButton().disabled(open == 0)
-                Button("Review \(due)") {
+                .yexButton(prominent: true)
+            } else if due == open {
+                Button {
                     router.review = .multi(lessons: scope.lessons, chapters: scope.chapters, all: false, source: selSource, label: editing?.name)
+                } label: {
+                    Text("Review \(due)").font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
+                        .frame(maxWidth: .infinity).frame(height: 30)
                 }
-                .font(.subheadline.weight(.semibold)).monospacedDigit()
-                .frame(maxWidth: .infinity).yexButton(prominent: true).disabled(due == 0)
+                .yexButton(prominent: true)
+            } else {
+                HStack(spacing: 10) {
+                    Button {
+                        router.review = .multi(lessons: scope.lessons, chapters: scope.chapters, all: true, source: selSource, label: editing?.name)
+                    } label: {
+                        Text("Study all (\(open))").font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
+                            .frame(maxWidth: .infinity).frame(height: 30)
+                    }
+                    .yexButton()
+                    Button {
+                        router.review = .multi(lessons: scope.lessons, chapters: scope.chapters, all: false, source: selSource, label: editing?.name)
+                    } label: {
+                        Text("Review \(due)").font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
+                            .frame(maxWidth: .infinity).frame(height: 30)
+                    }
+                    .yexButton(prominent: true)
+                }
             }
         }
-        .padding(14)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(theme.ink.opacity(0.12), lineWidth: 0.6))
+        .padding(16)
+        .background {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(theme.surface.opacity(theme.dark ? 0.90 : 0.72)))
+        }
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
+            .strokeBorder(theme.dark ? theme.accent.opacity(0.16) : theme.ink.opacity(0.10), lineWidth: 0.7))
         .shadow(color: .black.opacity(theme.dark ? 0.45 : 0.12), radius: 16, y: 6)
         .padding(.horizontal, 12).padding(.bottom, 8)
     }
@@ -1138,6 +1168,7 @@ struct ReviewHome: View {
                 Text("\(due)").fontWeight(.semibold).foregroundStyle(due > 0 ? theme.ink : theme.muted)
                 Text("/\(open)")
             }
+            .lineLimit(1).fixedSize(horizontal: true, vertical: false)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(due) of \(open) \(label) due")
         }
