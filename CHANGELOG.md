@@ -13,7 +13,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Added: auto-numbered repeating tasks (`increment` flag) using the exact desktop `bump_last_number` rules (ASCII and Arabic-Indic digits, zero-padding preserved), plus a "Numbering" toggle and live "Next: …" preview in the task editor.
 - Changed: polished the "Deck cleared" review summary with larger brand-navy sparkles, tinted Again/Hard/Good/Easy stat cards, balanced subtitle wrapping, and a full-width Done button.
 - Fixed: moved splash fade state into a `View` container with `.compositingGroup()` and an explicit `.animation(.easeInOut(duration: 0.55), value:)` so the splash screen reliably fades out instead of snapping away.
-- Fixed (desktop): `invalidateAll()` now also invalidates the `["settings"]` React Query cache on `db-changed`, so presets and other settings created, edited, or deleted on iOS appear live on desktop without restarting.
 
 ### iOS companion 1.4.3 (build 13)
 - Fixed: inline math containing spaces no longer splits across lines or clips past the right edge; long equations scale to fit inside narrow lines and callouts, math inside headings matches the heading size, and `\sqrt{x^2}` keeps its superscripts.
@@ -37,6 +36,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changed: fill-in-the-blank cards are graded like desktop 0.3.1: Arabic diacritics and letter variants, punctuation, list separators, item order and small typos are forgiven, and half an answer earns half the marks ("Partly right — 1.5 / 2").
 - Changed: sync matches the desktop savings: debounced local edits, attachments listed only when `att_seq` changes, 5 min fallback poll with realtime (30 s without), focus-timer settings stay local.
 - Fixed: the medium Today widget no longer clips with more than three tasks; the Study time widget's streak moved under the hours.
+
+## [0.4.1] - 2026-12-21
+
+### Fixed
+
+- Settings synced from the iPhone (review presets, countdown dates, profile name, …) now appear on desktop right away instead of after a restart: sync and external changes also refresh the settings cache.
 
 ## [0.4.0] - 2026-12-21
 
@@ -114,7 +119,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SwiftUI iPhone companion app with widgets, notifications, stats, RTL support, and sync.
 - Light and dark themes, interface zoom, color palettes, Mica/Acrylic/solid window materials, and Arabic-aware Markdown rendering.
 
-[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/YoussefEltalyawy/Yex/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.2.1...v0.3.0
