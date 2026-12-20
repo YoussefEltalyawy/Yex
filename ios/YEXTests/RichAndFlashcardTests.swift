@@ -370,6 +370,98 @@ final class FlashcardTests: XCTestCase {
         XCTAssertEqual(MDParser.spans(lines, in: 5..<lines.count).first?.lines, 5..<8)
         XCTAssertEqual(MDParser.parse(src).count, spans.count)
     }
+
+    // MARK: - v1.5.0 (desktop v0.4.0 parity)
+
+    func testBumpLastNumberASCIIAndArabicIndic() {
+        XCTAssertEqual(Database.bumpLastNumber("Lecture 53"), "Lecture 54")
+        XCTAssertEqual(Database.bumpLastNumber("Lecture 53 — limits"), "Lecture 54 — limits")
+        XCTAssertEqual(Database.bumpLastNumber("Ep 09"), "Ep 10")
+        XCTAssertEqual(Database.bumpLastNumber("Ep 008"), "Ep 009")
+        XCTAssertEqual(Database.bumpLastNumber("99"), "100")
+        XCTAssertEqual(Database.bumpLastNumber("Ch 2 Lecture 53"), "Ch 2 Lecture 54")
+        XCTAssertEqual(Database.bumpLastNumber("محاضرة ٥٣"), "محاضرة ٥٤")
+        XCTAssertEqual(Database.bumpLastNumber("درس ٠٩"), "درس ١٠")
+        XCTAssertEqual(Database.bumpLastNumber("درس ٠٠٨"), "درس ٠٠٩")
+        XCTAssertEqual(Database.bumpLastNumber("٩٩"), "١٠٠")
+        XCTAssertEqual(Database.bumpLastNumber("Review notes"), "Review notes")
+        XCTAssertEqual(Database.bumpLastNumber(""), "")
+    }
+
+    func testRepeatingTaskIncrementHook() throws {
+        let db = try makeDB()
+        let day = Dates.parseDay("2026-12-20")!
+        let t1 = try db.save("task", ["title": .text("Lecture 53"), "due_date": .text("2026-12-20"), "repeat": .text("daily"), "increment": .bool(true)], today: day)
+        _ = try db.save("task", id: t1.id, ["done": .bool(true)], today: day)
+        let tasks = try db.list("task")
+        let next = tasks.first { $0.id != t1.id }
+        XCTAssertEqual(next?["title"], "Lecture 54")
+        XCTAssertEqual(next?.data.flag("increment"), true)
+        XCTAssertEqual(next?["due_date"], "2026-12-21")
+
+        // When increment is false, title stays identical.
+        let t2 = try db.save("task", ["title": .text("Drill 10"), "due_date": .text("2026-12-20"), "repeat": .text("daily"), "increment": .bool(false)], today: day)
+        _ = try db.save("task", id: t2.id, ["done": .bool(true)], today: day)
+        let next2 = try db.list("task").first { $0["title"] == "Drill 10" && $0.id != t2.id }
+        XCTAssertNotNil(next2)
+        XCTAssertEqual(next2?.data.flag("increment"), false)
+    }
+
+    func testReviewPresetsSyncRoundTrip() throws {
+        let key = SymmetricKey(size: .bits256)
+        let a = try makeDB(), b = try makeDB()
+        let presets = [
+            ReviewPreset(id: "p1", name: "Organic Ch.1-2", lessons: ["l1", "l2"], chapters: ["c1"], source: nil),
+            ReviewPreset(id: "p2", name: "Physics mistakes", lessons: [], chapters: ["c2"], source: .mistakes),
+        ]
+        try a.setSetting(ReviewPreset.settingKey, ReviewPreset.encode(presets))
+        let push = try a.pushBatch(key: key)
+        try b.applyPage(push, cursor: push.count, key: key)
+        let decoded = ReviewPreset.decode(from: try b.setting(ReviewPreset.settingKey))
+        XCTAssertEqual(decoded, presets)
+    }
+
+    func testMultiDeckReviewQueueAndShuffleAndForecast() throws {
+        let db = try makeDB()
+        let today = "2026-12-20"
+        let todayDate = Dates.parseDay(today)!
+        let s = try db.save("subject", ["name": .text("Physics")])
+        let c1 = try db.save("chapter", ["name": .text("Ch 1"), "subject_id": .text(s.id)])
+        let c2 = try db.save("chapter", ["name": .text("Ch 2"), "subject_id": .text(s.id)])
+        let l1 = try db.save("lesson", ["name": .text("L1"), "chapter_id": .text(c1.id)])
+        let l2 = try db.save("lesson", ["name": .text("L2"), "chapter_id": .text(c2.id)])
+
+        let fc1 = try db.save("flashcard", ["front": .text("Due L1"), "lesson_id": .text(l1.id), "next_review_at": .text("2026-12-19")])
+        let fc2 = try db.save("flashcard", ["front": .text("Future L1"), "lesson_id": .text(l1.id), "next_review_at": .text("2026-12-22")])
+        let fc3 = try db.save("flashcard", ["front": .text("Chapter-only C1"), "chapter_id": .text(c1.id), "subject_id": .text(s.id), "next_review_at": .text("2026-12-20")])
+        let m1 = try db.save("mistake", ["question": .text("Due L2"), "lesson_id": .text(l2.id), "next_review_at": .text("2026-12-20"), "last_reviewed_at": .text("2026-12-20T10:00:00Z")])
+
+        let cards = try db.list("flashcard"), mistakes = try db.list("mistake")
+        // Multi-deck: whole chapter c1 + lesson l2, due only -> fc1, fc3, m1 (not future fc2).
+        let multiDue = ReviewQueue.build(.multi(lessons: [l2.id], chapters: [c1.id], all: false), cards: cards, mistakes: mistakes, today: today)
+        XCTAssertEqual(Set(multiDue.map(\.id)), Set([fc1.id, fc3.id, m1.id]))
+        // Study all includes future fc2.
+        let multiAll = ReviewQueue.build(.multi(lessons: [l2.id], chapters: [c1.id], all: true), cards: cards, mistakes: mistakes, today: today)
+        XCTAssertEqual(Set(multiAll.map(\.id)), Set([fc1.id, fc2.id, fc3.id, m1.id]))
+        // Source filter works with multi-deck.
+        let cardsOnly = ReviewQueue.build(.multi(lessons: [l2.id], chapters: [c1.id], all: true, source: .flashcards), cards: cards, mistakes: mistakes, today: today)
+        XCTAssertEqual(cardsOnly.count, 3)
+
+        // Fisher–Yates shuffle preserves exact multiset.
+        let shuffled = ReviewQueue.shuffle(multiAll)
+        XCTAssertEqual(Set(shuffled), Set(multiAll))
+        XCTAssertEqual(shuffled.count, multiAll.count)
+
+        // Tallies: chapter, chapterOnly, reviewedToday, 7-day forecast.
+        let t = ReviewHome.tally(cards: cards, mistakes: mistakes, today: today, todayDate: todayDate)
+        XCTAssertEqual(t.byChapter[c1.id]?.cards, 3)
+        XCTAssertEqual(t.byChapter[c1.id]?.cardsDue, 2)
+        XCTAssertEqual(t.chapterOnly[c1.id]?.cards, 1)
+        XCTAssertEqual(t.reviewedToday, 1)
+        XCTAssertEqual(t.forecast.count, 7)
+        XCTAssertEqual(t.forecast[0].count, 3) // due today
+        XCTAssertEqual(t.forecast[2].count, 1) // 2026-12-22
+    }
 }
 
 @MainActor

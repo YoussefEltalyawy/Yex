@@ -5,12 +5,21 @@ struct ReviewItem: Hashable { var entity: String; var id: String }
 enum ReviewQueue {
     /// Frozen at session start: flashcards first, then mistakes, oldest due first (mirrors desktop ReviewPage).
     static func build(_ scope: ReviewScope, cards: [Row], mistakes: [Row], today: String) -> [ReviewItem] {
-        let dueOnly = !scope.all && scope.lesson == nil
+        let multi = scope.isMulti
+        let lessonSet = Set(scope.lessons)
+        let chapterSet = Set(scope.chapters)
+        let dueOnly = !scope.all && (multi || scope.lesson == nil)
         func keep(_ r: Row) -> Bool {
-            r["status"] != "mastered"
-                && (scope.lesson.map { r["lesson_id"] == $0 } ?? true)
-                && (scope.subject.map { r["subject_id"] == $0 } ?? true)
-                && (!dueOnly || isReviewDue(r, today: today))
+            guard r["status"] != "mastered" else { return false }
+            if multi {
+                let inLesson = !r["lesson_id"].isEmpty && lessonSet.contains(r["lesson_id"])
+                let inChapter = !r["chapter_id"].isEmpty && chapterSet.contains(r["chapter_id"])
+                guard inLesson || inChapter else { return false }
+            } else {
+                if let l = scope.lesson, r["lesson_id"] != l { return false }
+                if let s = scope.subject, r["subject_id"] != s { return false }
+            }
+            return !dueOnly || isReviewDue(r, today: today)
         }
         func order(_ rows: [Row]) -> [Row] {
             rows.filter(keep).sorted { ($0["next_review_at"], $0["created_at"]) < ($1["next_review_at"], $1["created_at"]) }
@@ -19,6 +28,20 @@ enum ReviewQueue {
         if scope.source != .mistakes { out += order(cards).map { ReviewItem(entity: "flashcard", id: $0.id) } }
         if scope.source != .flashcards { out += order(mistakes).map { ReviewItem(entity: "mistake", id: $0.id) } }
         return out
+    }
+    /// Fisher–Yates shuffle (once at session start).
+    static func shuffle<R: RandomNumberGenerator>(_ items: [ReviewItem], using rng: inout R) -> [ReviewItem] {
+        var a = items
+        guard a.count > 1 else { return a }
+        for i in stride(from: a.count - 1, through: 1, by: -1) {
+            let j = Int.random(in: 0...i, using: &rng)
+            a.swapAt(i, j)
+        }
+        return a
+    }
+    static func shuffle(_ items: [ReviewItem]) -> [ReviewItem] {
+        var rng = SystemRandomNumberGenerator()
+        return shuffle(items, using: &rng)
     }
     static let ladder = [1, 3, 7, 14, 30, 60]
     static func days(reviewCount n: Int, grade: String) -> Int {
@@ -32,7 +55,9 @@ struct ReviewSession: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("review.shuffle") private var shuffle = true
     var scope: ReviewScope
+    @State private var baseOrder: [ReviewItem] = []
     @State private var queue: [ReviewItem]?
     @State private var index = 0
     @State private var revealed = false
@@ -73,20 +98,29 @@ struct ReviewSession: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close") }
-                if streak >= 2, let queue, index < queue.count {
+                if let queue, index < queue.count {
                     ToolbarItem(placement: .topBarTrailing) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "flame.fill").font(.caption.weight(.bold))
-                            Text("\(streak)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                        Button { toggleShuffle() } label: {
+                            Image(systemName: shuffle ? "shuffle" : "list.number")
+                                .foregroundStyle(shuffle ? theme.accent : theme.muted)
                         }
-                        .foregroundStyle(theme.tintInk("peach"))
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        .yexGlass(tint: Color.orange.opacity(0.28))
-                        .fixedSize()
-                        .contentTransition(.numericText())
-                        .accessibilityLabel("\(streak) in a row")
+                        .accessibilityLabel(shuffle ? "Shuffled order (tap for original order)" : "Original order (tap to shuffle)")
                     }
-                    .yexHideToolbarBackground()
+                    if streak >= 2 {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "flame.fill").font(.caption.weight(.bold))
+                                Text("\(streak)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                            }
+                            .foregroundStyle(theme.tintInk("peach"))
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .yexGlass(tint: Color.orange.opacity(0.28))
+                            .fixedSize()
+                            .contentTransition(.numericText())
+                            .accessibilityLabel("\(streak) in a row")
+                        }
+                        .yexHideToolbarBackground()
+                    }
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -97,8 +131,20 @@ struct ReviewSession: View {
         }
         .onAppear {
             guard queue == nil else { return }
-            queue = ReviewQueue.build(scope, cards: model.records("flashcard"), mistakes: model.records("mistake"), today: Dates.day())
+            let ordered = ReviewQueue.build(scope, cards: model.records("flashcard"), mistakes: model.records("mistake"), today: Dates.day())
+            baseOrder = ordered
+            queue = shuffle ? ReviewQueue.shuffle(ordered) : ordered
         }
+    }
+
+    private func toggleShuffle() {
+        shuffle.toggle()
+        Feedback.play(.tick)
+        guard let q = queue, index < q.count else { return }
+        let head = Array(q.prefix(index + 1))
+        let keep = Set(head)
+        let rest = baseOrder.filter { !keep.contains($0) }
+        queue = head + (shuffle ? ReviewQueue.shuffle(rest) : rest)
     }
 
     // MARK: Card
@@ -363,22 +409,42 @@ struct ReviewSession: View {
 
     private func summary(_ count: Int) -> some View {
         let reviewed = tally.values.reduce(0, +)
-        return VStack(spacing: 16) {
-            Image(systemName: count == 0 ? "checkmark.seal" : "sparkles").font(.system(size: 44)).foregroundStyle(theme.tint("mint"))
-            Text(count == 0 ? "Nothing to review" : "Deck cleared").font(.yexSerif(.title, weight: .semibold))
+        return VStack(spacing: 20) {
+            Spacer(minLength: 0)
+            Image(systemName: count == 0 ? "checkmark.seal" : "sparkles")
+                .font(.system(size: 62, weight: .medium))
+                .foregroundStyle(theme.accent)
+            Text(count == 0 ? "Nothing to review" : "Deck cleared")
+                .font(.yexSerif(size: 30, weight: .semibold)).serifTracking(-0.5)
             if reviewed > 0 {
-                HStack(spacing: 14) {
+                HStack(spacing: 10) {
                     ForEach(grades, id: \.id) { g in
-                        VStack(spacing: 2) {
-                            Text("\(tally[g.id] ?? 0)").font(.yexSerif(.title3, weight: .semibold)).monospacedDigit().foregroundStyle(theme.tintInk(g.tint))
-                            Text(pretty(g.id)).font(.caption).foregroundStyle(theme.muted)
+                        VStack(spacing: 4) {
+                            Text("\(tally[g.id] ?? 0)")
+                                .font(.title2.weight(.bold)).monospacedDigit()
+                                .foregroundStyle(theme.tintInk(g.tint))
+                            Text(pretty(g.id))
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(theme.tintInk(g.tint).opacity(0.8))
                         }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(theme.tint(g.tint).opacity(theme.dark ? 0.20 : 0.14), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                 }
+                .padding(.top, 4)
             }
-            Text("Cards and mistakes come back on a 1, 3, 7, 14, 30, 60 day ladder.").font(.footnote).foregroundStyle(theme.muted).multilineTextAlignment(.center)
-            Button("Done") { dismiss() }.font(.headline).yexButton(prominent: true).padding(.top, 8)
-        }.padding(32)
+            Text("Items return on a 1, 3, 7, 14, 30, and 60 day ladder.")
+                .font(.subheadline).foregroundStyle(theme.muted)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 260)
+            Spacer(minLength: 0)
+            Button { dismiss() } label: {
+                Text("Done").font(.headline).frame(maxWidth: .infinity).frame(height: 50)
+            }
+            .yexButton(prominent: true)
+        }
+        .padding(.horizontal, 24).padding(.vertical, 28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay { if reviewed > 0 { Confetti() } }
         .onAppear { if reviewed > 0 { Feedback.play(.success) } }

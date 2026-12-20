@@ -317,73 +317,220 @@ struct FlashcardSheet: View {
     }
 }
 
+// MARK: - Review presets (synced with desktop via kv "review.presets")
+
+struct ReviewPreset: Identifiable, Codable, Hashable {
+    var id: String
+    var name: String
+    var lessons: [String]
+    var chapters: [String]
+    var source: ReviewScope.Source?
+
+    static let settingKey = "review.presets"
+
+    static func decode(from value: Value?) -> [ReviewPreset] {
+        guard let value, case .array(let arr) = value else { return [] }
+        return arr.compactMap { item -> ReviewPreset? in
+            guard case .object(let o) = item else { return nil }
+            let id = o.text("id")
+            let name = o.text("name")
+            guard !id.isEmpty, !name.isEmpty else { return nil }
+            let lessons = (o["lessons"]?.array ?? []).compactMap(\.string)
+            let chapters = (o["chapters"]?.array ?? []).compactMap(\.string)
+            let source = o["source"]?.string.flatMap(ReviewScope.Source.init(rawValue:))
+            return ReviewPreset(id: id, name: name, lessons: lessons, chapters: chapters, source: source)
+        }
+    }
+
+    static func encode(_ presets: [ReviewPreset]) -> Value {
+        .array(presets.map { p in
+            var obj: Record = [
+                "id": .text(p.id),
+                "name": .text(p.name),
+                "lessons": .array(p.lessons.map(Value.text)),
+                "chapters": .array(p.chapters.map(Value.text)),
+            ]
+            if let s = p.source, s != .all { obj["source"] = .text(s.rawValue) }
+            return .object(obj)
+        })
+    }
+}
+
 // MARK: - Review hub
 
-/// Pick-what-to-study hub: due totals, then decks per subject and lesson (mirrors desktop ReviewHome).
+/// Mobile-first pick-what-to-study hub inside Study → Review: today card + 7-day forecast,
+/// synced presets, subject → chapter → lesson tree with tri-state checkboxes, and multi-deck sessions.
 struct ReviewHome: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @Environment(\.theme) private var theme
-    @State private var expanded: String?
+    @AppStorage("review.shuffle") private var shuffle = true
+
+    @State private var expandedSubjects: Set<String> = []
+    @State private var expandedChapters: Set<String> = []
+    @State private var selLessons: Set<String> = []
+    @State private var selChapters: Set<String> = []
+    @State private var selSource: ReviewScope.Source = .all
+    @State private var editingPresetID: String?
+    @State private var presetSheet: PresetPrompt?
     @State private var adding = false
 
-    struct Tally { var cardsDue = 0, cards = 0, mistakesDue = 0, mistakes = 0; var due: Int { cardsDue + mistakesDue } }
-    struct Tallies { var total = Tally(), general = Tally(); var bySubject: [String: Tally] = [:], byLesson: [String: Tally] = [:] }
+    enum CheckState { case off, on, mixed }
+    enum PresetPrompt: Identifiable {
+        case create(defaultName: String)
+        case rename(ReviewPreset)
+        var id: String {
+            switch self {
+            case .create: return "create"
+            case .rename(let p): return "rename-\(p.id)"
+            }
+        }
+    }
 
-    static func tally(cards: [Row], mistakes: [Row], today: String) -> Tallies {
+    struct Tally: Equatable {
+        var cardsDue = 0, cards = 0, mistakesDue = 0, mistakes = 0
+        var due: Int { cardsDue + mistakesDue }
+        var open: Int { cards + mistakes }
+        func due(for source: ReviewScope.Source) -> Int {
+            switch source { case .all: due; case .flashcards: cardsDue; case .mistakes: mistakesDue }
+        }
+        func open(for source: ReviewScope.Source) -> Int {
+            switch source { case .all: open; case .flashcards: cards; case .mistakes: mistakes }
+        }
+        static func + (a: Tally, b: Tally) -> Tally {
+            Tally(cardsDue: a.cardsDue + b.cardsDue, cards: a.cards + b.cards, mistakesDue: a.mistakesDue + b.mistakesDue, mistakes: a.mistakes + b.mistakes)
+        }
+    }
+
+    struct ForecastDay: Identifiable, Equatable {
+        var id: String { day }
+        var day: String
+        var label: String
+        var count: Int
+    }
+
+    struct Tallies {
+        var total = Tally(), general = Tally()
+        var bySubject: [String: Tally] = [:]
+        var byChapter: [String: Tally] = [:]
+        var chapterOnly: [String: Tally] = [:]
+        var byLesson: [String: Tally] = [:]
+        var reviewedToday = 0
+        var forecast: [ForecastDay] = []
+    }
+
+    static func tally(cards: [Row], mistakes: [Row], today: String, todayDate: Date = Date()) -> Tallies {
         var t = Tallies()
+        var byDay: [String: Int] = [:]
         func add(_ r: Row, card: Bool) {
+            if r["last_reviewed_at"].hasPrefix(today) { t.reviewedToday += 1 }
+            guard r["status"] != "mastered" else { return }
             let due = isReviewDue(r, today: today)
             func bump(_ x: inout Tally) {
                 if card { x.cards += 1; if due { x.cardsDue += 1 } } else { x.mistakes += 1; if due { x.mistakesDue += 1 } }
             }
             bump(&t.total)
             if r["subject_id"].isEmpty { bump(&t.general) } else { bump(&t.bySubject[r["subject_id"], default: Tally()]) }
+            if !r["chapter_id"].isEmpty {
+                bump(&t.byChapter[r["chapter_id"], default: Tally()])
+                if r["lesson_id"].isEmpty { bump(&t.chapterOnly[r["chapter_id"], default: Tally()]) }
+            }
             if !r["lesson_id"].isEmpty { bump(&t.byLesson[r["lesson_id"], default: Tally()]) }
+            if !due {
+                let d = String(r["next_review_at"].prefix(10))
+                if !d.isEmpty { byDay[d, default: 0] += 1 }
+            }
         }
-        cards.filter { $0["status"] != "mastered" }.forEach { add($0, card: true) }
-        mistakes.filter { $0["status"] != "mastered" }.forEach { add($0, card: false) }
+        cards.forEach { add($0, card: true) }
+        mistakes.forEach { add($0, card: false) }
+        let df = DateFormatter()
+        df.dateFormat = "EEEEE"
+        t.forecast = (0..<7).map { offset in
+            let date = Dates.add(offset, to: todayDate)
+            let day = Dates.day(date)
+            let label = df.string(from: date)
+            let count = offset == 0 ? t.total.due : (byDay[day] ?? 0)
+            return ForecastDay(day: day, label: label, count: count)
+        }
         return t
     }
 
-    var body: some View {
-        let t = Self.tally(cards: model.records("flashcard"), mistakes: model.records("mistake"), today: Dates.day())
-        let subjects = model.records("subject").filter { t.bySubject[$0.id] != nil }
-        SubPage(title: "Review") {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("DUE TODAY").font(.caption2.weight(.bold)).tracking(1.2).foregroundStyle(theme.muted)
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("\(t.total.due)").font(.system(size: 44, weight: .semibold)).monospacedDigit().contentTransition(.numericText())
-                    Text("\(t.total.cardsDue) flashcard\(t.total.cardsDue == 1 ? "" : "s") · \(t.total.mistakesDue) mistake\(t.total.mistakesDue == 1 ? "" : "s")")
-                        .font(.subheadline).foregroundStyle(theme.muted)
-                }
-                HStack(spacing: 8) {
-                    Button { router.review = ReviewScope(source: .flashcards) } label: { Label("Flashcards", systemImage: "rectangle.on.rectangle.angled").frame(maxWidth: .infinity) }
-                        .yexButton().disabled(t.total.cardsDue == 0)
-                    Button { router.review = ReviewScope(source: .mistakes) } label: { Label("Mistakes", systemImage: "exclamationmark.circle").frame(maxWidth: .infinity) }
-                        .yexButton().disabled(t.total.mistakesDue == 0)
-                }
-                .font(.subheadline.weight(.semibold))
-                Button { router.review = .due } label: { Label("Review all due", systemImage: "play.fill").frame(maxWidth: .infinity).frame(height: 30) }
-                    .yexButton(prominent: true).font(.headline).disabled(t.total.due == 0)
-            }
-            .padding(18).frame(maxWidth: .infinity, alignment: .leading).cardSurface()
+    /// Computes live due/open counts for a preset or selection scope.
+    static func scopeTally(lessons: [String], chapters: [String], cards: [Row], mistakes: [Row], today: String) -> Tally {
+        let lSet = Set(lessons)
+        let cSet = Set(chapters)
+        guard !lSet.isEmpty || !cSet.isEmpty else { return Tally() }
+        var out = Tally()
+        func add(_ r: Row, card: Bool) {
+            guard r["status"] != "mastered" else { return }
+            let hit = (!r["lesson_id"].isEmpty && lSet.contains(r["lesson_id"]))
+                || (!r["chapter_id"].isEmpty && cSet.contains(r["chapter_id"]))
+            guard hit else { return }
+            let due = isReviewDue(r, today: today)
+            if card { out.cards += 1; if due { out.cardsDue += 1 } } else { out.mistakes += 1; if due { out.mistakesDue += 1 } }
+        }
+        cards.forEach { add($0, card: true) }
+        mistakes.forEach { add($0, card: false) }
+        return out
+    }
 
-            SectionHeader(title: "Decks", detail: "due / open") {
+    private var presets: [ReviewPreset] { ReviewPreset.decode(from: model.settings[ReviewPreset.settingKey]) }
+
+    private func savePresets(_ list: [ReviewPreset]) {
+        model.setting(ReviewPreset.settingKey, ReviewPreset.encode(list))
+    }
+
+    var body: some View {
+        let today = Dates.day()
+        let cards = model.records("flashcard")
+        let mistakes = model.records("mistake")
+        let t = Self.tally(cards: cards, mistakes: mistakes, today: today)
+        let allSubjects = model.records("subject")
+        let allChapters = model.records("chapter")
+        let allLessons = model.records("lesson")
+        let subjects = allSubjects.filter { t.bySubject[$0.id] != nil }
+        let chaptersBySubject = Dictionary(grouping: allChapters.filter { t.byChapter[$0.id] != nil }) { $0["subject_id"] }
+            .mapValues { $0.sorted { $0.data.int("position") < $1.data.int("position") } }
+        let lessonsByChapter = Dictionary(grouping: allLessons.filter { t.byLesson[$0.id] != nil && !$0["chapter_id"].isEmpty }) { $0["chapter_id"] }
+            .mapValues { $0.sorted { $0.data.int("position") < $1.data.int("position") } }
+        let looseLessonsBySubject = Dictionary(grouping: allLessons.filter { t.byLesson[$0.id] != nil && $0["chapter_id"].isEmpty }) { $0["subject_id"] }
+            .mapValues { $0.sorted { $0.data.int("position") < $1.data.int("position") } }
+
+        let scope = selectionScope(chaptersBySubject: chaptersBySubject, lessonsByChapter: lessonsByChapter, tallies: t)
+        let hasSelection = !scope.lessons.isEmpty || !scope.chapters.isEmpty
+        let selTally = Self.scopeTally(lessons: scope.lessons, chapters: scope.chapters, cards: cards, mistakes: mistakes, today: today)
+
+        SubPage(title: "Review") {
+            todayCard(t)
+
+            presetsSection(
+                presets: presets,
+                cards: cards, mistakes: mistakes, today: today,
+                allSubjects: allSubjects, allChapters: allChapters, allLessons: allLessons,
+                lessonsByChapter: lessonsByChapter
+            )
+
+            SectionHeader(title: "Decks", detail: "Select to combine") {
                 Button("New card", systemImage: "plus") { adding = true }.font(.subheadline)
             }
-            if subjects.isEmpty && t.general.cards + t.general.mistakes == 0 {
+
+            if subjects.isEmpty && t.general.open == 0 {
                 VStack(spacing: 12) {
                     EmptyLine(text: "No review material yet. Log mistakes from a lesson or create flashcards.", icon: "leaf")
                     Button("Add flashcard", systemImage: "plus") { adding = true }.yexButton(prominent: true)
                 }
             } else {
-                VStack(spacing: 0) {
+                VStack(spacing: 10) {
                     ForEach(subjects) { s in
-                        deckRow(s, t.bySubject[s.id] ?? Tally(), lessons: t)
-                        Divider().padding(.leading, 56)
+                        subjectCard(
+                            s, t.bySubject[s.id] ?? Tally(),
+                            chapters: chaptersBySubject[s.id] ?? [],
+                            looseLessons: looseLessonsBySubject[s.id] ?? [],
+                            lessonsByChapter: lessonsByChapter,
+                            tallies: t
+                        )
                     }
-                    if t.general.cards + t.general.mistakes > 0 {
+                    if t.general.open > 0 {
                         HStack(spacing: 12) {
                             Tile(icon: "rectangle.stack", color: "sand", size: 32)
                             VStack(alignment: .leading, spacing: 2) {
@@ -393,75 +540,621 @@ struct ReviewHome: View {
                             Spacer()
                             Text("In “Review all due”").font(.caption).foregroundStyle(theme.muted)
                         }
-                        .padding(.horizontal, 14).padding(.vertical, 12)
+                        .padding(14).cardSurface()
                     }
                 }
-                .cardSurface()
+                if hasSelection { Color.clear.frame(height: 118) }
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if hasSelection {
+                selectionBar(scope: scope, tally: selTally, allChapters: allChapters, allLessons: allLessons)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy(duration: 0.25), value: hasSelection)
         .sheet(isPresented: $adding) { FlashcardSheet(card: nil) }
+        .sheet(item: $presetSheet) { prompt in
+            PresetNameSheet(prompt: prompt) { name in
+                switch prompt {
+                case .create:
+                    let next = ReviewPreset(
+                        id: uuid7(),
+                        name: name,
+                        lessons: scope.lessons,
+                        chapters: scope.chapters,
+                        source: selSource == .all ? nil : selSource
+                    )
+                    savePresets(presets + [next])
+                    clearSelection()
+                case .rename(let p):
+                    savePresets(presets.map { $0.id == p.id ? ReviewPreset(id: $0.id, name: name, lessons: $0.lessons, chapters: $0.chapters, source: $0.source) : $0 })
+                }
+            }
+        }
     }
 
-    @ViewBuilder private func deckRow(_ s: Row, _ t: Tally, lessons all: Tallies) -> some View {
-        let open = expanded == s.id
-        let lessons = model.records("lesson").filter { $0["subject_id"] == s.id && all.byLesson[$0.id] != nil }
-            .sorted { $0.data.int("position") < $1.data.int("position") }
+    // MARK: Today card + 7-day forecast
+
+    private func todayCard(_ t: Tallies) -> some View {
+        let maxForecast = max(1, t.forecast.map(\.count).max() ?? 1)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("DUE TODAY").font(.caption2.weight(.bold)).tracking(1.2).foregroundStyle(theme.muted)
+                Spacer()
+                Button {
+                    shuffle.toggle()
+                    Feedback.play(.tick)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: shuffle ? "shuffle" : "list.number").font(.caption2.weight(.semibold))
+                        Text(shuffle ? "Shuffle on" : "In order").font(.caption.weight(.medium))
+                    }
+                    .foregroundStyle(shuffle ? theme.accent : theme.muted)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background((shuffle ? theme.accent.opacity(0.12) : theme.ink.opacity(0.07)), in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("\(t.total.due)").font(.system(size: 42, weight: .semibold)).monospacedDigit().contentTransition(.numericText())
+                Text("\(t.total.cardsDue) flashcard\(t.total.cardsDue == 1 ? "" : "s") · \(t.total.mistakesDue) mistake\(t.total.mistakesDue == 1 ? "" : "s")")
+                    .font(.subheadline).foregroundStyle(theme.muted)
+            }
+            HStack(spacing: 8) {
+                Button { router.review = ReviewScope(source: .flashcards) } label: {
+                    Label("Flashcards", systemImage: "rectangle.on.rectangle.angled").frame(maxWidth: .infinity)
+                }
+                .yexButton().disabled(t.total.cardsDue == 0)
+                Button { router.review = ReviewScope(source: .mistakes) } label: {
+                    Label("Mistakes", systemImage: "exclamationmark.circle").frame(maxWidth: .infinity)
+                }
+                .yexButton().disabled(t.total.mistakesDue == 0)
+            }
+            .font(.subheadline.weight(.semibold))
+            Button { router.review = .due } label: {
+                Label("Review all due", systemImage: "play.fill").frame(maxWidth: .infinity).frame(height: 30)
+            }
+            .yexButton(prominent: true).font(.headline).disabled(t.total.due == 0)
+
+            Divider()
+
+            HStack(alignment: .bottom, spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Reviewed").font(.caption2).foregroundStyle(theme.muted)
+                    Text("\(t.reviewedToday)").font(.title3.weight(.semibold)).monospacedDigit()
+                    Text("today").font(.caption2).foregroundStyle(theme.muted)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Open").font(.caption2).foregroundStyle(theme.muted)
+                    Text("\(t.total.open)").font(.title3.weight(.semibold)).monospacedDigit()
+                    Text("\(t.total.cards)c · \(t.total.mistakes)m").font(.caption2).monospacedDigit().foregroundStyle(theme.muted)
+                }
+                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text("Next 7 days").font(.caption2).foregroundStyle(theme.muted)
+                    HStack(alignment: .bottom, spacing: 5) {
+                        ForEach(Array(t.forecast.enumerated()), id: \.element.id) { idx, d in
+                            VStack(spacing: 3) {
+                                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                    .fill(idx == 0 ? theme.accent : (d.count > 0 ? theme.accent.opacity(0.35) : theme.ink.opacity(0.08)))
+                                    .frame(width: 14, height: d.count == 0 ? 4 : max(6, CGFloat(d.count) / CGFloat(maxForecast) * 30))
+                                Text(d.label).font(.system(size: 10, weight: idx == 0 ? .bold : .regular))
+                                    .foregroundStyle(idx == 0 ? theme.ink : theme.muted)
+                            }
+                            .frame(width: 16)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("\(d.label): \(d.count) due")
+                        }
+                    }
+                    .frame(height: 46, alignment: .bottom)
+                }
+            }
+        }
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading).cardSurface()
+    }
+
+    // MARK: Synced presets
+
+    @ViewBuilder private func presetsSection(
+        presets: [ReviewPreset],
+        cards: [Row], mistakes: [Row], today: String,
+        allSubjects: [Row], allChapters: [Row], allLessons: [Row],
+        lessonsByChapter: [String: [Row]]
+    ) -> some View {
+        let subjectMap = Dictionary(uniqueKeysWithValues: allSubjects.map { ($0.id, $0) })
+        let chapterMap = Dictionary(uniqueKeysWithValues: allChapters.map { ($0.id, $0) })
+        let lessonMap = Dictionary(uniqueKeysWithValues: allLessons.map { ($0.id, $0) })
+
+        SectionHeader(title: "Presets", detail: presets.isEmpty ? "Synced with desktop" : "\(presets.count) saved")
+        if presets.isEmpty {
+            HStack(spacing: 10) {
+                Image(systemName: "bookmark").foregroundStyle(theme.muted)
+                Text("Select chapters or lessons below, then tap Save preset to keep a study mix synced with desktop.")
+                    .font(.caption).foregroundStyle(theme.muted)
+            }
+            .padding(14).frame(maxWidth: .infinity, alignment: .leading).cardSurface()
+        } else {
+            VStack(spacing: 0) {
+                ForEach(Array(presets.enumerated()), id: \.element.id) { idx, p in
+                    let pt = Self.scopeTally(lessons: p.lessons, chapters: p.chapters, cards: cards, mistakes: mistakes, today: today)
+                    let src = p.source ?? .all
+                    let due = pt.due(for: src)
+                    let open = pt.open(for: src)
+                    let firstSubject: Row? = {
+                        if let lid = p.lessons.first, let l = lessonMap[lid] { return subjectMap[l["subject_id"]] }
+                        if let cid = p.chapters.first, let c = chapterMap[cid] { return subjectMap[c["subject_id"]] }
+                        return nil
+                    }()
+                    let isEditing = editingPresetID == p.id
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 12) {
+                            Tile(icon: subjectIcon(firstSubject?["icon"] ?? ""), color: firstSubject?["color"] ?? "lilac", size: 36)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(p.name).font(.body.weight(.semibold)).lineLimit(2)
+                                HStack(spacing: 6) {
+                                    Text("\(presetSummary(p)) · \(due) due · \(open) open")
+                                        .font(.caption).monospacedDigit().foregroundStyle(theme.muted)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                }
+                            }
+                            Spacer(minLength: 4)
+                            Menu {
+                                Button("Study all open (\(open))", systemImage: "books.vertical") {
+                                    router.review = .multi(lessons: p.lessons, chapters: p.chapters, all: true, source: src, label: p.name)
+                                }.disabled(open == 0)
+                                Button("Edit decks", systemImage: "checklist") {
+                                    loadPresetForEdit(p, chapters: chapterMap, lessonsByChapter: lessonsByChapter)
+                                }
+                                Button("Rename", systemImage: "pencil") { presetSheet = .rename(p) }
+                                Divider()
+                                Button("Delete preset", systemImage: "trash", role: .destructive) {
+                                    if editingPresetID == p.id { clearSelection() }
+                                    savePresets(presets.filter { $0.id != p.id })
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis.circle").font(.title3).foregroundStyle(theme.muted)
+                                    .frame(width: 30, height: 30).contentShape(Rectangle())
+                            }
+                        }
+                        HStack(spacing: 8) {
+                            if src != .all {
+                                Text(src == .flashcards ? "Cards only" : "Mistakes only")
+                                    .font(.caption.weight(.medium))
+                                    .padding(.horizontal, 10).padding(.vertical, 5)
+                                    .background(theme.ink.opacity(0.07), in: Capsule())
+                                    .foregroundStyle(theme.muted)
+                            }
+                            Spacer(minLength: 4)
+                            Button(due > 0 ? "Review \(due)" : "Practice") {
+                                router.review = .multi(lessons: p.lessons, chapters: p.chapters, all: due == 0, source: src, label: p.name)
+                            }
+                            .font(.subheadline.weight(.semibold)).monospacedDigit()
+                            .yexButton(prominent: due > 0)
+                            .disabled(open == 0)
+                        }
+                    }
+                    .padding(14)
+                    .background(isEditing ? theme.accent.opacity(0.08) : Color.clear)
+                    .textDirection(p.name)
+                    if idx < presets.count - 1 { Divider().padding(.leading, 14) }
+                }
+            }
+            .cardSurface()
+        }
+    }
+
+    private func presetSummary(_ p: ReviewPreset) -> String {
+        var parts: [String] = []
+        if !p.chapters.isEmpty { parts.append("\(p.chapters.count) ch") }
+        if !p.lessons.isEmpty { parts.append("\(p.lessons.count) lesson\(p.lessons.count == 1 ? "" : "s")") }
+        return parts.isEmpty ? "Empty" : parts.joined(separator: " + ")
+    }
+
+    private func loadPresetForEdit(_ p: ReviewPreset, chapters: [String: Row], lessonsByChapter: [String: [Row]]) {
+        var ls = Set(p.lessons)
+        var cs = Set(p.chapters)
+        for cid in p.chapters {
+            for l in lessonsByChapter[cid] ?? [] { ls.insert(l.id) }
+            if let c = chapters[cid] { expandedSubjects.insert(c["subject_id"]) }
+            expandedChapters.insert(cid)
+        }
+        selLessons = ls
+        selChapters = cs
+        selSource = p.source ?? .all
+        editingPresetID = p.id
+    }
+
+    // MARK: Subject → Chapter → Lesson tree
+
+    @ViewBuilder private func subjectCard(
+        _ s: Row, _ st: Tally,
+        chapters: [Row], looseLessons: [Row],
+        lessonsByChapter: [String: [Row]],
+        tallies: Tallies
+    ) -> some View {
+        let isOpen = expandedSubjects.contains(s.id)
+        let state = subjectCheckState(chapters: chapters, looseLessons: looseLessons, lessonsByChapter: lessonsByChapter, tallies: tallies)
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
-                Button { withAnimation(.snappy(duration: 0.25)) { expanded = open ? nil : s.id } } label: {
+            HStack(spacing: 10) {
+                TickBox(state: state) {
+                    toggleSubject(state: state, chapters: chapters, looseLessons: looseLessons, lessonsByChapter: lessonsByChapter)
+                }
+                Button {
+                    withAnimation(.snappy(duration: 0.25)) {
+                        if isOpen { expandedSubjects.remove(s.id) } else { expandedSubjects.insert(s.id) }
+                    }
+                } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(theme.muted)
-                            .rotationEffect(.degrees(open ? 90 : 0)).flipsForRightToLeftLayoutDirection(true)
                         Tile(icon: subjectIcon(s["icon"]), color: s["color"].isEmpty ? "sky" : s["color"], size: 32)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(s["name"]).font(.body.weight(.semibold)).lineLimit(1)
-                            Counts(t: t)
+                            Counts(t: st)
                         }
-                        Spacer(minLength: 0)
-                    }.contentShape(Rectangle())
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(theme.muted)
+                            .rotationEffect(.degrees(isOpen ? 90 : 0)).flipsForRightToLeftLayoutDirection(true)
+                    }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityValue(open ? "Expanded" : "Collapsed")
-                Menu {
-                    Button("Study all open items", systemImage: "books.vertical") { router.review = .subject(s.id, all: true) }
-                    Button("Cards only", systemImage: "rectangle.on.rectangle.angled") { router.review = .subject(s.id, all: true, source: .flashcards) }
-                        .disabled(t.cards == 0)
-                } label: {
-                    Text(t.due > 0 ? "Review \(t.due)" : "Done").font(.subheadline.weight(.semibold)).monospacedDigit()
-                } primaryAction: {
-                    router.review = t.due > 0 ? .subject(s.id, all: false) : .subject(s.id, all: true)
-                }
-                .yexButton(prominent: t.due > 0)
+                .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
             }
-            .padding(.horizontal, 14).padding(.vertical, 12)
+            .padding(.horizontal, 12).padding(.vertical, 12)
             .textDirection(s["name"])
-            if open {
+
+            if isOpen {
+                Divider().padding(.leading, 44)
                 VStack(alignment: .leading, spacing: 0) {
-                    if lessons.isEmpty {
-                        Text("Items here aren't linked to a lesson.").font(.caption).foregroundStyle(theme.muted).padding(.vertical, 8)
+                    if chapters.isEmpty && looseLessons.isEmpty {
+                        Text("Items here aren't linked to a chapter or lesson.")
+                            .font(.caption).foregroundStyle(theme.muted).padding(.horizontal, 16).padding(.vertical, 10)
                     }
-                    ForEach(lessons) { l in
-                        let lt = all.byLesson[l.id] ?? Tally()
-                        HStack(spacing: 10) {
-                            Button { router.paths[.study, default: []].append(.lesson(l.id, mistakes: false)) } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(l["name"]).font(.subheadline.weight(.medium)).lineLimit(1)
-                                    Counts(t: lt)
-                                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                            }.buttonStyle(.plain)
-                            if lt.cards > 0 {
-                                Button { router.review = .lesson(l.id, source: .flashcards) } label: { Image(systemName: "rectangle.on.rectangle.angled") }
-                                    .font(.subheadline).yexButton().accessibilityLabel("Cards only")
-                            }
-                            Button(lt.due > 0 ? "Review \(lt.due)" : "Practice") { router.review = .lesson(l.id) }
-                                .font(.caption.weight(.semibold)).yexButton(prominent: lt.due > 0)
-                        }
-                        .padding(.vertical, 8)
-                        .textDirection(l["name"])
+                    ForEach(chapters) { c in
+                        chapterBranch(c, lessons: lessonsByChapter[c.id] ?? [], tallies: tallies)
+                        if c.id != chapters.last?.id || !looseLessons.isEmpty { Divider().padding(.leading, 50) }
+                    }
+                    ForEach(looseLessons) { l in
+                        lessonRow(l, tallies.byLesson[l.id] ?? Tally(), indent: 26)
+                        if l.id != looseLessons.last?.id { Divider().padding(.leading, 56) }
                     }
                 }
-                .padding(.leading, 56).padding(.trailing, 14).padding(.bottom, 6)
                 .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .cardSurface()
+    }
+
+    @ViewBuilder private func chapterBranch(_ c: Row, lessons: [Row], tallies: Tallies) -> some View {
+        let ct = tallies.byChapter[c.id] ?? Tally()
+        let loose = tallies.chapterOnly[c.id]
+        let isOpen = expandedChapters.contains(c.id)
+        let state = chapterCheckState(c.id, lessons: lessons, hasLoose: loose != nil)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                TickBox(state: state) { toggleChapter(c.id, state: state, lessons: lessons) }
+                Button {
+                    withAnimation(.snappy(duration: 0.22)) {
+                        if isOpen { expandedChapters.remove(c.id) } else { expandedChapters.insert(c.id) }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(c["name"]).font(.subheadline.weight(.semibold)).lineLimit(1)
+                            Counts(t: ct)
+                        }
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(theme.muted)
+                            .rotationEffect(.degrees(isOpen ? 90 : 0)).flipsForRightToLeftLayoutDirection(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.leading, 22).padding(.trailing, 14).padding(.vertical, 10)
+            .textDirection(c["name"])
+
+            if isOpen {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(lessons) { l in
+                        lessonRow(l, tallies.byLesson[l.id] ?? Tally(), indent: 42)
+                    }
+                    if let loose {
+                        HStack(spacing: 8) {
+                            TickBox(state: selChapters.contains(c.id) ? .on : .off) {
+                                if selChapters.contains(c.id) { selChapters.remove(c.id) } else { selChapters.insert(c.id) }
+                                Feedback.play(.tick)
+                            }
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Chapter-level items").font(.caption.weight(.medium)).foregroundStyle(theme.muted)
+                                Counts(t: loose)
+                            }
+                            Spacer()
+                        }
+                        .padding(.leading, 42).padding(.trailing, 12).padding(.vertical, 7)
+                    }
+                }
+                .padding(.bottom, 4)
+            }
+        }
+    }
+
+    @ViewBuilder private func lessonRow(_ l: Row, _ lt: Tally, indent: CGFloat) -> some View {
+        let on = selLessons.contains(l.id)
+        HStack(spacing: 8) {
+            TickBox(state: on ? .on : .off) {
+                if on { selLessons.remove(l.id) } else { selLessons.insert(l.id) }
+                Feedback.play(.tick)
+            }
+            Button { router.paths[.study, default: []].append(.lesson(l.id, mistakes: false)) } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(l["name"]).font(.subheadline.weight(.medium)).lineLimit(1)
+                    Counts(t: lt)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.leading, indent).padding(.trailing, 14).padding(.vertical, 8)
+        .textDirection(l["name"])
+    }
+
+    // MARK: Floating selection bar
+
+    private func selectionBar(
+        scope: (lessons: [String], chapters: [String]),
+        tally: Tally,
+        allChapters: [Row], allLessons: [Row]
+    ) -> some View {
+        let deckCount = scope.chapters.count + scope.lessons.count
+        let due = tally.due(for: selSource)
+        let open = tally.open(for: selSource)
+        let editing = editingPresetID.flatMap { id in presets.first { $0.id == id } }
+        let emptyLabel: String = {
+            switch selSource {
+            case .flashcards: return "No flashcards in this selection"
+            case .mistakes: return "No mistakes in this selection"
+            case .all: return "No open items in this selection"
+            }
+        }()
+        return VStack(spacing: 12) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(editing.map { "Editing “\($0.name)”" } ?? "\(deckCount) deck\(deckCount == 1 ? "" : "s") selected")
+                        .font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text("\(due) due · \(open) open").font(.caption).monospacedDigit().foregroundStyle(theme.muted)
+                }
+                Spacer(minLength: 4)
+                if let editing {
+                    Button {
+                        savePresets(presets.map {
+                            $0.id == editing.id
+                                ? ReviewPreset(id: $0.id, name: $0.name, lessons: scope.lessons, chapters: scope.chapters, source: selSource == .all ? nil : selSource)
+                                : $0
+                        })
+                        clearSelection()
+                    } label: {
+                        Label("Update", systemImage: "bookmark.fill").font(.caption.weight(.semibold)).lineLimit(1)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(theme.ink.opacity(0.08), in: Capsule())
+                            .foregroundStyle(theme.ink)
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Button {
+                        let defaultName = suggestedPresetName(scope: scope, chapters: allChapters, lessons: allLessons)
+                        presetSheet = .create(defaultName: defaultName)
+                    } label: {
+                        Label("Save preset", systemImage: "bookmark").font(.caption.weight(.semibold)).lineLimit(1)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(theme.ink.opacity(0.08), in: Capsule())
+                            .foregroundStyle(theme.ink)
+                    }
+                    .buttonStyle(.plain)
+                }
+                Button { clearSelection() } label: {
+                    Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(theme.muted)
+                }
+                .buttonStyle(.plain).accessibilityLabel("Clear selection")
+            }
+
+            Picker("Source", selection: $selSource) {
+                Text("All").tag(ReviewScope.Source.all)
+                Text("Cards").tag(ReviewScope.Source.flashcards)
+                Text("Mistakes").tag(ReviewScope.Source.mistakes)
+            }
+            .pickerStyle(.segmented)
+
+            if open == 0 {
+                Text(emptyLabel)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(theme.muted)
+                    .frame(maxWidth: .infinity).frame(height: 44)
+                    .background(theme.ink.opacity(0.06), in: Capsule())
+            } else if due == 0 {
+                Button {
+                    router.review = .multi(lessons: scope.lessons, chapters: scope.chapters, all: true, source: selSource, label: editing?.name)
+                } label: {
+                    Text("Practice all (\(open))").font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
+                        .frame(maxWidth: .infinity).frame(height: 30)
+                }
+                .yexButton(prominent: true)
+            } else if due == open {
+                Button {
+                    router.review = .multi(lessons: scope.lessons, chapters: scope.chapters, all: false, source: selSource, label: editing?.name)
+                } label: {
+                    Text("Review \(due)").font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
+                        .frame(maxWidth: .infinity).frame(height: 30)
+                }
+                .yexButton(prominent: true)
+            } else {
+                HStack(spacing: 10) {
+                    Button {
+                        router.review = .multi(lessons: scope.lessons, chapters: scope.chapters, all: true, source: selSource, label: editing?.name)
+                    } label: {
+                        Text("Study all (\(open))").font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
+                            .frame(maxWidth: .infinity).frame(height: 30)
+                    }
+                    .yexButton()
+                    Button {
+                        router.review = .multi(lessons: scope.lessons, chapters: scope.chapters, all: false, source: selSource, label: editing?.name)
+                    } label: {
+                        Text("Review \(due)").font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
+                            .frame(maxWidth: .infinity).frame(height: 30)
+                    }
+                    .yexButton(prominent: true)
+                }
+            }
+        }
+        .padding(16)
+        .background {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(theme.surface.opacity(theme.dark ? 0.90 : 0.72)))
+        }
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
+            .strokeBorder(theme.dark ? theme.accent.opacity(0.16) : theme.ink.opacity(0.10), lineWidth: 0.7))
+        .shadow(color: .black.opacity(theme.dark ? 0.45 : 0.12), radius: 16, y: 6)
+        .padding(.horizontal, 12).padding(.bottom, 8)
+    }
+
+    // MARK: Tri-state selection helpers
+
+    private func chapterCheckState(_ cid: String, lessons: [Row], hasLoose: Bool) -> CheckState {
+        let total = lessons.count + (hasLoose ? 1 : 0)
+        if total == 0 { return selChapters.contains(cid) ? .on : .off }
+        let picked = lessons.filter { selLessons.contains($0.id) }.count + (hasLoose && selChapters.contains(cid) ? 1 : 0)
+        if picked == 0 { return .off }
+        return picked == total ? .on : .mixed
+    }
+
+    private func subjectCheckState(chapters: [Row], looseLessons: [Row], lessonsByChapter: [String: [Row]], tallies: Tallies) -> CheckState {
+        var states = chapters.map { chapterCheckState($0.id, lessons: lessonsByChapter[$0.id] ?? [], hasLoose: tallies.chapterOnly[$0.id] != nil) }
+        states += looseLessons.map { selLessons.contains($0.id) ? CheckState.on : .off }
+        if states.isEmpty { return .off }
+        if states.allSatisfy({ $0 == .on }) { return .on }
+        if states.allSatisfy({ $0 == .off }) { return .off }
+        return .mixed
+    }
+
+    private func toggleChapter(_ cid: String, state: CheckState, lessons: [Row]) {
+        let select = state != .on
+        if select {
+            selChapters.insert(cid)
+            for l in lessons { selLessons.insert(l.id) }
+        } else {
+            selChapters.remove(cid)
+            for l in lessons { selLessons.remove(l.id) }
+        }
+        Feedback.play(.tick)
+    }
+
+    private func toggleSubject(state: CheckState, chapters: [Row], looseLessons: [Row], lessonsByChapter: [String: [Row]]) {
+        let select = state != .on
+        for c in chapters {
+            if select { selChapters.insert(c.id) } else { selChapters.remove(c.id) }
+            for l in lessonsByChapter[c.id] ?? [] {
+                if select { selLessons.insert(l.id) } else { selLessons.remove(l.id) }
+            }
+        }
+        for l in looseLessons {
+            if select { selLessons.insert(l.id) } else { selLessons.remove(l.id) }
+        }
+        Feedback.play(.tick)
+    }
+
+    /// Mirrors desktop `selectionScope`: fully selected chapters are stored as chapter IDs (removing
+    /// their lesson IDs) so lessons added to that chapter later are automatically included.
+    private func selectionScope(
+        chaptersBySubject: [String: [Row]],
+        lessonsByChapter: [String: [Row]],
+        tallies: Tallies
+    ) -> (lessons: [String], chapters: [String]) {
+        var chapters: [String] = []
+        var covered = Set<String>()
+        for list in chaptersBySubject.values {
+            for c in list {
+                let ls = lessonsByChapter[c.id] ?? []
+                let hasLoose = tallies.chapterOnly[c.id] != nil
+                let full = chapterCheckState(c.id, lessons: ls, hasLoose: hasLoose) == .on
+                if full || (hasLoose && selChapters.contains(c.id)) {
+                    chapters.append(c.id)
+                    if full { for l in ls { covered.insert(l.id) } }
+                }
+            }
+        }
+        let lessons = selLessons.filter { !covered.contains($0) }.sorted()
+        return (lessons, chapters)
+    }
+
+    private func suggestedPresetName(scope: (lessons: [String], chapters: [String]), chapters: [Row], lessons: [Row]) -> String {
+        if scope.chapters.count == 1, scope.lessons.isEmpty, let c = chapters.first(where: { $0.id == scope.chapters[0] }) { return c["name"] }
+        if scope.lessons.count == 1, scope.chapters.isEmpty, let l = lessons.first(where: { $0.id == scope.lessons[0] }) { return l["name"] }
+        return ""
+    }
+
+    private func clearSelection() {
+        selLessons = []; selChapters = []; selSource = .all; editingPresetID = nil
+    }
+
+    // MARK: Small subviews
+
+    private struct TickBox: View {
+        @Environment(\.theme) private var theme
+        var state: CheckState
+        var action: () -> Void
+        var body: some View {
+            Button(action: action) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(state == .off ? Color.clear : theme.accent)
+                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(state == .off ? theme.muted.opacity(0.45) : theme.accent, lineWidth: 1.5))
+                        .frame(width: 21, height: 21)
+                    if state == .on {
+                        Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(theme.dark ? theme.canvas : .white)
+                    } else if state == .mixed {
+                        Image(systemName: "minus").font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(theme.dark ? theme.canvas : .white)
+                    }
+                }
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(state == .on ? "Selected" : state == .mixed ? "Partially selected" : "Not selected")
+        }
+    }
+
+    private struct PresetNameSheet: View {
+        var prompt: PresetPrompt
+        var onSave: (String) -> Void
+        @State private var name = ""
+        @State private var loaded = false
+        var body: some View {
+            Sheet(title: {
+                switch prompt { case .create: return "Save preset"; case .rename: return "Rename preset" }
+            }(), save: {
+                let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else { return false }
+                onSave(trimmed)
+                return true
+            }) {
+                Section {
+                    TextField("e.g. Organic Ch.1–2", text: $name).textDirection(name)
+                } footer: {
+                    Text("Presets sync with YEX on desktop automatically.")
+                }
+            }
+            .onAppear {
+                guard !loaded else { return }
+                loaded = true
+                switch prompt {
+                case .create(let def): name = def
+                case .rename(let p): name = p.name
+                }
             }
         }
     }
@@ -483,6 +1176,7 @@ struct ReviewHome: View {
                 Text("\(due)").fontWeight(.semibold).foregroundStyle(due > 0 ? theme.ink : theme.muted)
                 Text("/\(open)")
             }
+            .lineLimit(1).fixedSize(horizontal: true, vertical: false)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(due) of \(open) \(label) due")
         }
