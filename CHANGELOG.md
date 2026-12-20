@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### iOS companion 1.4.1 (build 11)
+- Changed: lesson notes stay rendered while editing. Tapping a block (paragraph, callout, table, math…) opens only that block's Markdown source; everything else keeps its formatting. "Edit notes" and the empty space below the note add a new block at the end.
+- Fixed: fast typing in the notes editor could move the cursor back and drop characters.
+
 ### iOS companion 1.4.0 (build 10)
 
 - Added: flashcards (basic, fill-in-the-blank, MCQ, true/false) with the desktop review ladder, a Review hub with decks per subject and lesson, a Cards tab on lessons, and flashcards in due counts, reminders and the Reviews due widget.

@@ -90,12 +90,27 @@ enum MDParser {
         parse(lines: text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n"))
     }
 
-    static func parse(lines: [String]) -> [MDBlock] {
-        var out: [MDBlock] = []
+    static func parse(lines: [String]) -> [MDBlock] { spans(lines: lines).map(\.block) }
+
+    struct Span { var block: MDBlock; var lines: Range<Int> }
+
+    /// Top-level blocks of `lines[range]` with the source line range each one came from (blank lines belong to none).
+    static func spans(_ lines: [String], in range: Range<Int>) -> [Span] {
+        let r = range.clamped(to: 0..<lines.count)
+        return spans(lines: Array(lines[r])).map { Span(block: $0.block, lines: ($0.lines.lowerBound + r.lowerBound)..<($0.lines.upperBound + r.lowerBound)) }
+    }
+
+    static func spans(lines: [String]) -> [Span] {
+        var out: [Span] = []
         var paragraph: [String] = []
-        func flush() { if !paragraph.isEmpty { out.append(.paragraph(paragraph.joined(separator: "\n"))); paragraph = [] } }
+        var pStart = 0
+        func flush() {
+            if !paragraph.isEmpty { out.append(Span(block: .paragraph(paragraph.joined(separator: "\n")), lines: pStart..<(pStart + paragraph.count))); paragraph = [] }
+        }
         var i = 0
         while i < lines.count {
+            let start = i
+            func emit(_ b: MDBlock) { out.append(Span(block: b, lines: start..<min(i, lines.count))) }
             let raw = lines[i]
             let line = raw.trimmingCharacters(in: .whitespaces)
             i += 1
@@ -104,22 +119,23 @@ enum MDParser {
                 var body: [String] = []
                 while i < lines.count, !lines[i].trimmingCharacters(in: .whitespaces).hasPrefix("```") { body.append(lines[i]); i += 1 }
                 i += 1
-                out.append(.code(body.joined(separator: "\n")))
+                emit(.code(body.joined(separator: "\n")))
                 continue
             }
             if line.hasPrefix("$$") {
                 if line.count > 4, line.hasSuffix("$$") {
-                    flush(); out.append(.math(String(line.dropFirst(2).dropLast(2)).trimmingCharacters(in: .whitespaces))); continue
+                    flush(); emit(.math(String(line.dropFirst(2).dropLast(2)).trimmingCharacters(in: .whitespaces))); continue
                 }
                 if line == "$$", let end = lines[i...].firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "$$" }) {
                     flush()
-                    out.append(.math(lines[i..<end].joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)))
+                    let latex = lines[i..<end].joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
                     i = end + 1
+                    emit(.math(latex))
                     continue
                 }
             }
             if let m = line.prefixMatch(of: /(?i)<details(\s+open)?\s*>/), let (toggle, next) = details(lines, from: i - 1, open: m.1 != nil) {
-                flush(); out.append(toggle); i = next; continue
+                flush(); i = next; emit(toggle); continue
             }
             if line.contains("|"), i < lines.count, isDelimiter(lines[i].trimmingCharacters(in: .whitespaces)), cells(lines[i]).count == cells(line).count {
                 flush()
@@ -131,7 +147,7 @@ enum MDParser {
                     rows.append(Array((r + Array(repeating: "", count: width)).prefix(width)))
                     i += 1
                 }
-                out.append(.table(rows))
+                emit(.table(rows))
                 continue
             }
             if line.isEmpty { flush(); continue }
@@ -139,15 +155,16 @@ enum MDParser {
                 flush()
                 var quoted = [line]
                 while i < lines.count, case let l = lines[i].trimmingCharacters(in: .whitespaces), l.hasPrefix(">") { quoted.append(l); i += 1 }
-                out.append(quote(quoted))
+                emit(quote(quoted))
                 continue
             }
-            if let m = line.wholeMatch(of: /!\[[^\]]*\]\(([^)\s]+)\)/) { flush(); out.append(.image(String(m.1))); continue }
-            if let m = line.wholeMatch(of: #/(#{1,6})\s+(.+)/#) { flush(); out.append(.heading(m.1.count, String(m.2))); continue }
-            if let m = line.wholeMatch(of: #/[-*+]\s+\[([ xX])\]\s*(.*)/#) { flush(); out.append(.task(depth(raw), m.1 != " ", String(m.2))); continue }
-            if line == "---" || line == "***" || line == "___" { flush(); out.append(.rule); continue }
-            if let m = line.wholeMatch(of: /[-*+]\s+(.+)/) { flush(); out.append(.bullet(depth(raw), String(m.1))); continue }
-            if let m = line.wholeMatch(of: /(\d+)[.)]\s+(.+)/) { flush(); out.append(.numbered(depth(raw), String(m.1), String(m.2))); continue }
+            if let m = line.wholeMatch(of: /!\[[^\]]*\]\(([^)\s]+)\)/) { flush(); emit(.image(String(m.1))); continue }
+            if let m = line.wholeMatch(of: #/(#{1,6})\s+(.+)/#) { flush(); emit(.heading(m.1.count, String(m.2))); continue }
+            if let m = line.wholeMatch(of: #/[-*+]\s+\[([ xX])\]\s*(.*)/#) { flush(); emit(.task(depth(raw), m.1 != " ", String(m.2))); continue }
+            if line == "---" || line == "***" || line == "___" { flush(); emit(.rule); continue }
+            if let m = line.wholeMatch(of: /[-*+]\s+(.+)/) { flush(); emit(.bullet(depth(raw), String(m.1))); continue }
+            if let m = line.wholeMatch(of: /(\d+)[.)]\s+(.+)/) { flush(); emit(.numbered(depth(raw), String(m.1), String(m.2))); continue }
+            if paragraph.isEmpty { pStart = start }
             paragraph.append(line)
         }
         flush()

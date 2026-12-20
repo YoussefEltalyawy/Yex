@@ -361,4 +361,13 @@ final class FlashcardTests: XCTestCase {
         XCTAssertEqual(pulled?.text("front"), "KVL is energy")
         XCTAssertEqual(pulled?.flag("correct_bool"), false)
     }
+
+    func testBlockSpansCoverSourceLines() {
+        let src = "# Title\n\nline one\nline two\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n> [!tip] Idea\n> body\n\n$$\nx^2\n$$\n- item"
+        let lines = src.components(separatedBy: "\n")
+        let spans = MDParser.spans(lines, in: 0..<lines.count)
+        XCTAssertEqual(spans.map(\.lines), [0..<1, 2..<4, 5..<8, 9..<11, 12..<15, 15..<16])
+        XCTAssertEqual(MDParser.spans(lines, in: 5..<lines.count).first?.lines, 5..<8)
+        XCTAssertEqual(MDParser.parse(src).count, spans.count)
+    }
 }
