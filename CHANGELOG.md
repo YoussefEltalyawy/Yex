@@ -37,6 +37,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changed: sync matches the desktop savings: debounced local edits, attachments listed only when `att_seq` changes, 5 min fallback poll with realtime (30 s without), focus-timer settings stay local.
 - Fixed: the medium Today widget no longer clips with more than three tasks; the Study time widget's streak moved under the hours.
 
+## [0.4.3] - 2026-12-21
+
+### Fixed
+
+- Arabic text in inputs (e.g. lesson titles starting with أ) still clipped the hamza: right-to-left inputs now get a taller line box, holding up at the "Larger" Arabic size and high app zoom.
+
 ## [0.4.2] - 2026-12-21
 
 ### Fixed
@@ -125,7 +131,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SwiftUI iPhone companion app with widgets, notifications, stats, RTL support, and sync.
 - Light and dark themes, interface zoom, color palettes, Mica/Acrylic/solid window materials, and Arabic-aware Markdown rendering.
 
-[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.3.1...v0.4.0

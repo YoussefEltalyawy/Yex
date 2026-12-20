@@ -723,10 +723,13 @@ button {
 
 /* Arabic glyphs (enlarged via "YEX Arabic") are taller than Latin: tight leading clips hamza/diacritics in
    inputs and truncated titles. Give right-to-left text in those spots a taller line box; Latin is unaffected. */
-:is(input, textarea):dir(rtl),
 [class*="leading-tight"]:dir(rtl),
 [class*="leading-none"]:dir(rtl),
 [class*="leading-snug"]:dir(rtl),
 .truncate:dir(rtl) {
-  line-height: 1.6;
+  line-height: 1.75;
+}
+/* Inputs clip strictly at their line box (glyphs can't overflow like in normal text), so give them the most room. */
+:is(input, textarea):dir(rtl) {
+  line-height: 2;
 }
