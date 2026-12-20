@@ -6,12 +6,18 @@ struct YEXApp: App {
     @State private var model: AppModel?
     @State private var startupError: String?
     @State private var splash = true
+    @State private var splashFading = false
     var body: some Scene {
         WindowGroup {
             ZStack {
                 if let model { RootView().environment(model) }
                 else if let startupError { ContentUnavailableView("Could not open YEX", systemImage: "externaldrive.badge.exclamationmark", description: Text(startupError)) }
-                if splash { SplashView().transition(.opacity.combined(with: .scale(scale: 1.04))).zIndex(1) }
+                if splash {
+                    SplashView()
+                        .opacity(splashFading ? 0 : 1)
+                        .allowsHitTesting(!splashFading)
+                        .zIndex(1)
+                }
             }
             .task {
                 guard model == nil, startupError == nil else { return }
@@ -23,7 +29,9 @@ struct YEXApp: App {
                 // Let the wordmark land so the hand-off from the launch screen doesn't flash.
                 let shown = Date().timeIntervalSince(started)
                 if shown < 0.7 { try? await Task.sleep(for: .seconds(0.7 - shown)) }
-                withAnimation(.easeOut(duration: 0.35)) { splash = false }
+                withAnimation(.easeOut(duration: 0.45)) { splashFading = true }
+                try? await Task.sleep(for: .milliseconds(480))
+                splash = false
             }
         }
     }

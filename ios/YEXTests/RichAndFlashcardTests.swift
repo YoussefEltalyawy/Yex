@@ -427,4 +427,106 @@ final class NoteDocTests: XCTestCase {
         XCTAssertNil(storage.attribute(.yexHidden, at: ns.range(of: "task").location, effectiveRange: nil))
         XCTAssertNotNil(storage.attribute(.yexCallout, at: ns.range(of: "body").location, effectiveRange: nil))
     }
+
+    func testInlineMathNeverSplitsOrOverflowsLine() {
+        let note = """
+        ## Rule 1: Power rule
+
+        > [!note] **Rule:** $\\int x^n\\,dx = \\frac{x^{n+1}}{n+1} + c$, for $n \\ne -1$.
+
+        **Trap:** $n=-1$ breaks the rule because the denominator becomes zero. In that case, $\\int x^{-1}\\,dx = \\ln|x| + c$. Always add $+c$ for an indefinite integral.
+
+        **Why:** write $k = kx^0$, then Rule 1 gives $\\frac{kx^1}{1} + c = kx + c$. Differentiating $kx + c$ returns $k$.
+
+        - **After integrating without limits:** $\\int f(x)\\,dx = F(x) + c$. The $dx$ is used up.
+
+        ## Taking $x^2$ outside a square root: the $\\pm$ sign
+
+        > [!danger] **Key rule:** $\\sqrt{x^2}=|x|$, not $x$. When $x^2$ comes outside a square root and is divided by $x$, the factor is $\\frac{|x|}{x}$.
+
+        The real domain is $1-3x \\ge 0$ and $x \\ne 0$, so $x \\le \\frac{1}{3}$ and $x \\ne 0$.
+
+        > [!tip] **Rule:** For $a \\ne 0$, $\\int \\sin(ax)\\,dx = -\\frac{\\cos(ax)}{a} + c$.
+
+        **Why:** differentiating $-\\frac{\\cos(ax)}{a} + c$ gives $\\frac{a\\sin(ax)}{a} = \\sin(ax)$.
+        """
+        let width: CGFloat = 354
+        let storage = NSTextStorage(string: note)
+        let layout = DecoratingLayoutManager()
+        storage.addLayoutManager(layout)
+        let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        MarkdownStyler.style(storage, palette: .init(theme: Theme()), formatted: true, maxWidth: width)
+        layout.ensureLayout(for: container)
+
+        let full = NSRange(location: 0, length: storage.length)
+        storage.enumerateAttribute(.yexDecoration, in: full) { value, range, _ in
+            guard let deco = value as? Decoration else { return }
+            let glyph = layout.glyphIndexForCharacter(at: range.location)
+            let frag = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            let pos = layout.location(forGlyphAt: glyph)
+            XCTAssertLessThanOrEqual(frag.minX + pos.x + deco.width, width + 1, "decoration overflows right edge at \(range.location)")
+        }
+
+        // Verify sqrt preserves superscripts
+        let pieces = MathText.render(#"\sqrt{x^2-3x^3}"#)
+        XCTAssertTrue(pieces.contains { $0.text == "2" && $0.shift == 1 }, "sqrt must keep superscript 2: \(pieces)")
+        XCTAssertTrue(pieces.contains { $0.text == "3" && $0.shift == 1 }, "sqrt must keep superscript 3: \(pieces)")
+
+        if let dir = ProcessInfo.processInfo.environment["YEX_NOTE_SHOT"] {
+            let tv = UITextView(frame: CGRect(x: 0, y: 0, width: width, height: 2000), textContainer: container)
+            tv.backgroundColor = UIColor(Theme().canvas)
+            tv.textContainerInset = UIEdgeInsets(top: 12, left: 0, bottom: 12, right: 0)
+            let h = ceil(tv.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
+            tv.frame = CGRect(x: 0, y: 0, width: width + 36, height: h)
+            tv.textContainerInset = UIEdgeInsets(top: 12, left: 18, bottom: 12, right: 18)
+            tv.layoutIfNeeded()
+            let img = UIGraphicsImageRenderer(size: tv.bounds.size).image { ctx in tv.layer.render(in: ctx.cgContext) }
+            try? img.pngData()?.write(to: URL(fileURLWithPath: dir).appendingPathComponent("integration-note.png"))
+        }
+    }
+
+    func testArabicParagraphsAlignRight() {
+        let note = """
+        الاختصاص بيُعرب مفعول به لفعل محذوف (محاضرة ١٢) لكن الدرس نفسه لسه.
+
+        ## محاضرة ١٤
+
+        - محتوى المحاضرة: المفعول به + الفعل اللازم والمتعدي.
+        - «الفعل اللازم والمتعدي» مش درس مستقل في قائمة الدروس؛ اتسجل هنا كأقرب درس.
+
+        ## قاعدة من محاضرة ١٤: الفعل اللازم والمتعدي
+
+        - **فعل بمعنى «يجب» ← فعل لازم** (لا ينصب مفعولاً به)؛ زي: وجب، لزم، حقّ، تعيّن.
+        """
+        let width: CGFloat = 354
+        let storage = NSTextStorage(string: note)
+        let layout = DecoratingLayoutManager()
+        storage.addLayoutManager(layout)
+        let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        MarkdownStyler.style(storage, palette: .init(theme: Theme()), formatted: true, maxWidth: width)
+        layout.ensureLayout(for: container)
+
+        let ns = note as NSString
+        for sample in ["الاختصاص", "محاضرة ١٤", "محتوى المحاضرة", "قاعدة من محاضرة"] {
+            let loc = ns.range(of: sample).location
+            let ps = storage.attribute(.paragraphStyle, at: loc, effectiveRange: nil) as? NSParagraphStyle
+            XCTAssertEqual(ps?.baseWritingDirection, .rightToLeft, sample)
+            XCTAssertEqual(ps?.alignment, .right, sample)
+        }
+
+        if let dir = ProcessInfo.processInfo.environment["YEX_NOTE_SHOT"] {
+            let tv = UITextView(frame: CGRect(x: 0, y: 0, width: width, height: 2000), textContainer: container)
+            tv.backgroundColor = UIColor(Theme().canvas)
+            let h = ceil(tv.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height) + 24
+            tv.frame = CGRect(x: 0, y: 0, width: width + 36, height: h)
+            tv.textContainerInset = UIEdgeInsets(top: 12, left: 18, bottom: 12, right: 18)
+            tv.layoutIfNeeded()
+            let img = UIGraphicsImageRenderer(size: tv.bounds.size).image { ctx in tv.layer.render(in: ctx.cgContext) }
+            try? img.pngData()?.write(to: URL(fileURLWithPath: dir).appendingPathComponent("arabic-note.png"))
+        }
+    }
 }

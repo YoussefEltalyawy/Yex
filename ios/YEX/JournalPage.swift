@@ -86,7 +86,9 @@ struct DayPage: View {
                     .buttonStyle(.plain).accessibilityLabel(pinned ? "Unstar" : "Star")
                     .sensoryFeedback(.selection, trigger: pinned)
             }
-            TextField("Headline for the day", text: $title, axis: .vertical).font(.yexSerif(.title2)).serifTracking(-0.4)
+            TextField("Headline for the day", text: $title, axis: .vertical)
+                .font(isRTL(title) ? .title2.weight(.semibold) : .yexSerif(.title2))
+                .tracking(isRTL(title) ? 0 : -0.4)
                 .textDirection(title)
                 .onSubmit(persist)
             Text("MOOD").font(.caption2.weight(.bold)).tracking(1.5).foregroundStyle(theme.muted)

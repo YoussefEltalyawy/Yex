@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### iOS companion 1.4.3 (build 13)
+- Fixed: inline math containing spaces no longer splits across lines or clips past the right edge; long equations scale to fit inside narrow lines and callouts, math inside headings matches the heading size, and `\sqrt{x^2}` keeps its superscripts.
+- Fixed: Arabic notes now align right per paragraph (headings, paragraphs, bullets and callouts), and Arabic lesson, subject and journal titles use SF Arabic Semibold instead of falling back to a thin font.
+- Changed: Study stats widget renamed from "Study time" to "Study stats", with the book icon removed on the medium size.
+- Fixed: the splash screen now fades out smoothly into the app instead of disappearing abruptly.
+- Fixed: the Review grade buttons (Again/Hard/Good/Easy) now use capsule shapes concentric with the Liquid Glass pill bar, and the Review streak badge renders as a clean pill so the flame and count never clip.
+
 ### iOS companion 1.4.2 (build 12)
 - Changed: lesson notes are edited in place, like desktop and Craft. Markdown syntax is never shown: bold, highlights, colours, headings, bullets, checklists, callouts, links and inline math stay formatted while you type. Tapping a checkbox ticks it; tapping inline math reveals its LaTeX.
 - Changed: table cells are edited inside the table (plus "Row" to add one), display math opens a LaTeX field with a live preview, toggles have an editable title and body, and images can be removed from their context menu. Only the edited lines are rewritten.

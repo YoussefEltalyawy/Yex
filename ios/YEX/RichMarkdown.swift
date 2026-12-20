@@ -488,9 +488,11 @@ enum MathText {
             case "sqrt":
                 var index = ""
                 if i < chars.count, chars[i] == "[" { i += 1; while i < chars.count, chars[i] != "]" { index.append(chars[i]); i += 1 }; i += 1 }
-                let x = group()
+                let x = atom()
                 let root = index == "3" ? "∛" : index == "4" ? "∜" : "√"
-                return [Piece(text: (index.isEmpty || root != "√" ? "" : index) + root + (x.count > 1 ? "(\(x))" : x))]
+                let prefix = [Piece(text: (index.isEmpty || root != "√" ? "" : index) + root)]
+                let plainLen = x.reduce(0) { $0 + $1.text.count }
+                return plainLen > 1 ? prefix + [Piece(text: "(")] + x + [Piece(text: ")")] : prefix + x
             case "ce", "pu": return Chem.render(rawGroup())
             case "left", "right", "big", "Big", "bigg", "Bigg", "bigl", "bigr", "Bigl", "Bigr", "displaystyle", "textstyle", "limits", "nolimits":
                 if ["left", "right"].contains(name), i < chars.count, chars[i] == "." { i += 1 }

@@ -122,7 +122,10 @@ struct SubjectPage: View {
                     HStack(spacing: 14) {
                         Tile(icon: subjectIcon(subject?["icon"] ?? ""), color: color, size: 58)
                         VStack(alignment: .leading, spacing: 4) {
-                            RowText(value: subject?["name"] ?? "Subject").font(.yexSerif(size: 28, weight: .regular)).serifTracking()
+                            let subName = subject?["name"] ?? "Subject"
+                            RowText(value: subName)
+                                .font(isRTL(subName) ? .system(size: 28, weight: .semibold) : .yexSerif(size: 28, weight: .regular))
+                                .tracking(isRTL(subName) ? 0 : -0.7)
                             Text("\(chapters.count) chapters · \(done)/\(lessons.count) lessons · \(open) open mistakes")
                                 .font(.caption).foregroundStyle(theme.muted)
                         }
@@ -331,7 +334,9 @@ struct LessonPage: View {
                         Text([subject?["name"] ?? "", chapter?["name"] ?? ""].filter { !$0.isEmpty }.joined(separator: "  ›  "))
                             .font(.caption.weight(.medium)).foregroundStyle(theme.muted).lineLimit(1)
                         TextField("Lesson name", text: $name, axis: .vertical)
-                            .font(.yexSerif(size: 28, weight: .regular)).serifTracking().focused($titleFocused).submitLabel(.done)
+                            .font(isRTL(name) ? .system(size: 28, weight: .semibold) : .yexSerif(size: 28, weight: .regular))
+                            .tracking(isRTL(name) ? 0 : -0.7)
+                            .focused($titleFocused).submitLabel(.done)
                             .onChange(of: titleFocused) { _, f in if !f { saveName() } }
                             .onSubmit { titleFocused = false }
                             .textDirection(name)

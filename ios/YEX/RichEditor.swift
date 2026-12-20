@@ -104,6 +104,7 @@ extension NSAttributedString.Key {
     static let yexQuote = NSAttributedString.Key("yexQuote")
     static let yexRule = NSAttributedString.Key("yexRule")
     static let yexHidden = NSAttributedString.Key("yexHidden")
+    static let yexDecoratedTail = NSAttributedString.Key("yexDecoratedTail")
     static let yexMath = NSAttributedString.Key("yexMath")
     /// UTF-16 offset of the `[ ]` state character of a checklist item.
     static let yexCheckbox = NSAttributedString.Key("yexCheckbox")
@@ -117,7 +118,47 @@ final class Decoration: NSObject {
 }
 
 /// Draws callout boxes, quote bars, rules, bullets, checkboxes and rendered math for the formatted editor.
-final class DecoratingLayoutManager: NSLayoutManager {
+final class DecoratingLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
+    override init() {
+        super.init()
+        delegate = self
+    }
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        delegate = self
+    }
+
+    func layoutManager(_ layoutManager: NSLayoutManager, shouldGenerateGlyphs glyphs: UnsafePointer<CGGlyph>,
+                       properties props: UnsafePointer<NSLayoutManager.GlyphProperty>, characterIndexes charIndexes: UnsafePointer<Int>,
+                       font aFont: UIFont, forGlyphRange glyphRange: NSRange) -> Int {
+        guard let storage = layoutManager.textStorage, glyphRange.length > 0 else { return 0 }
+        var changed = false
+        for i in 0..<glyphRange.length {
+            let idx = charIndexes[i]
+            if idx < storage.length, storage.attribute(.yexDecoratedTail, at: idx, effectiveRange: nil) != nil {
+                changed = true
+                break
+            }
+        }
+        guard changed else { return 0 }
+        var newProps = Array(UnsafeBufferPointer(start: props, count: glyphRange.length))
+        for i in 0..<glyphRange.length {
+            let idx = charIndexes[i]
+            if idx < storage.length, storage.attribute(.yexDecoratedTail, at: idx, effectiveRange: nil) != nil {
+                newProps[i] = .null
+            }
+        }
+        layoutManager.setGlyphs(glyphs, properties: &newProps, characterIndexes: charIndexes, font: aFont, forGlyphRange: glyphRange)
+        return glyphRange.length
+    }
+
+    func layoutManager(_ layoutManager: NSLayoutManager, shouldBreakLineByWordBeforeCharacterAt charIndex: Int) -> Bool {
+        guard let storage = layoutManager.textStorage, charIndex > 0, charIndex < storage.length else { return true }
+        if storage.attribute(.yexDecoratedTail, at: charIndex, effectiveRange: nil) != nil { return false }
+        if storage.attribute(.yexHidden, at: charIndex, effectiveRange: nil) != nil,
+           storage.attribute(.yexHidden, at: charIndex - 1, effectiveRange: nil) != nil { return false }
+        return true
+    }
     override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
         super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
         guard let storage = textStorage, storage.length > 0 else { return }
@@ -159,8 +200,7 @@ final class DecoratingLayoutManager: NSLayoutManager {
             let fragment = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
             let pos = location(forGlyphAt: glyph)
             let baseline = origin.y + fragment.minY + pos.y
-            var x = origin.x + fragment.minX + pos.x
-            if deco.rtl { x -= deco.width }
+            let x = origin.x + fragment.minX + pos.x
             let body = MarkdownStyler.baseFont()
             if let s = deco.content as? NSAttributedString {
                 let font = s.length > 0 ? s.attribute(.font, at: 0, effectiveRange: nil) as? UIFont : nil
@@ -236,14 +276,18 @@ enum MarkdownStyler {
         return out
     }
 
-    static func style(_ storage: NSMutableAttributedString, palette p: Palette, active: NSRange? = nil, formatted: Bool = false, base: UIFont = baseFont()) {
+    static func style(_ storage: NSMutableAttributedString, palette p: Palette, active: NSRange? = nil, formatted: Bool = false, base: UIFont = baseFont(), maxWidth: CGFloat = 350) {
         let ns = storage.string as NSString
         let full = NSRange(location: 0, length: ns.length)
         let para = NSMutableParagraphStyle()
-        para.baseWritingDirection = .natural
-        para.alignment = .natural
+        para.baseWritingDirection = .leftToRight
+        para.alignment = .left
         para.lineSpacing = 3
         para.paragraphSpacing = formatted ? 6 : 4
+        let paraRTL = NSMutableParagraphStyle()
+        paraRTL.setParagraphStyle(para)
+        paraRTL.baseWritingDirection = .rightToLeft
+        paraRTL.alignment = .right
         storage.setAttributes([.font: base, .foregroundColor: p.ink, .paragraphStyle: para], range: full)
         var hidden: [NSRange] = []
         func dim(_ r: NSRange) {
@@ -256,8 +300,12 @@ enum MarkdownStyler {
             guard r.length > 0 else { return }
             hidden.append(r)
             let rtl = isRTL(ns.substring(with: ns.lineRange(for: r)))
-            storage.addAttribute(.yexDecoration, value: Decoration(content, width: width, rtl: rtl), range: NSRange(location: r.location, length: 1))
-            storage.addAttribute(.kern, value: width, range: NSRange(location: NSMaxRange(r) - 1, length: 1))
+            let head = NSRange(location: r.location, length: 1)
+            storage.addAttribute(.yexDecoration, value: Decoration(content, width: width, rtl: rtl), range: head)
+            storage.addAttribute(.kern, value: width, range: head)
+            if r.length > 1 {
+                storage.addAttribute(.yexDecoratedTail, value: true, range: NSRange(location: r.location + 1, length: r.length - 1))
+            }
         }
         func addTrait(_ traits: UIFontDescriptor.SymbolicTraits, _ r: NSRange) {
             storage.enumerateAttribute(.font, in: r) { value, sub, _ in
@@ -274,6 +322,8 @@ enum MarkdownStyler {
         ns.enumerateSubstrings(in: full, options: [.byLines, .substringNotRequired]) { _, line, enclosing, _ in
             let text = ns.substring(with: line)
             let trimmed = text.trimmingCharacters(in: .whitespaces)
+            let rtl = isRTL(text)
+            if rtl { storage.addAttribute(.paragraphStyle, value: paraRTL, range: enclosing) }
             if trimmed == "$$" || (trimmed.hasPrefix("$$") && trimmed.hasSuffix("$$") && trimmed.count > 4) || inMath {
                 if trimmed == "$$" { inMath.toggle() }
                 storage.addAttributes([.font: UIFont.monospacedSystemFont(ofSize: base.pointSize * 0.92, weight: .regular),
@@ -306,7 +356,7 @@ enum MarkdownStyler {
                 }
                 if formatted {
                     let ps = NSMutableParagraphStyle()
-                    ps.setParagraphStyle(para)
+                    ps.setParagraphStyle(rtl ? paraRTL : para)
                     ps.firstLineHeadIndent = 14
                     ps.headIndent = 14
                     ps.tailIndent = -14
@@ -420,8 +470,18 @@ enum MarkdownStyler {
         math.enumerateMatches(in: storage.string, range: full) { m, _, _ in
             guard let r = m?.range else { return }
             if formatted && !caretInside(r) {
+                let currentFont = (storage.attribute(.font, at: r.location, effectiveRange: nil) as? UIFont) ?? base
+                let currentColor = (storage.attribute(.foregroundColor, at: r.location, effectiveRange: nil) as? UIColor) ?? p.ink
                 let latex = ns.substring(with: NSRange(location: r.location + 1, length: r.length - 2))
-                let shown = renderedMath(latex, size: base.pointSize, color: p.ink)
+                var fontSize = currentFont.pointSize
+                var shown = renderedMath(latex, size: fontSize, color: currentColor)
+                let ps = storage.attribute(.paragraphStyle, at: r.location, effectiveRange: nil) as? NSParagraphStyle
+                let inset = (ps?.firstLineHeadIndent ?? 0) + abs(ps?.tailIndent ?? 0)
+                let limit = max(80, maxWidth - inset - 14)
+                if shown.size().width + 2 > limit {
+                    fontSize = max(11, fontSize * (limit / (shown.size().width + 2)))
+                    shown = renderedMath(latex, size: fontSize, color: currentColor)
+                }
                 decorate(r, shown, width: ceil(shown.size().width) + 2)
                 storage.addAttribute(.yexMath, value: true, range: r)
             } else {
@@ -491,12 +551,18 @@ struct RichTextEditor: View {
 }
 
 private final class YEXTextView: UITextView {
+    var onWidthChange: ((CGFloat) -> Void)?
+    private var lastWidth: CGFloat = 0
     override var intrinsicContentSize: CGSize {
         let fit = sizeThatFits(CGSize(width: bounds.width > 0 ? bounds.width : 320, height: .greatestFiniteMagnitude))
         return CGSize(width: UIView.noIntrinsicMetric, height: fit.height)
     }
     override func layoutSubviews() {
         super.layoutSubviews()
+        if bounds.width > 0, abs(bounds.width - lastWidth) > 1 {
+            lastWidth = bounds.width
+            onWidthChange?(bounds.width)
+        }
         invalidateIntrinsicContentSize()
     }
 }
@@ -544,6 +610,7 @@ private struct RichTextView: UIViewRepresentable {
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         view.text = text
         context.coordinator.view = view
+        view.onWidthChange = { [weak c = context.coordinator] _ in c?.restyle() }
         context.coordinator.restyle()
         view.inputAccessoryView = context.coordinator.makeBar()
         if focusOnAppear { DispatchQueue.main.async { view.becomeFirstResponder() } }
@@ -600,8 +667,9 @@ private struct RichTextView: UIViewRepresentable {
             styling = true
             let sel = view.selectedRange
             view.textStorage.beginEditing()
+            let width = view.bounds.width > 0 ? view.bounds.width : 350
             MarkdownStyler.style(view.textStorage, palette: parent.palette, active: view.isFirstResponder ? sel : nil,
-                                 formatted: parent.formatted, base: parent.base)
+                                 formatted: parent.formatted, base: parent.base, maxWidth: width)
             view.textStorage.endEditing()
             view.selectedRange = sel
             view.typingAttributes = [.font: parent.base, .foregroundColor: parent.palette.ink]

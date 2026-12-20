@@ -485,8 +485,8 @@ struct StudyTimeWidgetView: View {
         case .systemMedium:
             HStack(spacing: 18) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Label("Study time", systemImage: "book.closed.fill")
-                        .font(.yexSerif(size: 15)).serifTracking(-0.3).foregroundStyle(theme.ink).labelStyle(TintedIconLabel())
+                    Text("Study stats")
+                        .font(.yexSerif(size: 15)).serifTracking(-0.3).foregroundStyle(theme.ink)
                     Spacer(minLength: 4)
                     Text(fmtMinutes(today)).font(.system(size: 30, weight: .bold)).monospacedDigit().foregroundStyle(theme.ink)
                         .lineLimit(1).minimumScaleFactor(0.6).widgetAccentable()
@@ -508,7 +508,7 @@ struct StudyTimeWidgetView: View {
         case .systemLarge:
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Study time").font(.yexSerif(size: 18)).serifTracking(-0.4).foregroundStyle(theme.ink)
+                    Text("Study stats").font(.yexSerif(size: 18)).serifTracking(-0.4).foregroundStyle(theme.ink)
                     Spacer()
                     StreakBadge(streak: streak)
                 }

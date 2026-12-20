@@ -74,11 +74,19 @@ struct ReviewSession: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close") }
                 if streak >= 2, let queue, index < queue.count {
-                    ToolbarItem(placement: .primaryAction) {
-                        Label("\(streak)", systemImage: "flame.fill").labelStyle(.titleAndIcon).font(.subheadline.weight(.semibold))
-                            .foregroundStyle(theme.tintInk("peach")).contentTransition(.numericText())
-                            .accessibilityLabel("\(streak) in a row")
+                    ToolbarItem(placement: .topBarTrailing) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "flame.fill").font(.caption.weight(.bold))
+                            Text("\(streak)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                        }
+                        .foregroundStyle(theme.tintInk("peach"))
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(theme.tint("peach").opacity(theme.dark ? 0.22 : 0.15), in: Capsule())
+                        .fixedSize()
+                        .contentTransition(.numericText())
+                        .accessibilityLabel("\(streak) in a row")
                     }
+                    .yexHideToolbarBackground()
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -291,7 +299,7 @@ struct ReviewSession: View {
     @ViewBuilder private func bottomBar(_ item: ReviewItem, _ row: Row) -> some View {
         if revealed {
             let s = suggested(item, row)
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 ForEach(grades, id: \.id) { g in
                     let d = ReviewQueue.days(reviewCount: row.data.int("review_count"), grade: g.id)
                     Button { grade(item, g.id) } label: {
@@ -301,7 +309,7 @@ struct ReviewSession: View {
                         }
                         .frame(maxWidth: .infinity).frame(height: 54)
                         .foregroundStyle(s == g.id ? Color.white : theme.tintInk(g.tint))
-                        .background(s == g.id ? theme.tintInk(g.tint) : theme.tint(g.tint).opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(s == g.id ? theme.tintInk(g.tint) : theme.tint(g.tint).opacity(0.15), in: Capsule())
                     }.buttonStyle(.plain)
                 }
             }
