@@ -195,19 +195,22 @@ enum MDParser {
             if depth <= 0 { break }
         }
         guard depth <= 0 else { return nil }
-        var joined = collected.joined(separator: "\n")
-        guard let head = joined.prefixMatch(of: /(?i)\s*<details(\s+open)?\s*>\s*/),
-              let tail = joined.range(of: "</details>", options: [.caseInsensitive, .backwards]) else { return nil }
-        let trailing = joined[tail.upperBound...].trimmingCharacters(in: .whitespaces)
-        guard trailing.isEmpty else { return nil }
-        joined = String(joined[head.range.upperBound..<tail.lowerBound])
+        guard let parts = detailsParts(collected.joined(separator: "\n")) else { return nil }
+        return (.toggle(open, parts.summary, parse(parts.body)), end)
+    }
+
+    /// `<details>` source → open flag, summary and the raw Markdown body.
+    static func detailsParts(_ src: String) -> (open: Bool, summary: String, body: String)? {
+        guard let head = src.prefixMatch(of: /(?i)\s*<details(\s+open)?\s*>\s*/),
+              let tail = src.range(of: "</details>", options: [.caseInsensitive, .backwards]) else { return nil }
+        guard src[tail.upperBound...].trimmingCharacters(in: .whitespaces).isEmpty, head.range.upperBound <= tail.lowerBound else { return nil }
+        var inner = String(src[head.range.upperBound..<tail.lowerBound])
         var summary = ""
-        if let s = joined.prefixMatch(of: /(?i)<summary>([\s\S]*?)<\/summary>/) {
+        if let s = inner.prefixMatch(of: /(?i)<summary>([\s\S]*?)<\/summary>/) {
             summary = s.1.trimmingCharacters(in: .whitespacesAndNewlines)
-            joined = String(joined[s.range.upperBound...])
+            inner = String(inner[s.range.upperBound...])
         }
-        let body = joined.trimmingCharacters(in: .newlines)
-        return (.toggle(open, summary, parse(body)), end)
+        return (head.1 != nil, summary, inner.trimmingCharacters(in: .newlines))
     }
 }
 

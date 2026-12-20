@@ -371,3 +371,60 @@ final class FlashcardTests: XCTestCase {
         XCTAssertEqual(MDParser.parse(src).count, spans.count)
     }
 }
+
+@MainActor
+final class NoteDocTests: XCTestCase {
+    private let src = "# Title\n\nPara **bold**\n- item\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n$$\nx^2\n$$\n\nAfter"
+
+    func testSegmentsGroupTextAndIsolateSpecialBlocks() {
+        let segs = NoteDoc.segments(src)
+        XCTAssertEqual(segs.map(\.kind), [.text, .table, .math, .text])
+        XCTAssertEqual(NoteDoc.text(src, segs[0].lines), "# Title\n\nPara **bold**\n- item\n")
+        XCTAssertEqual(NoteDoc.text(src, segs[3].lines), "After")
+        XCTAssertEqual(NoteDoc.segments("| a |\n| - |\n| 1 |").last, .init(kind: .text, lines: 3..<3))
+    }
+
+    func testEditingOneSegmentKeepsEveryOtherByte() {
+        let segs = NoteDoc.segments(src)
+        let edited = NoteDoc.splice(src, segs[0].lines, "# Title\n\nPara **bold** more\n- item\n")
+        XCTAssertEqual(edited, src.replacingOccurrences(of: "**bold**", with: "**bold** more"))
+        XCTAssertEqual(NoteDoc.splice(src, segs[0].lines, NoteDoc.text(src, segs[0].lines)), src)
+        XCTAssertEqual(NoteDoc.splice("| a |\n| - |", 2..<2, "New"), "| a |\n| - |\n\nNew")
+        XCTAssertEqual(NoteDoc.splice("", 1..<1, "First"), "First")
+    }
+
+    func testTableCellEditRewritesOnlyThatRow() {
+        let table = "| Factor   | Value |\n| -------- | ----- |\n| a \\| b | $x_1$ |\n| keep  |  me |"
+        let out = NoteDoc.setCell(table, row: 1, column: 1, to: "y|z")
+        let lines = out.components(separatedBy: "\n")
+        XCTAssertEqual(lines[2], "| a \\| b | y\\|z |")
+        XCTAssertEqual(MDParser.cells(lines[2]), ["a | b", "y|z"])
+        XCTAssertEqual(Array(lines[0...1]) + [lines[3]], ["| Factor   | Value |", "| -------- | ----- |", "| keep  |  me |"])
+        XCTAssertEqual(NoteDoc.setCell(table, row: 0, column: 0, to: "Factor"), table)
+    }
+
+    func testToggleMathAndCodeRoundTrip() {
+        let toggle = "<details open>\n<summary>Why?</summary>\n\nBody **b**\n</details>"
+        let p = MDParser.detailsParts(toggle)
+        XCTAssertEqual(p?.open, true); XCTAssertEqual(p?.summary, "Why?"); XCTAssertEqual(p?.body, "Body **b**")
+        XCTAssertEqual(NoteDoc.details(open: true, summary: "Why?", body: "Body **b**"), toggle)
+        XCTAssertEqual(NoteDoc.latex("$$\n\\frac{1}{R}\n$$"), "\\frac{1}{R}")
+        let c = NoteDoc.code("```swift\nlet a = 1\n```")
+        XCTAssertEqual(c.open, "```swift"); XCTAssertEqual(c.body, "let a = 1"); XCTAssertEqual(c.close, "```")
+    }
+
+    func testFormattedStylingHidesSyntaxButKeepsBytes() {
+        let source = "## Head\n- [ ] task **b** $x^2$\n> [!tip] Idea\n> body ==hi=="
+        let storage = NSTextStorage(string: source)
+        MarkdownStyler.style(storage, palette: .init(theme: Theme()), formatted: true)
+        XCTAssertEqual(storage.string, source)
+        let ns = source as NSString
+        for marker in ["## ", "- [ ] ", "**", "> [!tip] ", "=="] {
+            let r = ns.range(of: marker)
+            XCTAssertNotNil(storage.attribute(.yexHidden, at: r.location, effectiveRange: nil), marker)
+        }
+        XCTAssertNotNil(storage.attribute(.yexMath, at: ns.range(of: "$x^2$").location, effectiveRange: nil))
+        XCTAssertNil(storage.attribute(.yexHidden, at: ns.range(of: "task").location, effectiveRange: nil))
+        XCTAssertNotNil(storage.attribute(.yexCallout, at: ns.range(of: "body").location, effectiveRange: nil))
+    }
+}

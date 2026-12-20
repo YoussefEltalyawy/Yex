@@ -451,125 +451,50 @@ struct NotesTab: View {
     var lessonID: String
     var notes: String
     @Binding var editing: Bool
-    @State private var draft = ""
-    @State private var seeded = false
+    @State private var draft: String
     @State private var saved = false
-    /// Source lines of the block being edited; an empty range means a new block appended at the end.
-    @State private var active: Range<Int>?
-    @State private var activeText = ""
-    @State private var session = 0
-    @State private var zoomed: URL?
+    @State private var focusToken = 0
 
-    private var source: String { editing && seeded ? draft : notes }
-    private static func lines(_ s: String) -> [String] { s.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") }
+    init(lessonID: String, notes: String, editing: Binding<Bool>) {
+        self.lessonID = lessonID
+        self.notes = notes
+        _editing = editing
+        _draft = State(initialValue: notes)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            NoteDocumentEditor(source: $draft, placeholder: "Start your lesson notes…", focusLast: focusToken) { focused in
+                if focused && !editing { editing = true }
+            }
             if editing {
                 HStack {
-                    Text("Tap a block to edit it. Select text for formatting.").font(.caption).foregroundStyle(theme.muted)
+                    PhotoAttachButtons { path in
+                        draft += (draft.isEmpty || draft.hasSuffix("\n") ? "" : "\n") + "![](\(path))\n"
+                    }.font(.subheadline)
                     Spacer()
                     if saved { Text("Saved").font(.caption).foregroundStyle(theme.muted).transition(.opacity) }
                 }
             }
-            if !editing && notes.isEmpty {
-                Button { startEditing(at: nil) } label: {
-                    Label("Tap to start your lesson notes", systemImage: "square.and.pencil").font(.subheadline).foregroundStyle(theme.muted)
-                        .frame(maxWidth: .infinity, minHeight: 120)
-                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(theme.ink.opacity(0.1), style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
-                }.buttonStyle(.plain)
-            } else {
-                blocks
-            }
-            if editing {
-                PhotoAttachButtons { path in
-                    active = nil
-                    draft += (draft.isEmpty || draft.hasSuffix("\n") ? "" : "\n") + "![](\(path))\n"
-                }.font(.subheadline)
-            } else if !notes.isEmpty {
-                Button("Edit notes", systemImage: "square.and.pencil") { startEditing(at: nil) }.font(.subheadline).yexButton()
-            }
         }
-        .fullScreenCover(item: $zoomed) { url in ZoomImage(url: url) }
         .task(id: draft) {
-            guard editing, seeded, draft != notes else { return }
+            guard draft != notes else { return }
             try? await Task.sleep(for: .milliseconds(900))
             persist()
         }
-        .onAppear { if editing && !seeded { startEditing(at: nil) } }
+        .onAppear { if editing { focusToken += 1 } }
+        .onChange(of: notes) { _, new in if !editing && new != draft { draft = new } }
         .onChange(of: editing) { _, now in
-            if now { if !seeded { startEditing(at: nil) } } else { persist(); seeded = false; active = nil }
-        }
-        .onDisappear { if editing { persist() } }
-    }
-
-    @ViewBuilder private var blocks: some View {
-        let all = Self.lines(source)
-        let cut = active.map { min($0.lowerBound, all.count)..<min($0.upperBound, all.count) } ?? all.count..<all.count
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(MDParser.spans(all, in: 0..<cut.lowerBound), id: \.lines.lowerBound) { span in row(span) }
-            if active != nil {
-                RichTextEditor(text: $activeText, placeholder: "Write…", minHeight: 28, focusOnAppear: true)
-                    .id(session)
-                    .padding(.horizontal, -5)
-                    .onChange(of: activeText) { _, new in splice(new) }
-            }
-            ForEach(MDParser.spans(all, in: cut.upperBound..<all.count), id: \.lines.lowerBound) { span in row(span) }
-            if editing {
-                Color.clear.frame(height: 120).contentShape(Rectangle())
-                    .onTapGesture { if active?.isEmpty != true { activate(nil) } }
-                    .accessibilityLabel("Add a block")
-                    .accessibilityAddTraits(.isButton)
+            if !now {
+                persist()
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             }
         }
-    }
-
-    private func row(_ span: MDParser.Span) -> some View {
-        MDBlockView(block: span.block, zoomed: $zoomed)
-            .contentShape(Rectangle())
-            .onTapGesture { startEditing(at: span.lines) }
-    }
-
-    /// The draft is only saved after it has been seeded from the stored notes, so entering edit mode can never blank them.
-    private func startEditing(at range: Range<Int>?) {
-        if !(editing && seeded) { draft = notes; seeded = true; editing = true }
-        activate(range)
-    }
-
-    private func activate(_ range: Range<Int>?) {
-        let all = Self.lines(draft)
-        let r = range ?? all.count..<all.count
-        active = r
-        activeText = r.isEmpty ? "" : all[r.clamped(to: 0..<all.count)].joined(separator: "\n")
-        session += 1
-    }
-
-    private func splice(_ text: String) {
-        guard let r = active else { return }
-        var all = Self.lines(draft)
-        let new = Self.lines(text)
-        if r.isEmpty {
-            guard !text.isEmpty else { return }
-            if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                all = []
-            } else {
-                while all.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { all.removeLast() }
-                all.append("")
-            }
-            let start = all.count
-            all += new
-            active = start..<(start + new.count)
-        } else {
-            let r = r.clamped(to: 0..<all.count)
-            guard all[r] != new[...] else { return }
-            all.replaceSubrange(r, with: new)
-            active = r.lowerBound..<(r.lowerBound + new.count)
-        }
-        draft = all.joined(separator: "\n")
+        .onDisappear { persist() }
     }
 
     private func persist() {
-        guard seeded, draft != notes else { return }
+        guard draft != notes else { return }
         if model.save("lesson", lessonID, ["notes": .text(draft)]) {
             withAnimation { saved = true }
             Task { try? await Task.sleep(for: .seconds(2)); withAnimation { saved = false } }

@@ -6,8 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### iOS companion 1.4.1 (build 11)
-- Changed: lesson notes stay rendered while editing. Tapping a block (paragraph, callout, table, math…) opens only that block's Markdown source; everything else keeps its formatting. "Edit notes" and the empty space below the note add a new block at the end.
+### iOS companion 1.4.2 (build 12)
+- Changed: lesson notes are edited in place, like desktop and Craft. Markdown syntax is never shown: bold, highlights, colours, headings, bullets, checklists, callouts, links and inline math stay formatted while you type. Tapping a checkbox ticks it; tapping inline math reveals its LaTeX.
+- Changed: table cells are edited inside the table (plus "Row" to add one), display math opens a LaTeX field with a live preview, toggles have an editable title and body, and images can be removed from their context menu. Only the edited lines are rewritten.
+- Changed: Return continues bullets, numbered lists, checklists and callouts; Return on an empty item or Backspace at its start turns it back into a paragraph.
 - Fixed: fast typing in the notes editor could move the cursor back and drop characters.
 
 ### iOS companion 1.4.0 (build 10)
