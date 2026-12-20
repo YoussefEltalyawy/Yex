@@ -42,6 +42,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   ref,
 ) {
   const iconSize = size === "lg" ? 18 : size === "xs" ? 14 : 16;
+  // cn() doesn't dedupe utilities: a caller's own radius must replace the size radius, or CSS order decides the shape.
+  const sizeCls = /(^|\s)rounded-/.test(className ?? "") ? sizes[size].replace(/(^|\s)rounded-\S+/g, "") : sizes[size];
   return (
     <button
       ref={ref}
@@ -49,7 +51,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       className={cn(
         "inline-flex select-none items-center justify-center whitespace-nowrap font-medium transition-[background-color,color,opacity,box-shadow,transform] duration-150 ease-out disabled:pointer-events-none disabled:opacity-40",
         variants[variant],
-        sizes[size],
+        sizeCls,
         className,
       )}
       {...rest}

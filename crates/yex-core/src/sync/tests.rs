@@ -567,3 +567,37 @@ fn push_payload_is_actually_encrypted() {
     // wrong key cannot decrypt it
     assert!(decrypt_envelope(&generate_key_b64(), "task", &row.id, &row.payload_b64).is_err());
 }
+
+#[test]
+fn focus_channel_settings_are_never_synced() {
+    let c = setup();
+    c.execute("DELETE FROM sync_dirty", []).unwrap();
+    crud::set_setting(&c, "focus.state", &json!({"status": "running"})).unwrap();
+    crud::set_setting(&c, "focus.command", &json!({"id": "x"})).unwrap();
+    assert!(dirty_rows(&c).is_empty());
+    crud::set_setting(&c, "countdown.date", &json!("2027-06-01")).unwrap();
+    assert_eq!(dirty_rows(&c), vec![("kv".into(), "countdown.date".into())]);
+    // Initial seed / re-sync skips them too.
+    reset_cursor(&c).unwrap();
+    assert!(!dirty_rows(&c).iter().any(|(e, id)| e == "kv" && id.starts_with("focus.")));
+}
+
+#[test]
+fn local_attachments_pending_uses_names_and_sizes() {
+    let c = setup();
+    let dir = std::env::temp_dir().join(format!("yex-sync-pending-{}", crud::new_id()));
+    assert!(!local_attachments_pending(&c, &dir).unwrap()); // no folder
+    let att = dir.join("attachments");
+    std::fs::create_dir_all(&att).unwrap();
+    std::fs::write(att.join("a.png"), b"12345").unwrap();
+    assert!(local_attachments_pending(&c, &dir).unwrap());
+    mark_attachment_synced(&c, "a.png", &sha256_hex(b"12345"), 5).unwrap();
+    assert!(!local_attachments_pending(&c, &dir).unwrap());
+    std::fs::write(att.join("b.png"), b"x").unwrap();
+    assert!(local_attachments_pending(&c, &dir).unwrap());
+    std::fs::remove_dir_all(&dir).ok();
+
+    assert_eq!(seen_att_seq(&c).unwrap(), None);
+    set_seen_att_seq(&c, Some(7)).unwrap();
+    assert_eq!(seen_att_seq(&c).unwrap(), Some(7));
+}

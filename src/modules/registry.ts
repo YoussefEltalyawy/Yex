@@ -44,7 +44,8 @@ const study: ModuleDef = {
   nav: [{ label: "Review", icon: BrainIcon, route: "review", tint: "mint", order: 4, shortcut: "Ctrl+5" }],
   commands: [
     { id: "study.log", label: "Log a mistake", group: "Create", icon: BrainIcon, hint: "Ctrl+Shift+M", keywords: "wrong question error", run: () => useApp.setState({ mistakeDialog: { lessonId: useApp.getState().route.name === "lesson" ? useApp.getState().route.params.id : undefined } }) },
-    { id: "study.review", label: "Review due mistakes", group: "Study", icon: BrainIcon, run: () => navigate("review") },
+    { id: "study.review", label: "Review due mistakes", group: "Study", icon: BrainIcon, run: () => navigate("review", { source: "mistakes" }) },
+    { id: "study.review-home", label: "Open review home", group: "Study", icon: BrainIcon, run: () => navigate("review") },
   ],
 };
 

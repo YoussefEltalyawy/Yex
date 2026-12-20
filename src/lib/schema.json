@@ -256,7 +256,7 @@
         "name": "notes",
         "kind": "long_text",
         "required": false,
-        "doc": "Lesson notes as rich Markdown (supports callouts `> [!sky|mint|butter|peach|lilac|rose|sand|teal]`, toggles `<details open><summary>...</summary>...</details>`, highlights `==text==` or `<mark data-tint=\"...|#rrggbb\">`, text colors `<span data-color=\"...|#rrggbb\">`, `<u>underline</u>`, `<sub>sub</sub>`, `<sup>sup</sup>`, inline/display math `$...$` / `$$...$$`, chemistry equations `\\ce{...}`, checklists `- [ ]`, and tables)"
+        "doc": "Lesson notes as rich Markdown (supports callout blocks — a `> [!tint] Optional title` line then `> `-prefixed body lines, tint sky|mint|butter|peach|lilac|rose|sand|teal; never use `[!...]` inline —, toggles `<details open><summary>...</summary>...</details>`, highlights `==text==` or `<mark data-tint=\"...|#rrggbb\">`, text colors `<span data-color=\"...|#rrggbb\">`, `<u>underline</u>`, `<sub>sub</sub>`, `<sup>sup</sup>`, inline/display math `$...$` / `$$...$$`, chemistry equations `\\ce{...}`, checklists `- [ ]`, and tables)"
       },
       {
         "name": "notes_updated_at",

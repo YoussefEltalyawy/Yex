@@ -2,7 +2,7 @@ import { CaretLeftIcon, CaretRightIcon, CheckIcon } from "@phosphor-icons/react"
 import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { addDays, parseDate, toDateStr, today as todayStr, weekStart } from "@/lib/dates";
-import { cn } from "@/lib/utils";
+import { cn, pageZoom } from "@/lib/utils";
 import { play } from "@/lib/sound";
 import { Icon, type IconType } from "./core";
 
@@ -54,8 +54,10 @@ export function Popover({ open, onClose, anchor, children, align = "start", side
     if (!el) return;
     const a = point ? new DOMRect(point.x, point.y, 0, 0) : anchor.current?.getBoundingClientRect();
     if (!a) return;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
+    // Work in on-screen px (rects, clientX, innerWidth), then convert to zoomed CSS px for top/left.
+    const z = pageZoom();
+    const w = el.offsetWidth * z;
+    const h = el.offsetHeight * z;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     let top: number;
@@ -70,7 +72,7 @@ export function Popover({ open, onClose, anchor, children, align = "start", side
       if (side === "top" && top < 8) top = a.bottom + offset;
       left = align === "start" ? a.left : align === "end" ? a.right - w : a.left + a.width / 2 - w / 2;
     }
-    setPos({ top: Math.max(8, Math.min(top, vh - h - 8)), left: Math.max(8, Math.min(left, vw - w - 8)) });
+    setPos({ top: Math.max(8, Math.min(top, vh - h - 8)) / z, left: Math.max(8, Math.min(left, vw - w - 8)) / z });
   }, [anchor, align, side, offset, point]);
 
   useLayoutEffect(() => {
@@ -110,7 +112,7 @@ export function Popover({ open, onClose, anchor, children, align = "start", side
   return createPortal(
     <div
       ref={ref}
-      className={cn("anim-pop fixed z-50 rounded-xl bg-surface p-1 shadow-pop", !pos && "invisible", className)}
+      className={cn("anim-pop fixed z-50 max-h-[calc(100%-16px)] max-w-[calc(100%-16px)] overflow-auto rounded-xl bg-surface p-1 shadow-pop", !pos && "invisible", className)}
       style={pos ?? { top: 0, left: 0 }}
     >
       {children}
@@ -279,7 +281,7 @@ export function Dialog({ open, onClose, children, className, title }: { open: bo
   }, [open, onClose]);
   if (!open) return null;
   return createPortal(
-    <div className="anim-fade fixed inset-0 z-40 flex items-start justify-center bg-black/25 pt-[12vh] backdrop-blur-[2px] dark:bg-black/50" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="anim-fade fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/25 px-4 pb-8 pt-[min(12vh,96px)] backdrop-blur-[2px] dark:bg-black/50" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={cn("anim-pop w-[520px] max-w-[calc(100vw-32px)] rounded-2xl bg-surface shadow-pop", className)} role="dialog">
         {title && <div className="px-5 pt-4 font-display font-semibold text-lg">{title}</div>}
         {children}

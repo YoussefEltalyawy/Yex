@@ -4,7 +4,7 @@ use futures_util::{SinkExt, StreamExt};
 use serde::Serialize;
 use serde_json::Value;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 use tauri::Emitter;
@@ -44,7 +44,20 @@ pub struct SyncHandle {
     pub run_lock: Arc<Mutex<()>>,
     pub syncing: Arc<AtomicBool>,
     pub ws_connected: Arc<AtomicBool>,
+    /// ms timestamp of the last local edit wake (debounce bursts like typing).
+    pub last_local_wake: Arc<AtomicU64>,
 }
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+/// Quiet period after the last local edit before pushing, and the longest an edit may wait.
+const LOCAL_DEBOUNCE: Duration = Duration::from_millis(1500);
+const LOCAL_MAX_WAIT: Duration = Duration::from_secs(8);
+/// Safety-net poll: realtime WebSocket covers remote changes while connected.
+const POLL_CONNECTED: Duration = Duration::from_secs(300);
+const POLL_OFFLINE: Duration = Duration::from_secs(30);
 
 impl Default for SyncHandle {
     fn default() -> Self {
@@ -53,13 +66,25 @@ impl Default for SyncHandle {
             run_lock: Arc::new(Mutex::new(())),
             syncing: Arc::new(AtomicBool::new(false)),
             ws_connected: Arc::new(AtomicBool::new(false)),
+            last_local_wake: Arc::new(AtomicU64::new(0)),
         }
     }
 }
 
 impl SyncHandle {
-    /// Wake the background thread so pending edits sync immediately.
+    /// A local edit happened: sync soon, coalescing bursts (typing, bulk edits) into one push.
     pub fn wake(&self) {
+        self.last_local_wake.store(now_ms(), Ordering::Relaxed);
+        self.notify();
+    }
+
+    /// Sync right away (remote change announced over the WebSocket, settings changed).
+    pub fn wake_now(&self) {
+        self.last_local_wake.store(0, Ordering::Relaxed);
+        self.notify();
+    }
+
+    fn notify(&self) {
         let (lock, cvar) = &*self.trigger;
         if let Ok(mut pending) = lock.lock() {
             *pending = true;
@@ -164,6 +189,7 @@ fn run_sync_inner() -> std::result::Result<(usize, usize), String> {
         .map_err(|e| http_error("http client", e))?;
 
     let mut total_applied = 0usize;
+    let mut att_seq: Option<i64> = None;
     // Rows: push what's dirty, pull what's new — repeat until both quiesce.
     for _ in 0..100 {
         let push = sync::collect_push_batch(&conn, &cfg.e2e_key, 200).map_err(|e| e.to_string())?;
@@ -198,6 +224,7 @@ fn run_sync_inner() -> std::result::Result<(usize, usize), String> {
             let stats = sync::apply_remote_batch(&conn, &cfg.e2e_key, &resp.pull).map_err(|e| e.to_string())?;
             total_applied += stats.applied;
         }
+        att_seq = resp.att_seq;
         cfg.last_pull_seq = resp.next_seq;
         sync::set_status(&conn, cfg.last_pull_seq, None, None).map_err(|e| e.to_string())?;
         if !resp.has_more && sync::dirty_count(&conn).map_err(|e| e.to_string())? == 0 {
@@ -205,8 +232,18 @@ fn run_sync_inner() -> std::result::Result<(usize, usize), String> {
         }
     }
 
-    // Attachments
-    let downloaded = sync_attachments(&conn, &client, &cfg, &base)?;
+    // Attachments: only list/compare when the relay's list changed or we have new local files.
+    let data_dir = db::default_db_path().parent().map(PathBuf::from).unwrap_or_default();
+    let seen = sync::seen_att_seq(&conn).map_err(|e| e.to_string())?;
+    let local_pending = sync::local_attachments_pending(&conn, &data_dir).map_err(|e| e.to_string())?;
+    let mut downloaded = 0usize;
+    if att_seq.is_none() || att_seq != seen || local_pending {
+        let (n, complete) = sync_attachments(&conn, &client, &cfg, &base)?;
+        downloaded = n;
+        if complete {
+            sync::set_seen_att_seq(&conn, att_seq).map_err(|e| e.to_string())?;
+        }
+    }
 
     sync::set_status(&conn, cfg.last_pull_seq, Some(&crud::now_iso()), None).map_err(|e| e.to_string())?;
     Ok((total_applied, downloaded))
@@ -217,7 +254,7 @@ fn sync_attachments(
     client: &reqwest::blocking::Client,
     cfg: &SyncConfig,
     base: &str,
-) -> std::result::Result<usize, String> {
+) -> std::result::Result<(usize, bool), String> {
     let resp = client
         .get(format!("{base}/attachments"))
         .header("Authorization", format!("Bearer {}", cfg.auth_token))
@@ -277,6 +314,7 @@ fn sync_attachments(
 
     // Download remote files we don't have locally in this exact version.
     let mut downloaded = 0usize;
+    let mut complete = true;
     for rem in &list.files {
         if !sync::is_valid_attachment_name(&rem.name) {
             continue;
@@ -300,7 +338,8 @@ fn sync_attachments(
             chunks.push(r.bytes().map_err(|e| http_error("chunk read failed", e))?.to_vec());
         }
         if failed {
-            continue; // incomplete upload on the relay — skip, don't fail the cycle
+            complete = false; // incomplete upload on the relay — retry next cycle, don't fail this one
+            continue;
         }
         let plain = sync::decrypt_attachment_chunks(&cfg.e2e_key, &rem.name, &chunks, &rem.sha256)
             .map_err(|e| format!("decrypt {}: {e}", rem.name))?;
@@ -313,7 +352,7 @@ fn sync_attachments(
             .map_err(|e| e.to_string())?;
         downloaded += 1;
     }
-    Ok(downloaded)
+    Ok((downloaded, complete))
 }
 
 fn ws_url_for(relay_url: &str, device_id: &str) -> Option<String> {
@@ -371,7 +410,7 @@ async fn run_ws_loop(handle: SyncHandle) {
             handle.ws_connected.store(true, Ordering::Relaxed);
             backoff_secs = 1;
             if dropped {
-                handle.wake();
+                handle.wake_now();
             }
             let mut ping = tokio::time::interval(Duration::from_secs(30));
             ping.tick().await;
@@ -380,7 +419,7 @@ async fn run_ws_loop(handle: SyncHandle) {
                     msg = ws.next() => match msg {
                         Some(Ok(Message::Text(txt))) => {
                             if is_wake_payload(txt.as_str()) {
-                                handle.wake();
+                                handle.wake_now();
                             }
                         }
                         Some(Ok(Message::Ping(p))) => {
@@ -410,7 +449,7 @@ async fn run_ws_loop(handle: SyncHandle) {
     }
 }
 
-/// Background sync: WebSocket wake-up for <1s pulls + fallback poll (60s connected, 10s offline).
+/// Background sync: WebSocket wake-up for <1s pulls, debounced pushes, fallback poll (5 min connected, 30s offline).
 pub fn spawn(app: tauri::AppHandle, handle: SyncHandle) {
     let ws_handle = handle.clone();
     tauri::async_runtime::spawn(run_ws_loop(ws_handle));
@@ -419,11 +458,7 @@ pub fn spawn(app: tauri::AppHandle, handle: SyncHandle) {
         {
             let (lock, cvar) = &*handle.trigger;
             let mut pending = lock.lock().unwrap_or_else(|e| e.into_inner());
-            let wait = if handle.ws_connected.load(Ordering::Relaxed) {
-                Duration::from_secs(60)
-            } else {
-                Duration::from_secs(10)
-            };
+            let wait = if handle.ws_connected.load(Ordering::Relaxed) { POLL_CONNECTED } else { POLL_OFFLINE };
             // Drain one wait cycle; a wake() sets pending=true and notifies.
             let (p, _timeout) = cvar
                 .wait_timeout(pending, wait)
@@ -431,6 +466,17 @@ pub fn spawn(app: tauri::AppHandle, handle: SyncHandle) {
             pending = p;
             *pending = false;
         }
+        // Debounce local edits: wait for a quiet moment (bounded) so a typing burst becomes one push.
+        let started = now_ms();
+        loop {
+            let last = handle.last_local_wake.load(Ordering::Relaxed);
+            let quiet = now_ms().saturating_sub(last);
+            if last == 0 || quiet >= LOCAL_DEBOUNCE.as_millis() as u64 || now_ms() - started >= LOCAL_MAX_WAIT.as_millis() as u64 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        handle.last_local_wake.store(0, Ordering::Relaxed);
         let Ok(conn) = db::open(&db::default_db_path()) else { continue };
         let Ok(cfg) = sync::get_config(&conn) else { continue };
         drop(conn);

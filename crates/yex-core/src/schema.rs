@@ -197,7 +197,7 @@ pub static ENTITIES: &[Entity] = &[
             text("name", "Lesson name").req(),
             real("position", "Sort order within the chapter").def("0"),
             text("status", "Study progress").opts(PROGRESS).def("\"not_started\""),
-            long("notes", "Lesson notes as rich Markdown (supports callouts `> [!sky|mint|butter|peach|lilac|rose|sand|teal]`, toggles `<details open><summary>...</summary>...</details>`, highlights `==text==` or `<mark data-tint=\"...|#rrggbb\">`, text colors `<span data-color=\"...|#rrggbb\">`, `<u>underline</u>`, `<sub>sub</sub>`, `<sup>sup</sup>`, inline/display math `$...$` / `$$...$$`, chemistry equations `\\ce{...}`, checklists `- [ ]`, and tables)"),
+            long("notes", "Lesson notes as rich Markdown (supports callout blocks — a `> [!tint] Optional title` line then `> `-prefixed body lines, tint sky|mint|butter|peach|lilac|rose|sand|teal; never use `[!...]` inline —, toggles `<details open><summary>...</summary>...</details>`, highlights `==text==` or `<mark data-tint=\"...|#rrggbb\">`, text colors `<span data-color=\"...|#rrggbb\">`, `<u>underline</u>`, `<sub>sub</sub>`, `<sup>sup</sup>`, inline/display math `$...$` / `$$...$$`, chemistry equations `\\ce{...}`, checklists `- [ ]`, and tables)"),
             datetime("notes_updated_at", "Last time the notes were edited"),
         ],
         inherit: &[inh("subject_id", "chapter_id", "subject_id")],

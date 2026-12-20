@@ -6,9 +6,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-20
+
 ### Added
 
 - Public-release documentation, license, privacy and security policies, contribution guidelines, issue templates, and repository showcase media.
+- Review home: due totals plus decks per subject and lesson; pick what to study (review due, study all, flashcards only, a single lesson) instead of being dropped straight into a session.
+- Consistent versioning: `package.json` is the source of truth; `npm run version:bump -- patch|minor|major|X.Y.Z` mirrors it into Cargo, lockfiles, Tauri and the relay, and `app:build` fails on drift.
+
+### Changed
+
+- Highlights look like a real highlighter (uneven chisel-tip ends, ink pooling, per-line ends when wrapped).
+- Callouts accept `> [!tip] Title` on the same line, Obsidian `[!note]-` fold markers and more types; MCP instructions spell out highlight/color/callout syntax so agents stop writing stray `[!...]`.
+- Sync is far cheaper on the Cloudflare free tier: local edits are debounced, the attachment list is fetched only when it changed (`att_seq`), fallback polling is 5 min with realtime (30 s without), and focus-timer channel settings are no longer synced.
+
+### Fixed
+
+- Journal (and any page with the rich editor) could blank the whole app when the slash menu touched the editor before it was mounted.
+- Desktop sync loop: the DB watcher re-triggered sync after every run (~25k relay calls/day while idle).
+- Read-only views (Journey, flashcards, mistakes) render callouts, toggles, tinted highlights, text colors and underline instead of raw tags.
+- Popovers, menus, the slash menu and the selection toolbar stay on screen at any app zoom; tall dialogs scroll instead of being clipped.
+- Focus controls no longer flip between pill and rounded-rectangle shapes.
+
+## [0.2.1] - 2026-12-19
+
+### Added
+
+- Flashcards (basic, cloze, MCQ, true/false) with spaced review.
+- Rich notes editor: callouts, toggles, highlights, text colors, math, tables, slash menu and block handles.
+
+### Changed
+
+- Phosphor UI icons, new synthesized sound kit, journal week strip, calmer Vision page.
 
 ## [0.1.0] - 2026-12-17
 
@@ -29,5 +58,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SwiftUI iPhone companion app with widgets, notifications, stats, RTL support, and sync.
 - Light and dark themes, interface zoom, color palettes, Mica/Acrylic/solid window materials, and Arabic-aware Markdown rendering.
 
-[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.2.1...v0.3.0
+[0.2.1]: https://github.com/YoussefEltalyawy/Yex/compare/v0.1.0...v0.2.1
 [0.1.0]: https://github.com/YoussefEltalyawy/Yex/releases/tag/v0.1.0

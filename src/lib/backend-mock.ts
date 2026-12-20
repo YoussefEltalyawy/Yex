@@ -1,3 +1,4 @@
+import pkg from "../../package.json";
 /**
  * In-browser implementation of the Backend that mirrors yex-core semantics
  * (defaults, validation, inherit, cascade, hooks) using the generated schema.
@@ -350,7 +351,7 @@ export function createMockBackend(): Backend {
         r.readAsDataURL(new Blob([bytes as BlobPart], { type: ext === "svg" ? "image/svg+xml" : `image/${ext}` }));
       }),
     fileUrl: (rel) => rel,
-    appInfo: async () => ({ version: "0.2.1-web", data_dir: "(browser storage)", db_path: "(browser storage)", mcp_path: null, mcp_expected_path: "C:\\Program Files\\YEX\\yex-mcp.exe" }),
+    appInfo: async () => ({ version: `${pkg.version}-web`, data_dir: "(browser storage)", db_path: "(browser storage)", mcp_path: null, mcp_expected_path: "C:\\Program Files\\YEX\\yex-mcp.exe" }),
     onExternalChange(cb) {
       const handler = () => {
         try {

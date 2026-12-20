@@ -160,7 +160,7 @@ fn sync_configure(
         sync::save_config(c, &cfg)
     })?;
     if enabled {
-        handle.wake();
+        handle.wake_now();
     }
     with(&state, |c| sync_worker::status_of(c, &handle))
 }
@@ -211,7 +211,7 @@ async fn sync_test_relay(relay_url: String) -> std::result::Result<Value, String
 #[tauri::command]
 fn sync_reset_cursor(state: State<Db>, handle: State<SyncHandle>) -> Result<SyncStatus> {
     with(&state, sync::reset_cursor)?;
-    handle.wake();
+    handle.wake_now();
     with(&state, |c| sync_worker::status_of(c, &handle))
 }
 
@@ -239,8 +239,16 @@ fn spawn_db_watcher(app: tauri::AppHandle, handle: SyncHandle) {
             if let Ok(v) = db::data_version(&conn) {
                 if v != last {
                     last = v;
-                    handle.wake();
-                    let _ = app.emit("db-changed", ());
+                    // The sync worker's own bookkeeping commits (cursor, last_sync_at) also bump data_version.
+                    // Reacting to those re-woke sync after every run — an endless request loop. Only real
+                    // outbound edits (e.g. from the MCP server) need a sync; the UI refresh is still cheap.
+                    let dirty = yex_core::sync::dirty_count(&conn).unwrap_or(0) > 0;
+                    if dirty {
+                        handle.wake();
+                    }
+                    if dirty || !handle.syncing.load(std::sync::atomic::Ordering::Relaxed) {
+                        let _ = app.emit("db-changed", ());
+                    }
                 }
             }
         }

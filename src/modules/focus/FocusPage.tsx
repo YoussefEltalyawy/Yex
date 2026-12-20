@@ -571,7 +571,7 @@ export default function FocusPage(_: PageProps) {
           <button
             onClick={timer.toggle}
             className={cn(
-              "flex h-12 min-w-[160px] items-center justify-center gap-2 rounded-full px-6 text-md font-semibold transition-all duration-200 hover:scale-[1.03] active:scale-95",
+              "flex h-12 min-w-[160px] items-center justify-center gap-2 rounded-full px-6 text-md font-semibold transition-[transform,background-color,box-shadow] duration-200 hover:scale-[1.03] active:scale-95",
               dark ? "bg-white text-black shadow-[0_8px_30px_rgb(0_0_0/0.35)]" : "bg-fg text-canvas shadow-[0_6px_20px_-6px_rgb(0_0_0/0.4)]",
             )}
           >

@@ -4,6 +4,7 @@ import { execSync } from "node:child_process";
 import { copyFileSync, mkdirSync } from "node:fs";
 
 const run = (cmd) => execSync(cmd, { stdio: "inherit" });
+run("node scripts/version.mjs --check");
 const triple = execSync("rustc -vV").toString().match(/host: (\S+)/)[1];
 run("cargo build --release -p yex-mcp");
 mkdirSync("src-tauri/binaries", { recursive: true });

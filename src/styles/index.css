@@ -536,15 +536,43 @@ button {
 .prose-yex img { max-width: 100%; border-radius: 10px; box-shadow: 0 0 0 1px rgb(var(--fg-rgb) / 0.08); }
 .prose-yex img.ProseMirror-selectednode { outline: 2px solid var(--accent); }
 .prose-yex mark,
-.prose-yex .yex-mark { background: color-mix(in srgb, var(--butter) 52%, transparent); color: inherit; border-radius: 4px; padding: 0.04em 0.2em; }
-.prose-yex .yex-mark-butter { background: color-mix(in srgb, var(--butter) 52%, transparent); }
-.prose-yex .yex-mark-mint { background: color-mix(in srgb, var(--mint) 28%, transparent); }
-.prose-yex .yex-mark-sky { background: color-mix(in srgb, var(--sky) 24%, transparent); }
-.prose-yex .yex-mark-peach { background: color-mix(in srgb, var(--peach) 30%, transparent); }
-.prose-yex .yex-mark-lilac { background: color-mix(in srgb, var(--lilac) 24%, transparent); }
-.prose-yex .yex-mark-rose { background: color-mix(in srgb, var(--rose) 24%, transparent); }
-.prose-yex .yex-mark-teal { background: color-mix(in srgb, var(--teal) 24%, transparent); }
-.prose-yex .yex-mark-sand { background: color-mix(in srgb, var(--sand) 24%, transparent); }
+/* Real-highlighter marks: uneven chisel-tip ends, ink that pools at the start/end of the stroke, each wrapped line gets its own ends. */
+.prose-yex .yex-mark {
+  --mark: var(--butter);
+  --mark-k: 1;
+  color: inherit;
+  margin: 0 -0.22em;
+  padding: 0.08em 0.3em 0.02em;
+  border-radius: 0.75em 0.22em 0.65em 0.28em / 0.4em 0.65em 0.32em 0.6em;
+  background-color: transparent;
+  background-image:
+    linear-gradient(176deg, transparent 0 8%, color-mix(in srgb, var(--mark) calc(10% * var(--mark-k)), transparent) 9% 88%, transparent 90%),
+    linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--mark) calc(20% * var(--mark-k)), transparent) 0%,
+      color-mix(in srgb, var(--mark) calc(64% * var(--mark-k)), transparent) 2.5%,
+      color-mix(in srgb, var(--mark) calc(46% * var(--mark-k)), transparent) 30%,
+      color-mix(in srgb, var(--mark) calc(54% * var(--mark-k)), transparent) 70%,
+      color-mix(in srgb, var(--mark) calc(66% * var(--mark-k)), transparent) 97%,
+      color-mix(in srgb, var(--mark) calc(24% * var(--mark-k)), transparent) 100%
+    );
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.prose-yex .yex-mark-butter { --mark: var(--butter); --mark-k: 1; }
+.prose-yex .yex-mark-mint { --mark: var(--mint); --mark-k: 0.62; }
+.prose-yex .yex-mark-sky { --mark: var(--sky); --mark-k: 0.55; }
+.prose-yex .yex-mark-peach { --mark: var(--peach); --mark-k: 0.66; }
+.prose-yex .yex-mark-lilac { --mark: var(--lilac); --mark-k: 0.55; }
+.prose-yex .yex-mark-rose { --mark: var(--rose); --mark-k: 0.55; }
+.prose-yex .yex-mark-teal { --mark: var(--teal); --mark-k: 0.55; }
+.prose-yex .yex-mark-sand { --mark: var(--sand); --mark-k: 0.6; }
+.dark .prose-yex .yex-mark { --mark-k: 0.72; }
+.dark .prose-yex .yex-mark-butter { --mark-k: 0.8; }
+
+/* Read-only toggles (editor uses its own node view). */
+.prose-yex .yex-details > summary { cursor: pointer; font-weight: 600; }
+.prose-yex .yex-details > :not(summary) { padding-inline-start: 1.4em; margin-top: 0.4em; }
 
 .prose-yex .yex-color-muted { color: rgb(var(--fg-rgb) / 0.52); }
 .prose-yex .yex-color-sky { color: var(--sky-ink); }

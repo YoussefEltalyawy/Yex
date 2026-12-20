@@ -171,6 +171,21 @@ pub fn save_config(conn: &Connection, cfg: &SyncConfig) -> Result<()> {
     Ok(())
 }
 
+/// Last relay attachment-list version this device fully processed.
+pub fn seen_att_seq(conn: &Connection) -> Result<Option<i64>> {
+    Ok(sync_config_get(conn, "seen_att_seq")?.and_then(|v| v.parse().ok()))
+}
+
+pub fn set_seen_att_seq(conn: &Connection, v: Option<i64>) -> Result<()> {
+    match v {
+        Some(v) => sync_config_set(conn, "seen_att_seq", &v.to_string()),
+        None => {
+            conn.execute("DELETE FROM sync_config WHERE key = 'seen_att_seq'", [])?;
+            Ok(())
+        }
+    }
+}
+
 pub fn set_status(
     conn: &Connection,
     last_pull_seq: i64,
@@ -194,8 +209,18 @@ pub fn set_status(
 // Dirty tracking
 // ---------------------------------------------------------------------------
 
+/// Settings that only make sense on this machine (live focus timer channel for MCP); never synced.
+pub const LOCAL_ONLY_SETTINGS: &[&str] = &["focus.state", "focus.command"];
+
+fn is_local_only(entity: &str, id: &str) -> bool {
+    entity == "kv" && LOCAL_ONLY_SETTINGS.contains(&id)
+}
+
 /// Mark a row as needing to be pushed. Called automatically from crud writes.
 pub fn mark_dirty(conn: &Connection, entity: &str, id: &str, updated_at: &str) -> Result<()> {
+    if is_local_only(entity, id) {
+        return Ok(());
+    }
     conn.execute(
         "INSERT INTO sync_dirty (entity, id, updated_at) VALUES (?1, ?2, ?3)
          ON CONFLICT(entity, id) DO UPDATE SET
@@ -221,7 +246,7 @@ fn enqueue_all(conn: &Connection) -> Result<()> {
     }
     conn.execute(
         "INSERT INTO sync_dirty (entity, id, updated_at)
-         SELECT 'kv', key, updated_at FROM kv WHERE 1=1
+         SELECT 'kv', key, updated_at FROM kv WHERE key NOT IN ('focus.state', 'focus.command')
          ON CONFLICT(entity, id) DO UPDATE SET
            updated_at = MAX(sync_dirty.updated_at, excluded.updated_at)",
         [],
@@ -244,6 +269,7 @@ pub fn reset_cursor(conn: &Connection) -> Result<()> {
     sync_config_set(conn, "last_pull_seq", "0")?;
     conn.execute("DELETE FROM sync_config WHERE key = 'initial_seeded'", [])?;
     conn.execute("DELETE FROM sync_attachments_synced", [])?;
+    conn.execute("DELETE FROM sync_config WHERE key = 'seen_att_seq'", [])?;
     conn.execute("DELETE FROM sync_dirty", [])?;
     enqueue_all(conn)?;
     sync_config_set(conn, "initial_seeded", "1")?;
@@ -290,6 +316,9 @@ pub struct SyncResponse {
     pub pull: Vec<PullWireRow>,
     pub next_seq: i64,
     pub has_more: bool,
+    /// Relay's attachment-list version (absent on older relays).
+    #[serde(default)]
+    pub att_seq: Option<i64>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -362,6 +391,8 @@ fn entity_envelope(conn: &Connection, entity: &str, id: &str) -> Result<Option<P
 /// Collect up to `limit` dirty rows as encrypted wire rows.
 /// Dirty rows whose underlying data vanished are dropped from the queue.
 pub fn collect_push_batch(conn: &Connection, key_b64: &str, limit: usize) -> Result<Vec<PushWireRow>> {
+    // Drop anything queued before these keys became local-only.
+    conn.execute("DELETE FROM sync_dirty WHERE entity = 'kv' AND id IN ('focus.state', 'focus.command')", [])?;
     let mut stmt = conn.prepare(
         "SELECT entity, id, updated_at FROM sync_dirty ORDER BY updated_at ASC LIMIT ?",
     )?;
@@ -449,6 +480,9 @@ pub struct ApplyStats {
 }
 
 fn apply_kv(tx: &Tx, env: &PlaintextEnvelope) -> Result<bool> {
+    if is_local_only("kv", &env.id) {
+        return Ok(false);
+    }
     let existing: Option<String> = tx
         .query_row("SELECT updated_at FROM kv WHERE key = ?", [&env.id], |r| r.get(0))
         .optional()?;
@@ -592,6 +626,28 @@ pub fn is_valid_attachment_name(name: &str) -> bool {
     name.len() <= 128
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-')
         && !name.contains("..")
+}
+
+/// Cheap check (names + sizes, no hashing): is there a local attachment not yet recorded as synced?
+pub fn local_attachments_pending(conn: &Connection, data_dir: &Path) -> Result<bool> {
+    let Ok(entries) = std::fs::read_dir(data_dir.join("attachments")) else { return Ok(false) };
+    let mut stmt = conn.prepare("SELECT size_bytes FROM sync_attachments_synced WHERE name = ?")?;
+    for entry in entries {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        let Some(name) = entry.file_name().to_str().map(str::to_owned) else { continue };
+        if !is_valid_attachment_name(&name) {
+            continue;
+        }
+        let size = entry.metadata()?.len() as i64;
+        let synced: Option<i64> = stmt.query_row([&name], |r| r.get(0)).optional()?;
+        if synced != Some(size) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Scan `data_dir/attachments` for files needing sync.

@@ -28,7 +28,7 @@ import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { cn } from "@/lib/utils";
+import { cn, pageZoom } from "@/lib/utils";
 import { Icon } from "@/ui/core";
 import { HIGHLIGHT_COLORS, isHexColor, TEXT_COLORS, type TextColorKey } from "./extensions";
 
@@ -93,10 +93,11 @@ export function SelectionToolbar({ editor }: { editor: Editor | null }) {
         const end = editor.view.coordsAtPos(selection.to);
         const midX = (start.left + end.left) / 2;
         const topY = Math.min(start.top, end.top);
-        const barW = 390;
+        const z = pageZoom();
+        const barW = 390 * z;
         const left = Math.max(barW / 2 + 12, Math.min(midX, window.innerWidth - barW / 2 - 12));
-        const top = topY > 64 ? topY - 46 : Math.max(start.bottom, end.bottom) + 10;
-        setPos({ left, top });
+        const top = topY > 64 * z ? topY - 46 * z : Math.max(start.bottom, end.bottom) + 10 * z;
+        setPos({ left: left / z, top: top / z });
         setTick((t) => t + 1);
       } catch {
         setPos(null);

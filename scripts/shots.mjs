@@ -19,6 +19,7 @@ const routes = [
   ["tasks", "tasks"],
   ["exams", "exams"],
   ["review", "review"],
+  ["review-session", "review?start=1"],
   ["analytics", "analytics"],
   ["vision", "vision"],
   ["journal", "journal"],
@@ -39,8 +40,8 @@ const routes = [
   ["scene-meadow", "focus", async (p) => { await p.evaluate(() => localStorage.setItem("yex-focus-scene2", "meadow")); await p.evaluate(() => (location.hash = "#/home")); await p.waitForTimeout(300); await p.evaluate(() => (location.hash = "#/focus")); await p.waitForTimeout(1500); }],
   ["focus-stopwatch", "focus", async (p) => { await p.evaluate(() => localStorage.setItem("yex-focus-scene2", "paper")); await p.getByRole("tab", { name: "Stopwatch" }).click(); await p.keyboard.press("Space"); await p.waitForTimeout(3200); }],
   ["mistake-dialog", "lesson?id=@lesson:Derivatives", async (p) => { await p.keyboard.press("Control+Shift+M"); await p.waitForTimeout(500); await p.keyboard.type("Differentiate y = sin(2x) · x²"); }],
-  ["review-mcq-answered", "review", async (p) => { await p.keyboard.press("b"); await p.waitForTimeout(400); }],
-  ["review-essay", "review", async (p) => { await p.getByRole("tab", { name: "Essay" }).click(); await p.waitForTimeout(500); await p.locator("textarea").fill("The induced emf makes the word حال..."); await p.getByText("Show model answer").click(); await p.waitForTimeout(300); await p.locator("li button").first().click(); await p.waitForTimeout(300); }],
+  ["review-mcq-answered", "review?source=mistakes", async (p) => { await p.keyboard.press("b"); await p.waitForTimeout(400); }],
+  ["review-essay", "review?source=mistakes", async (p) => { await p.getByRole("tab", { name: "Essay" }).click(); await p.waitForTimeout(500); await p.locator("textarea").fill("The induced emf makes the word حال..."); await p.getByText("Show model answer").click(); await p.waitForTimeout(300); await p.locator("li button").first().click(); await p.waitForTimeout(300); }],
   ["mistake-dialog-essay", "lesson?id=@lesson:Kirchhoff's laws", async (p) => { await p.keyboard.press("Control+Shift+M"); await p.waitForTimeout(400); await p.getByRole("tab", { name: "Essay" }).click(); await p.keyboard.type("x"); await p.waitForTimeout(300); }],
   ["palette", "home", async (p) => { await p.keyboard.press("Control+k"); await p.keyboard.type("lim"); await p.waitForTimeout(400); }],
 ];

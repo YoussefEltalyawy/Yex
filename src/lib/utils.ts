@@ -31,3 +31,6 @@ export const MISTAKE_KINDS: Record<string, string> = {
 export const EXAM_KINDS: Record<string, string> = { quiz: "Quiz", trial: "Trial", exam: "Exam", homework: "Homework", other: "Other" };
 
 export const PROGRESS_LABEL: Record<string, string> = { not_started: "Not started", in_progress: "In progress", done: "Done", revised: "Revised" };
+
+/** App zoom (Ctrl +/-) is CSS `zoom` on <html>: client rects are on-screen px, inline top/left are zoomed CSS px. Divide by this to convert. */
+export const pageZoom = () => (typeof document === "undefined" ? 1 : parseFloat(getComputedStyle(document.documentElement).zoom) || 1);

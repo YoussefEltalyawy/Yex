@@ -20,7 +20,7 @@ import {
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { useEffect, useRef, useState } from "react";
-import { cn } from "@/lib/utils";
+import { cn, pageZoom } from "@/lib/utils";
 import { Icon } from "@/ui/core";
 import { TINT_KEYS, type TintKey } from "./extensions";
 
@@ -37,7 +37,12 @@ interface HoveredBlock {
 }
 
 function getTopBlockInfo(editor: Editor, container: HTMLElement, target: HTMLElement): HoveredBlock | null {
-  const pm = editor.view.dom;
+  let pm: HTMLElement;
+  try {
+    pm = editor.view.dom;
+  } catch {
+    return null; // view not mounted yet
+  }
   if (!pm.contains(target)) return null;
   let el: HTMLElement | null = target;
   while (el && el.parentElement !== pm) el = el.parentElement;
@@ -61,6 +66,7 @@ function getTopBlockInfo(editor: Editor, container: HTMLElement, target: HTMLEle
   }
   if (!node || foundIndex < 0) return null;
 
+  const z = pageZoom();
   const cRect = container.getBoundingClientRect();
   const bRect = el.getBoundingClientRect();
   const elDir = el.getAttribute("dir") === "rtl" || getComputedStyle(el).direction === "rtl" ? "rtl" : "ltr";
@@ -71,9 +77,9 @@ function getTopBlockInfo(editor: Editor, container: HTMLElement, target: HTMLEle
     index: foundIndex,
     type: node.type.name,
     tint: node.type.name === "callout" ? ((node.attrs.tint as TintKey) ?? "sky") : undefined,
-    top: bRect.top - cRect.top,
-    left: bRect.left - cRect.left,
-    right: bRect.right - cRect.left,
+    top: (bRect.top - cRect.top) / z,
+    left: (bRect.left - cRect.left) / z,
+    right: (bRect.right - cRect.left) / z,
     dir: elDir,
   };
 }
@@ -119,7 +125,8 @@ export function BlockHandle({
           if (dom && container) {
             const cRect = container.getBoundingClientRect();
             const tRect = dom.getBoundingClientRect();
-            setTableRect({ top: Math.max(-34, tRect.top - cRect.top - 34), left: tRect.left - cRect.left });
+            const z = pageZoom();
+            setTableRect({ top: Math.max(-34, (tRect.top - cRect.top) / z - 34), left: (tRect.left - cRect.left) / z });
           }
           return;
         }

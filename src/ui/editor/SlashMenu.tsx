@@ -21,7 +21,7 @@ import {
 import type { Editor } from "@tiptap/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { cn } from "@/lib/utils";
+import { cn, pageZoom } from "@/lib/utils";
 import { Icon } from "@/ui/core";
 
 export interface SlashItem {
@@ -272,7 +272,7 @@ export function SlashMenu({ editor, onInsertImage }: { editor: Editor | null; on
       }, 120);
     };
 
-    const dom = editor.view.dom;
+    let dom: HTMLElement | null = null;
     const onKeyDown = (e: KeyboardEvent) => {
       const { slash: s, filtered: items, active: idx } = stateRef.current;
       if (!s) return;
@@ -299,12 +299,24 @@ export function SlashMenu({ editor, onInsertImage }: { editor: Editor | null; on
     editor.on("selectionUpdate", sync);
     editor.on("transaction", sync);
     editor.on("blur", onBlur);
-    dom.addEventListener("keydown", onKeyDown, true);
+    // The view may not be mounted yet (accessing editor.view then throws and would crash the page).
+    const attach = () => {
+      if (dom || editor.isDestroyed) return;
+      try {
+        dom = editor.view.dom;
+      } catch {
+        return;
+      }
+      dom.addEventListener("keydown", onKeyDown, true);
+    };
+    attach();
+    editor.on("mount", attach);
     return () => {
       editor.off("selectionUpdate", sync);
       editor.off("transaction", sync);
       editor.off("blur", onBlur);
-      dom.removeEventListener("keydown", onKeyDown, true);
+      editor.off("mount", attach);
+      dom?.removeEventListener("keydown", onKeyDown, true);
     };
   }, [editor]);
 
@@ -317,11 +329,12 @@ export function SlashMenu({ editor, onInsertImage }: { editor: Editor | null; on
 
   if (!slash || filtered.length === 0) return null;
 
-  const menuW = 248;
-  const estH = Math.min(340, filtered.length * 40 + 48);
+  const z = pageZoom();
+  const menuW = 248 * z;
+  const estH = Math.min(340, filtered.length * 40 + 48) * z;
   const flipUp = slash.rect.bottom + estH + 16 > window.innerHeight && slash.rect.top > estH;
-  const left = Math.max(12, Math.min(slash.rect.left, window.innerWidth - menuW - 12));
-  const top = flipUp ? Math.max(12, slash.rect.top - estH - 6) : slash.rect.bottom + 6;
+  const left = Math.max(12, Math.min(slash.rect.left, window.innerWidth - menuW - 12)) / z;
+  const top = (flipUp ? Math.max(12, slash.rect.top - estH - 6) : slash.rect.bottom + 6) / z;
 
   const groups: Array<{ name: string; items: Array<{ item: SlashItem; idx: number }> }> = [];
   filtered.forEach((item, idx) => {

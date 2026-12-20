@@ -5,6 +5,7 @@ import type { D1Database, D1PreparedStatement, D1Result, DurableObjectNamespace,
 /** In-memory mock of the exact SQL statements the worker uses. */
 function makeD1(): D1Database {
   let seq = 0;
+  let attSeq = 0;
   const rows = new Map<string, {
     entity: string; id: string; seq: number; updated_at: string;
     deleted: number; device_id: string; payload_b64: string;
@@ -23,6 +24,9 @@ function makeD1(): D1Database {
         return stmt;
       },
       async first<T>(): Promise<T | null> {
+        if (sql.startsWith("SELECT v FROM sync_state WHERE k = 'att_seq'")) {
+          return (attSeq ? { v: attSeq } : null) as T | null;
+        }
         if (sql.startsWith("UPDATE sync_state SET v = v + 1")) {
           seq += 1;
           return { v: seq } as T;
@@ -57,6 +61,10 @@ function makeD1(): D1Database {
         throw new Error(`unexpected all() SQL: ${sql}`);
       },
       async run(): Promise<D1Result> {
+        if (sql.startsWith("INSERT INTO sync_state (k, v) VALUES ('att_seq', 1)")) {
+          attSeq += 1;
+          return { results: [], success: true, meta: {} };
+        }
         if (sql.startsWith("INSERT INTO sync_rows")) {
           const [entity, id, seqN, updatedAt, deleted, deviceId, payload] = params as [string, string, number, string, number, string, string];
           rows.set(`${entity}|${id}`, { entity, id, seq: seqN, updated_at: updatedAt, deleted, device_id: deviceId, payload_b64: payload });
@@ -295,6 +303,17 @@ describe("sync relay", () => {
     // chunk index out of range → 400
     res = await handleRequest(authed("/attachments/note.pdf/1001", { method: "PUT", body: c0 }), env);
     expect(res.status).toBe(400);
+  });
+
+  it("advertises att_seq on /sync and bumps it on attachment meta upload", async () => {
+    const env: Env = { DB: makeD1(), YEX_SYNC_TOKEN: TOKEN };
+    const sync = async () =>
+      (await (await handleRequest(authed("/sync", { method: "POST", body: JSON.stringify({ device_id: "d1", since_seq: 0, push: [] }) }), env)).json()) as { att_seq: number };
+    expect((await sync()).att_seq).toBe(0);
+    await handleRequest(authed("/attachments/a.png/meta", { method: "PUT", body: JSON.stringify({ chunks: 1, size_bytes: 3, sha256: "b".repeat(64) }) }), env);
+    expect((await sync()).att_seq).toBe(1);
+    await handleRequest(authed("/attachments/b.png/meta", { method: "PUT", body: JSON.stringify({ chunks: 1, size_bytes: 3, sha256: "c".repeat(64) }) }), env);
+    expect((await sync()).att_seq).toBe(2);
   });
 
   it("wakes SyncHub on accepted pushes and attachment meta, and skips sender device", async () => {

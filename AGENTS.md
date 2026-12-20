@@ -57,3 +57,9 @@ After every change/version, run `npm run app:build` — it builds the installer 
 - Pages: `<PageHeader crumbs actions/>` (draggable title bar region) then a scrollable body; titles in `font-display`.
 - All text inputs use `dir="auto"`; markdown blocks get per-block direction so Arabic renders RTL.
 - Never trust markdown HTML (agents can write notes): `src/ui/Markdown.tsx` escapes raw HTML and sanitizes links.
+
+## Versioning & releases
+- `package.json` `version` is the single source of truth for the desktop app. `src-tauri/tauri.conf.json` points at it (`"version": "../package.json"`); `scripts/version.mjs` mirrors it into the Cargo workspace, `package-lock.json`, `Cargo.lock` and `sync-relay/package.json`.
+- Bump: `npm run version:bump -- patch|minor|major|X.Y.Z`, add a `CHANGELOG.md` entry, commit `Release vX.Y.Z`, tag `vX.Y.Z`, push with `--tags`. `npm run app:build` runs `version.mjs --check` and fails on drift.
+- The iOS companion versions independently in `ios/project.yml` (MARKETING_VERSION / CURRENT_PROJECT_VERSION).
+- Sync relay changes must stay backward compatible (old clients ignore new response fields); deploy with `cd sync-relay && npx wrangler deploy`. Keep relay calls cheap: the free tier is 100k Worker requests and 5M D1 rows read per day — no per-cycle full-table scans, debounce local edits, and never wake sync from the worker's own bookkeeping writes.

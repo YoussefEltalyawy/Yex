@@ -146,6 +146,9 @@ async function handleSync(request: Request, env: Env): Promise<Response> {
     await notifyHub(env, deviceId, nextSeq);
   }
 
+  // Attachment-list version: clients only GET /attachments when this changes (saves a request + a full scan per sync).
+  const att = await env.DB.prepare("SELECT v FROM sync_state WHERE k = 'att_seq'").first<{ v: number }>();
+
   return json({
     server_time: new Date().toISOString(),
     accepted,
@@ -153,6 +156,7 @@ async function handleSync(request: Request, env: Env): Promise<Response> {
     pull,
     next_seq: nextSeq,
     has_more: hasMore,
+    att_seq: att?.v ?? 0,
   });
 }
 
@@ -198,6 +202,9 @@ async function handleAttachments(request: Request, env: Env, url: URL): Promise<
          chunks = excluded.chunks, size_bytes = excluded.size_bytes,
          sha256 = excluded.sha256, created_at = excluded.created_at`,
     ).bind(name, body.chunks, body.size_bytes, body.sha256, new Date().toISOString()).run();
+    await env.DB.prepare(
+      "INSERT INTO sync_state (k, v) VALUES ('att_seq', 1) ON CONFLICT(k) DO UPDATE SET v = v + 1",
+    ).run();
     await notifyHub(env, request.headers.get("X-Device-Id") ?? "", 0);
     return json({ ok: true });
   }

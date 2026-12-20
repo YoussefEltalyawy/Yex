@@ -1,7 +1,7 @@
 {
   "name": "yex",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "YEX — a local-first study and life dashboard",
   "license": "MIT",
   "author": "Youssef Eltalyawy",
@@ -20,7 +20,9 @@
     "record:showcase": "node scripts/record-showcase.mjs",
     "tauri": "tauri",
     "app:dev": "tauri dev",
-    "app:build": "node scripts/build-release.mjs"
+    "app:build": "node scripts/build-release.mjs",
+    "version:bump": "node scripts/version.mjs",
+    "version:check": "node scripts/version.mjs --check"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.0",

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { backend } from "@/lib/backend";
 import { cn } from "@/lib/utils";
 import { Icon } from "./core";
-import { detectDir } from "./editor/dir";
+import { CALLOUT_START_RE, detectDir, isHexColor, parseCallout, TEXT_COLORS, TINT_KEYS } from "./editor/dir";
 import { DISPLAY_MATH_BLOCK_RE, DISPLAY_MATH_SINGLE_RE, INLINE_MATH_RE, renderLatex } from "./editor/math";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -101,10 +101,108 @@ const inlineMathExt = {
   },
 };
 
+type InlineThis = { lexer: { inlineTokens: (s: string) => Tokens.Generic[] } };
+type InlineParser = { parser: { parseInline: (t: Tokens.Generic[]) => string } };
+type BlockThis = { lexer: { blockTokens: (s: string) => Tokens.Generic[] } };
+type BlockParser = { parser: { parse: (t: Tokens.Generic[]) => string } };
+
+/** Agents write `> [!tip] Title` callouts; render them as tinted cards (never raw `[!tip]`). */
+const calloutExt = {
+  name: "yexCallout",
+  level: "block" as const,
+  start(src: string) {
+    const m = CALLOUT_START_RE.exec(src);
+    return m ? (m[0].startsWith("\n") ? m.index + 1 : m.index) : -1;
+  },
+  tokenizer(this: BlockThis, src: string) {
+    const c = parseCallout(src);
+    if (!c) return undefined;
+    return { type: "yexCallout", raw: c.raw, tint: c.tint, tokens: this.lexer.blockTokens(c.body) };
+  },
+  renderer(this: BlockParser, token: Tokens.Generic) {
+    return `<div class="yex-callout tint-${token.tint}"><div class="yex-callout-body">${this.parser.parse(token.tokens ?? [])}</div></div>`;
+  },
+};
+
+const tintedMarkExt = {
+  name: "yexMarkTag",
+  level: "inline" as const,
+  start(src: string) {
+    return src.toLowerCase().indexOf("<mark");
+  },
+  tokenizer(this: InlineThis, src: string) {
+    const m = /^<mark(?:\s+data-tint=["'](#[0-9a-f]{6}|[a-z]+)["'])?[^>]*>([\s\S]+?)<\/mark>/i.exec(src);
+    if (!m) return undefined;
+    const raw = (m[1] ?? "butter").toLowerCase();
+    const tint = isHexColor(raw) || (TINT_KEYS as readonly string[]).includes(raw) ? raw : "butter";
+    return { type: "yexMarkTag", raw: m[0], tint, tokens: this.lexer.inlineTokens(m[2]) };
+  },
+  renderer(this: InlineParser, token: Tokens.Generic) {
+    const inner = this.parser.parseInline(token.tokens ?? []);
+    const tint = String(token.tint);
+    return isHexColor(tint)
+      ? `<mark class="yex-mark" style="--mark: ${tint}; --mark-k: 0.6">${inner}</mark>`
+      : `<mark class="yex-mark yex-mark-${tint}">${inner}</mark>`;
+  },
+};
+
+const textColorExt = {
+  name: "yexTextColor",
+  level: "inline" as const,
+  start(src: string) {
+    return src.toLowerCase().indexOf("<span data-color=");
+  },
+  tokenizer(this: InlineThis, src: string) {
+    const m = /^<span\s+data-color=["'](#[0-9a-f]{6}|[a-z]+)["']>([\s\S]+?)<\/span>/i.exec(src);
+    if (!m) return undefined;
+    const color = m[1].toLowerCase();
+    if (!isHexColor(color) && !(TEXT_COLORS as readonly string[]).includes(color)) return undefined;
+    return { type: "yexTextColor", raw: m[0], color, tokens: this.lexer.inlineTokens(m[2]) };
+  },
+  renderer(this: InlineParser, token: Tokens.Generic) {
+    const inner = this.parser.parseInline(token.tokens ?? []);
+    const color = String(token.color);
+    if (color === "default") return inner;
+    return isHexColor(color) ? `<span style="color: ${color}">${inner}</span>` : `<span class="yex-color-${color}">${inner}</span>`;
+  },
+};
+
+const underlineExt = {
+  name: "yexUnderline",
+  level: "inline" as const,
+  start(src: string) {
+    return src.toLowerCase().indexOf("<u>");
+  },
+  tokenizer(this: InlineThis, src: string) {
+    const m = /^<u>([\s\S]+?)<\/u>/i.exec(src);
+    return m ? { type: "yexUnderline", raw: m[0], tokens: this.lexer.inlineTokens(m[1]) } : undefined;
+  },
+  renderer(this: InlineParser, token: Tokens.Generic) {
+    return `<u>${this.parser.parseInline(token.tokens ?? [])}</u>`;
+  },
+};
+
+/** `<details open><summary>Title</summary>…</details>` toggles from the editor. */
+const detailsExt = {
+  name: "yexDetails",
+  level: "block" as const,
+  start(src: string) {
+    return src.toLowerCase().indexOf("<details");
+  },
+  tokenizer(this: BlockThis & InlineThis, src: string) {
+    const m = /^<details(\s+open)?\s*>\s*<summary>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>[ \t]*(?:\n|$)/i.exec(src);
+    if (!m) return undefined;
+    return { type: "yexDetails", raw: m[0], open: !!m[1], summary: this.lexer.inlineTokens(m[2].trim()), tokens: this.lexer.blockTokens(m[3].trim()) };
+  },
+  renderer(this: BlockParser & InlineParser, token: Tokens.Generic) {
+    return `<details class="yex-details"${token.open ? " open" : ""}><summary>${this.parser.parseInline(token.summary ?? [])}</summary>${this.parser.parse(token.tokens ?? [])}</details>`;
+  },
+};
+
 const md = new Marked({
   gfm: true,
   breaks: true,
-  extensions: [displayMathExt, inlineMathExt, subExt, supExt, highlightExt],
+  extensions: [calloutExt, detailsExt, displayMathExt, inlineMathExt, subExt, supExt, highlightExt, tintedMarkExt, textColorExt, underlineExt],
   renderer: {
     // Raw HTML is shown as text: notes may come from AI agents, never trust markup.
     html: ({ text }: Tokens.HTML | Tokens.Tag) => esc(text),

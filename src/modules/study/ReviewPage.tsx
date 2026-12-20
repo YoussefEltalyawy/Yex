@@ -8,6 +8,7 @@ import { navigate } from "@/lib/store";
 import type { Flashcard, Mistake, ReviewGrade } from "@/lib/types";
 import { cn, MISTAKE_KINDS, plural } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
+import { ReviewHome } from "./ReviewHome";
 import { AutoTextarea, Button, Empty, Icon, Kbd, Progress } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
 import { Markdown } from "@/ui/Markdown";
@@ -34,11 +35,17 @@ type SourceFilter = "all" | "flashcards" | "mistakes";
 type FormatFilter = "all" | "mcq" | "essay";
 type QueueItem = { kind: "mistake"; item: Mistake } | { kind: "flashcard"; item: Flashcard };
 
-export default function ReviewPage({ params }: PageProps) {
+/** Bare /review opens the hub; a chosen deck (start/lesson/subject/source) runs a session. */
+export default function ReviewPage(props: PageProps) {
+  const p = props.params;
+  return p.start || p.lesson || p.subject || p.source ? <ReviewSession {...props} /> : <ReviewHome />;
+}
+
+function ReviewSession({ params }: PageProps) {
   const initialSource: SourceFilter =
     params.source === "flashcards" || params.source === "mistakes" ? params.source : "all";
   const [source, setSource] = useState<SourceFilter>(initialSource);
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(params.all === "1");
   const [format, setFormat] = useState<FormatFilter>("all");
   const [addingCard, setAddingCard] = useState(false);
 
@@ -81,7 +88,7 @@ export default function ReviewPage({ params }: PageProps) {
   useEffect(() => {
     const nextSource: SourceFilter = params.source === "flashcards" || params.source === "mistakes" ? params.source : "all";
     setSource(nextSource);
-    setAll(false);
+    setAll(params.all === "1");
     setFormat("all");
     setQueue(null);
     setIdx(0);
@@ -95,7 +102,7 @@ export default function ReviewPage({ params }: PageProps) {
     setCovered([]);
     setFeedback(null);
     celebratedRef.current = false;
-  }, [params.lesson, params.subject, params.source]);
+  }, [params.lesson, params.subject, params.source, params.all, params.start]);
 
   useEffect(() => {
     if (queue !== null) return;
@@ -254,7 +261,7 @@ export default function ReviewPage({ params }: PageProps) {
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "Review", route: scopeLabel ? ["review"] : undefined }, ...(scopeLabel ? [{ label: scopeLabel }] : [])]}
+        crumbs={[{ label: "Review", route: ["review"] }, { label: scopeLabel ?? (all ? "All open items" : "Due today") }]}
         actions={
           <div className="flex items-center gap-2">
             <Segmented<SourceFilter>
@@ -678,8 +685,8 @@ export default function ReviewPage({ params }: PageProps) {
                   </div>
                 ))}
               </div>
-              <Button className="mt-8" variant="solid" onClick={() => navigate("home")}>
-                Back home
+              <Button className="mt-8" variant="solid" onClick={() => navigate("review")}>
+                Back to review
               </Button>
             </div>
           )}

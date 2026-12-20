@@ -4,10 +4,13 @@ import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import {
+  CALLOUT_START_RE,
   detectDir,
   HIGHLIGHT_COLORS,
   type HighlightColorKey,
   isHexColor,
+  normalizeTint,
+  parseCallout,
   TEXT_COLORS,
   type TextColorKey,
   TINT_KEYS,
@@ -18,26 +21,6 @@ import { CalloutNodeView, InlineMathNodeView, MathBlockNodeView, ToggleNodeView 
 
 export { detectDir, HIGHLIGHT_COLORS, isHexColor, TEXT_COLORS, TINT_KEYS };
 export type { HighlightColorKey, TextColorKey, TintKey };
-
-const CALLOUT_TAG_MAP: Record<string, TintKey> = {
-  note: "sky",
-  info: "sky",
-  tip: "mint",
-  success: "mint",
-  warning: "butter",
-  warn: "butter",
-  important: "lilac",
-  caution: "rose",
-  danger: "rose",
-  sky: "sky",
-  mint: "mint",
-  butter: "butter",
-  peach: "peach",
-  lilac: "lilac",
-  rose: "rose",
-  sand: "sand",
-  teal: "teal",
-};
 
 function escapeHtmlAttr(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -50,11 +33,6 @@ function unescapeHtmlEntities(s: string) {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&amp;/g, "&");
-}
-
-function normalizeTint(raw: string | null | undefined): TintKey {
-  if (!raw) return "sky";
-  return CALLOUT_TAG_MAP[raw.toLowerCase()] ?? "sky";
 }
 
 function isListType(name: string) {
@@ -274,7 +252,7 @@ export const YexHighlight = Mark.create({
             return {
               "data-tint": tint,
               class: "yex-mark",
-              style: `background-color: color-mix(in srgb, ${tint} 32%, transparent)`,
+              style: `--mark: ${tint}; --mark-k: 0.6`,
             };
           }
           return { "data-tint": tint, class: `yex-mark yex-mark-${tint}` };
@@ -473,35 +451,13 @@ export const YexCallout = Node.create({
     name: "callout",
     level: "block",
     start(src: string) {
-      const m = /(?:^|\n)>[ \t]*\[![a-z]+\]/i.exec(src);
+      const m = CALLOUT_START_RE.exec(src);
       return m ? (m[0].startsWith("\n") ? m.index + 1 : m.index) : -1;
     },
     tokenize(src, _tokens, lexer) {
-      const header = /^>[ \t]*\[!([a-z]+)\][ \t]*(?:\r?\n|$)/i.exec(src);
-      if (!header) return undefined;
-      const tint = normalizeTint(header[1]);
-      let rest = src.slice(header[0].length);
-      const bodyLines: string[] = [];
-      let consumed = header[0].length;
-      while (rest.length > 0) {
-        const lineEnd = rest.indexOf("\n");
-        const line = lineEnd === -1 ? rest : rest.slice(0, lineEnd);
-        const lineWithNl = lineEnd === -1 ? rest : rest.slice(0, lineEnd + 1);
-        if (/^>[ \t]?/.test(line)) {
-          bodyLines.push(line.replace(/^>[ \t]?/, "").replace(/\r$/, ""));
-          consumed += lineWithNl.length;
-          rest = lineEnd === -1 ? "" : rest.slice(lineEnd + 1);
-        } else {
-          break;
-        }
-      }
-      const body = bodyLines.join("\n").trimEnd();
-      return {
-        type: "callout",
-        raw: src.slice(0, consumed),
-        tint,
-        tokens: body ? lexer.blockTokens(body) : [],
-      };
+      const c = parseCallout(src);
+      if (!c) return undefined;
+      return { type: "callout", raw: c.raw, tint: c.tint, tokens: c.body ? lexer.blockTokens(c.body) : [] };
     },
   },
   parseMarkdown(token, helpers) {
