@@ -127,8 +127,11 @@ struct ReviewSession: View {
             MarkdownView(text: revealed ? Cloze.previewMarkdown(c["front"]) : Cloze.promptMarkdown(c["front"])).font(.title3)
             if !blanks.isEmpty {
                 VStack(spacing: 8) {
+                    let scores = clozeScores(c)
                     ForEach(blanks.indices, id: \.self) { i in
-                        let ok = clozeChecked && Cloze.match(input(i), blanks[i])
+                        let score = clozeChecked ? scores[i] : 0
+                        let ok = score >= 1
+                        let tint = ok ? "mint" : score > 0 ? "butter" : "rose"
                         HStack(spacing: 10) {
                             Text("\(i + 1)").font(.caption.weight(.bold)).frame(width: 24, height: 24)
                                 .foregroundStyle(theme.tintInk("lilac")).background(theme.tint("lilac").opacity(0.16), in: Circle())
@@ -137,15 +140,25 @@ struct ReviewSession: View {
                                 .onSubmit { if i == blanks.count - 1 { checkCloze(c) } }
                                 .disabled(revealed).textDirection(blanks[i])
                             if clozeChecked {
-                                Image(systemName: ok ? "checkmark.circle.fill" : "xmark.circle.fill").foregroundStyle(theme.tintInk(ok ? "mint" : "rose"))
+                                Image(systemName: ok ? "checkmark.circle.fill" : score > 0 ? "circle.lefthalf.filled" : "xmark.circle.fill").foregroundStyle(theme.tintInk(tint))
                             }
                         }
                         .padding(.horizontal, 12).padding(.vertical, 10)
-                        .background(clozeChecked ? theme.tint(ok ? "mint" : "rose").opacity(0.12) : theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(clozeChecked ? theme.tint(tint).opacity(0.12) : theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         if clozeChecked && !ok {
-                            Text("Answer: \(blanks[i])").font(.caption.weight(.semibold)).foregroundStyle(theme.tintInk("mint"))
+                            Text("Answer: \(blanks[i])" + (score > 0 ? " · \(Int((score * 100).rounded()))%" : "")).font(.caption.weight(.semibold)).foregroundStyle(theme.tintInk("mint"))
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 34).textDirection(blanks[i])
                         }
+                    }
+                    if clozeChecked {
+                        let total = scores.reduce(0, +), ratio = total / Double(blanks.count)
+                        let tint = ratio >= 1 ? "mint" : ratio > 0 ? "butter" : "rose"
+                        Text(ratio >= 1 ? (blanks.count > 1 ? "All \(blanks.count) correct" : "Correct")
+                             : ratio > 0 ? "Partly right — \(total.formatted(.number.precision(.fractionLength(0...1)))) / \(blanks.count)"
+                             : "0 / \(blanks.count) correct")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(theme.tintInk(tint))
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 10)
+                            .background(theme.tint(tint).opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                 }
                 .modifier(Shake(animatableData: wrongs))
@@ -269,8 +282,8 @@ struct ReviewSession: View {
         case "cloze":
             let blanks = Cloze.blanks(row["front"])
             guard clozeChecked, !blanks.isEmpty else { return nil }
-            let right = blanks.indices.filter { Cloze.match(input($0), blanks[$0]) }.count
-            return right == blanks.count ? "good" : right > 0 ? "hard" : "again"
+            let ratio = clozeScores(row).reduce(0, +) / Double(blanks.count)
+            return ratio >= 1 ? "good" : ratio >= 0.5 ? "hard" : "again"
         default: return nil
         }
     }
@@ -323,7 +336,10 @@ struct ReviewSession: View {
         guard !revealed else { return }
         let blanks = Cloze.blanks(c["front"])
         withAnimation(.snappy(duration: 0.25)) { clozeChecked = true; revealed = true }
-        feedback(blanks.indices.allSatisfy { Cloze.match(input($0), blanks[$0]) })
+        feedback(clozeScores(c).reduce(0, +) / Double(max(blanks.count, 1)) >= 0.5)
+    }
+    private func clozeScores(_ c: Row) -> [Double] {
+        Cloze.blanks(c["front"]).enumerated().map { Cloze.score(input($0.offset), $0.element) }
     }
     private func grade(_ item: ReviewItem, _ g: String) {
         guard model.review(item.id, g, entity: item.entity) else { return }

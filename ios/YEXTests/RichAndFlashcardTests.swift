@@ -309,6 +309,19 @@ final class FlashcardTests: XCTestCase {
         XCTAssertTrue(Cloze.match("منصوب", "منصوب"))
         XCTAssertFalse(Cloze.match("", ""))
         XCTAssertFalse(Cloze.match("Fe", "Fe2O3"))
+        // Forgiving scoring, same cases as desktop cloze.test.ts.
+        let exp = "جَعَلَ، اتَّخَذَ"
+        for typed in ["جعل و اتخذ", "جعل، اتخذ", "جعل,اتخذ", "جعل واتخذ", "اتخذ و جعل"] { XCTAssertEqual(Cloze.score(typed, exp), 1, typed) }
+        XCTAssertEqual(Cloze.score("جعل", exp), 0.5)
+        XCTAssertGreaterThan(Cloze.score("the mitochondria", "the mitochondria of the cell"), 0)
+        XCTAssertEqual(Cloze.score("Fe, Cu", "Fe, Cu, Zn, Ni"), 0.5)
+        for (typed, expected) in [("photosynthesys", "photosynthesis"), ("اسماء", "أسماء"), ("مدرسه", "مدرسة"), ("مستشفى", "مستشفي"), ("٣٫٥", "3.5")] {
+            XCTAssertEqual(Cloze.score(typed, expected), 1, typed)
+        }
+        XCTAssertEqual(Cloze.score("Cu", "Fe"), 0)
+        XCTAssertEqual(Cloze.score("", "Fe"), 0)
+        XCTAssertEqual(Cloze.score("ظن", exp), 0)
+        XCTAssertEqual(Cloze.score("3.6", "3.5"), 0)
         XCTAssertEqual(Cloze.previewMarkdown("is {{ Fe }}."), "is ==Fe==.")
         XCTAssertFalse(Cloze.promptMarkdown("is {{Fe}}.").contains("Fe}"))
     }

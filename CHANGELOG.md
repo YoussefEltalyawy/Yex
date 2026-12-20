@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Added: Craft-style rich editor for lesson notes, journal and cards: live styling plus a floating format bar (bold, italic, underline, highlight tints, text colors, headings, lists, checklists, callouts, toggles, math). Notes stay Markdown and unchanged text is never rewritten.
 - Added: rendering for the desktop Markdown dialect: highlighter marks, tinted marks, text colors, underline, sub/superscript, inline and display math, `\ce{}` chemistry, callouts with same-line titles and fold markers, toggles and checklists.
 - Added: branded splash screen instead of the "Opening YEX" spinner.
+- Changed: fill-in-the-blank cards are graded like desktop 0.3.1: Arabic diacritics and letter variants, punctuation, list separators, item order and small typos are forgiven, and half an answer earns half the marks ("Partly right — 1.5 / 2").
 - Changed: sync matches the desktop savings: debounced local edits, attachments listed only when `att_seq` changes, 5 min fallback poll with realtime (30 s without), focus-timer settings stay local.
 - Fixed: the medium Today widget no longer clips with more than three tasks; the Study time widget's streak moved under the hours.
 

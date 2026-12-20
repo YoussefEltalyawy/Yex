@@ -22,9 +22,89 @@ enum Cloze {
         parse(src).compactMap { if case .blank(let a, _) = $0 { a } else { nil } }
     }
     /// Case-insensitive, whitespace-normalized match; empty answers never match.
-    static func match(_ typed: String, _ expected: String) -> Bool {
-        func norm(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines).replacing(/\s+/, with: " ").lowercased() }
-        return !norm(typed).isEmpty && norm(typed) == norm(expected)
+    /// Fully correct (score 1). Mirrors desktop `matchClozeAnswer`.
+    static func match(_ typed: String, _ expected: String) -> Bool { score(typed, expected) >= 1 }
+
+    /// Folds away case, Arabic harakat and letter variants, Arabic-Indic digits, Latin accents and punctuation (desktop `normalizeAnswer`).
+    static func normalize(_ s: String) -> String {
+        let marks: [ClosedRange<UInt32>] = [0x0610...0x061A, 0x064B...0x065F, 0x0670...0x0670, 0x06D6...0x06ED, 0x0640...0x0640]
+        let letters: [Character: String] = ["أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ى": "ي", "ؤ": "و", "ئ": "ي", "ة": "ه", "٫": ".", "٬": ""]
+        var out = ""
+        for ch in s.precomposedStringWithCompatibilityMapping.lowercased() {
+            if let mapped = letters[ch] { out += mapped; continue }
+            for u in String(ch).unicodeScalars {
+                if marks.contains(where: { $0.contains(u.value) }) { continue }
+                if (0x0660...0x0669).contains(u.value) { out += String(u.value - 0x0660); continue }
+                if (0x06F0...0x06F9).contains(u.value) { out += String(u.value - 0x06F0); continue }
+                out.unicodeScalars.append(u)
+            }
+        }
+        out = out.decomposedStringWithCanonicalMapping
+        out.unicodeScalars.removeAll { (0x0300...0x036F).contains($0.value) }
+        out = out.replacing(#/(\d)[.,](?=\d)/#) { "\($0.1)\u{E000}" }
+        var cleaned = String.UnicodeScalarView()
+        for u in out.unicodeScalars {
+            switch u.properties.generalCategory {
+            case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter, .decimalNumber, .letterNumber, .otherNumber:
+                cleaned.append(u)
+            default: cleaned.append(u.value == 0xE000 ? "." : " ")
+            }
+        }
+        return String(cleaned).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    private static func items(_ raw: String) -> [String] {
+        raw.split(separator: #/(?i)[,،;؛\/\n|]+|\s+(?:and|or|&|و|او|أو)\s+/#).map { normalize(String($0)) }.filter { !$0.isEmpty }
+    }
+
+    private static func distance(_ a: [Character], _ b: [Character]) -> Int {
+        if a == b { return 0 }
+        var prev = Array(0...b.count)
+        for i in 1...max(a.count, 1) where !a.isEmpty {
+            var diag = prev[0]
+            prev[0] = i
+            for j in stride(from: 1, through: b.count, by: 1) {
+                let tmp = prev[j]
+                prev[j] = min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] == b[j - 1] ? 0 : 1))
+                diag = tmp
+            }
+        }
+        return a.isEmpty ? b.count : prev[b.count]
+    }
+
+    /// Small typos allowed on longer words (none up to 3 letters, 1 up to 7, then 2), plus a leading "و".
+    private static func close(_ typed: String, _ expected: String) -> Bool {
+        let t = Array(typed.filter { !$0.isWhitespace }), e = Array(expected.filter { !$0.isWhitespace })
+        guard !t.isEmpty, !e.isEmpty else { return false }
+        let tol = e.count <= 3 ? 0 : e.count <= 7 ? 1 : 2
+        if distance(t, e) <= tol { return true }
+        return t.count > 2 && t.first == "و" && distance(Array(t.dropFirst()), e) <= tol
+    }
+
+    private static func coverage(_ typed: [String], _ expected: [String]) -> Double {
+        guard !expected.isEmpty else { return 0 }
+        var left = typed, hit = 0
+        for e in expected {
+            if let i = left.firstIndex(where: { close($0, e) }) { hit += 1; left.remove(at: i) }
+        }
+        return Double(hit) / Double(expected.count)
+    }
+
+    /// 0...1 score for a typed blank, forgiving about diacritics, separators, item order and small typos;
+    /// half an answer earns half the marks. Port of desktop `scoreClozeAnswer`.
+    static func score(_ typed: String, _ expected: String) -> Double {
+        let t = normalize(typed), e = normalize(expected)
+        guard !t.isEmpty, !e.isEmpty else { return 0 }
+        if t == e || close(t, e) { return 1 }
+        var best = 0.0
+        let expItems = items(expected)
+        if expItems.count > 1 { best = coverage(items(typed), expItems) }
+        let expWords = e.split(separator: " ").map(String.init)
+        if expWords.count > 1 {
+            let typedWords = t.split(separator: " ").map(String.init).flatMap { $0.count > 2 && $0.hasPrefix("و") ? [$0, String($0.dropFirst())] : [$0] }
+            best = max(best, coverage(typedWords, expWords))
+        }
+        return (best * 100).rounded() / 100
     }
     /// `{{answer}}` → `==answer==` for card previews and revealed answers.
     static func previewMarkdown(_ src: String) -> String { src.replacing(re) { "==\($0.1.trimmingCharacters(in: .whitespaces))==" } }
