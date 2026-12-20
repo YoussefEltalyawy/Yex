@@ -31,6 +31,8 @@ final class AppModel {
     @ObservationIgnored private var rerun = false
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var reminders: Task<Void, Never>?
+    /// Local edits push after 1.5 s of quiet (at most 8 s after the first); remote wakes and user actions sync immediately.
+    @ObservationIgnored private lazy var localEdits = Debouncer(quiet: .milliseconds(1500), maxWait: .seconds(8)) { [weak self] in self?.requestSync() }
     /// Debounced rebuild of local notifications after exam, task or mistake changes.
     func scheduleReminders() {
         reminders?.cancel()
@@ -73,8 +75,8 @@ final class AppModel {
                 if next != table.rows {
                     table.rows = next
                     revision &+= 1
-                    if ["exam", "task", "mistake"].contains(name) { scheduleReminders() }
-                    if ["exam", "task", "mistake", "subject", "focus_session"].contains(name) { widgetData = true }
+                    if ["exam", "task", "mistake", "flashcard"].contains(name) { scheduleReminders() }
+                    if ["exam", "task", "mistake", "flashcard", "subject", "focus_session"].contains(name) { widgetData = true }
                 }
             }
         }
@@ -84,7 +86,7 @@ final class AppModel {
         do {
             try work()
             try reload(touched)
-            requestSync()
+            if active && enabled && paired { localEdits.poke() }
             return true
         } catch {
             self.error = error.localizedDescription
@@ -97,7 +99,14 @@ final class AppModel {
     /// Deletes cascade to children, so every table is refreshed.
     func remove(_ name: String, _ id: String) { perform(Set(db.entities.map(\.name))) { try db.delete(name, id: id) } }
     func setting(_ key: String, _ value: Value) { perform(["kv"]) { try db.setSetting(key, value) } }
-    func review(_ id: String, _ grade: String) -> Bool { perform(["mistake"]) { _ = try db.review(id, grade: grade) } }
+    func review(_ id: String, _ grade: String, entity: String = "mistake") -> Bool {
+        perform([entity]) { _ = try db.review(id, grade: grade, entity: entity) }
+    }
+    var dueCards: [Row] {
+        let today = Dates.day()
+        return records("flashcard").filter { $0["status"] != "mastered" && isReviewDue($0, today: today) }
+    }
+    var dueTotal: Int { dueReviews.count + dueCards.count }
     var dueReviews: [Row] {
         let today = Dates.day()
         return records("mistake").filter { $0["status"] != "mastered" && !$0["next_review_at"].isEmpty && $0["next_review_at"] <= today }
@@ -113,13 +122,14 @@ final class AppModel {
             WidgetBridge.schedule(self)
             loop = Task { [weak self] in
                 while !Task.isCancelled {
-                    let wait = (self?.realtimeConnected == true) ? 60 : 15
+                    let wait = (self?.realtimeConnected == true) ? 300 : 30
                     do { try await Task.sleep(for: .seconds(wait)) } catch { return }
                     self?.requestSync()
                 }
             }
         } else {
             stopRealtime()
+            localEdits.cancel()
             cancelCycle()
             WidgetBridge.publish(self)
         }
@@ -186,6 +196,7 @@ final class AppModel {
     }
     func requestSync() {
         guard active, enabled, paired else { return }
+        localEdits.cancel()
         if cycle != nil { rerun = true; return }
         let current = generation
         busy = true
@@ -277,7 +288,42 @@ final class AppModel {
             try Vault.remove()
             try db.setConfig("enabled", "0")
             try db.setConfig("relay_url", "")
+            try db.setSeenAttachmentSeq(nil)
+            localEdits.cancel()
             enabled = false; paired = false; relayURL = ""; syncStatus = "Not paired"
         } catch { self.error = error.localizedDescription }
+    }
+}
+
+/// Coalesces bursts of calls: fires `quiet` after the last poke, but never later than `maxWait` after the first.
+@MainActor final class Debouncer {
+    private let quiet: Duration, maxWait: Duration
+    private let action: () -> Void
+    private var task: Task<Void, Never>?
+    private var deadline: ContinuousClock.Instant?
+    init(quiet: Duration, maxWait: Duration, action: @escaping () -> Void) {
+        self.quiet = quiet
+        self.maxWait = maxWait
+        self.action = action
+    }
+    var pending: Bool { task != nil }
+    func poke() {
+        let now = ContinuousClock.now
+        let limit = deadline ?? now + maxWait
+        deadline = limit
+        task?.cancel()
+        let fireAt = min(now + quiet, limit)
+        task = Task { [weak self] in
+            do { try await Task.sleep(until: fireAt, clock: .continuous) } catch { return }
+            guard let self else { return }
+            self.task = nil
+            self.deadline = nil
+            self.action()
+        }
+    }
+    func cancel() {
+        task?.cancel()
+        task = nil
+        deadline = nil
     }
 }

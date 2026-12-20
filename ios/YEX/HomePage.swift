@@ -11,7 +11,8 @@ struct HomePage: View {
         let tasks = model.records("task").filter { !$0.data.flag("done") && !$0["due_date"].isEmpty && $0["due_date"] <= today }
         let doneToday = model.records("task").filter { $0.data.flag("done") && Dates.activityDay($0["done_at"]) == today }.count
         let exams = model.records("exam").filter { $0["status"] == "upcoming" && $0["date"] >= today }.sorted { $0["date"] < $1["date"] }
-        let due = model.dueReviews.count
+        let cardsDue = model.dueCards.count
+        let due = model.dueReviews.count + cardsDue
         Page(title: greeting, subtitle: Date().formatted(.dateTime.weekday(.wide).month(.wide).day().locale(Locale(identifier: "en_US_POSIX")))) {
             CountdownCard()
 
@@ -52,8 +53,8 @@ struct HomePage: View {
                     HStack(spacing: 12) {
                         Tile(icon: "brain.head.profile", color: "lilac", size: 34)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("\(due) mistake\(due == 1 ? "" : "s") to review").font(.subheadline.weight(.semibold))
-                            Text("Spaced review · a few minutes").font(.caption).foregroundStyle(theme.muted)
+                            Text("\(due) to review").font(.subheadline.weight(.semibold))
+                            Text(cardsDue > 0 ? "\(cardsDue) flashcard\(cardsDue == 1 ? "" : "s") · \(due - cardsDue) mistake\(due - cardsDue == 1 ? "" : "s")" : "Spaced review · a few minutes").font(.caption).foregroundStyle(theme.muted)
                         }
                         Spacer()
                         Text("Review").font(.subheadline.weight(.semibold)).foregroundStyle(theme.accent)

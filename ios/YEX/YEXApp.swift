@@ -5,20 +5,62 @@ import UserNotifications
 struct YEXApp: App {
     @State private var model: AppModel?
     @State private var startupError: String?
+    @State private var splash = true
+    @State private var splashFading = false
     var body: some Scene {
         WindowGroup {
-            Group {
+            ZStack {
                 if let model { RootView().environment(model) }
                 else if let startupError { ContentUnavailableView("Could not open YEX", systemImage: "externaldrive.badge.exclamationmark", description: Text(startupError)) }
-                else { ProgressView("Opening YEX…") }
-            }.task {
+                if splash {
+                    SplashView()
+                        .opacity(splashFading ? 0 : 1)
+                        .allowsHitTesting(!splashFading)
+                        .zIndex(1)
+                }
+            }
+            .task {
                 guard model == nil, startupError == nil else { return }
+                let started = Date()
                 do {
                     let directory = URL.applicationSupportDirectory.appendingPathComponent("YEX", isDirectory: true)
                     model = try AppModel(db: Database(directory: directory))
                 } catch { startupError = error.localizedDescription }
+                // Let the wordmark land so the hand-off from the launch screen doesn't flash.
+                let shown = Date().timeIntervalSince(started)
+                if shown < 0.7 { try? await Task.sleep(for: .seconds(0.7 - shown)) }
+                withAnimation(.easeOut(duration: 0.45)) { splashFading = true }
+                try? await Task.sleep(for: .milliseconds(480))
+                splash = false
             }
         }
+    }
+}
+
+/// Continues the static launch screen (same navy and centered mark), then adds the stars and wordmark.
+struct SplashView: View {
+    @State private var appeared = false
+    var body: some View {
+        ZStack {
+            Color("LaunchBackground")
+            StarrySky(progress: 0.35).opacity(appeared ? 1 : 0)
+            Image("LaunchLogo")
+                .scaleEffect(appeared ? 0.92 : 1)
+            VStack(spacing: 6) {
+                Text("YEX").font(.yexSerif(size: 30, weight: .semibold)).serifTracking(2)
+                Text(countdownLines[Calendar.current.ordinality(of: .day, in: .era, for: Date()).map { $0 % countdownLines.count } ?? 0])
+                    .font(.yexSerif(size: 15, italic: true)).multilineTextAlignment(.center).opacity(0.7)
+                    .padding(.horizontal, 40)
+            }
+            .foregroundStyle(Color(hex: 0xF2EED8))
+            .offset(y: 104)
+            .opacity(appeared ? 1 : 0)
+            .offset(y: appeared ? 0 : 8)
+        }
+        .ignoresSafeArea()
+        .onAppear { withAnimation(.easeOut(duration: 0.5)) { appeared = true } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("YEX")
     }
 }
 
@@ -39,12 +81,20 @@ enum AppTab: String, CaseIterable {
 enum Route: Hashable {
     case subject(String)
     case lesson(String, mistakes: Bool)
-    case journal, timeline, sync, appearance, countdown, profile, notifications
+    case review, journal, timeline, sync, appearance, countdown, profile, notifications
 }
 
-enum ReviewScope: Identifiable, Hashable {
-    case due, subject(String), lesson(String)
+/// What a review session covers. Lessons always include every open item; subjects and the global queue are due-only unless `all`.
+struct ReviewScope: Identifiable, Hashable {
+    enum Source: String { case all, flashcards, mistakes }
+    var source: Source = .all
+    var subject: String?
+    var lesson: String?
+    var all = false
     var id: Self { self }
+    static var due: Self { Self() }
+    static func subject(_ id: String, all: Bool = true, source: Source = .all) -> Self { Self(source: source, subject: id, all: all) }
+    static func lesson(_ id: String, source: Source = .all) -> Self { Self(source: source, lesson: id) }
 }
 
 @MainActor @Observable
@@ -122,7 +172,7 @@ struct RootView: View {
             router.tab = .stats
         case "review":
             router.tab = .home
-            if !model.dueReviews.isEmpty { router.review = .due }
+            if model.dueTotal > 0 { router.review = .due }
         default:
             router.paths[.home] = []
             router.tab = .home
@@ -156,6 +206,8 @@ struct RootView: View {
         case "subject-ar": if let s = model.records("subject").first(where: { isRTL($0["name"]) }) { router.open(.subject(s.id), in: .study) }
         case "mistakes": if let lesson { router.open(.lesson(lesson.id, mistakes: true), in: .study) }
         case "review": router.review = .due
+        case "review-home": router.open(.review, in: .study)
+        case "cards": if let l = model.records("flashcard").first(where: { !$0["lesson_id"].isEmpty })?["lesson_id"] { router.open(.lesson(l, mistakes: false), in: .study) }
         case "journal": router.open(.journal, in: .more)
         case "sync": router.open(.sync, in: .more)
         default: break
@@ -170,6 +222,7 @@ struct RouteView: View {
         switch route {
         case .subject(let id): SubjectPage(subjectID: id)
         case .lesson(let id, let mistakes): LessonPage(lessonID: id, startOnMistakes: mistakes)
+        case .review: ReviewHome()
         case .journal: JournalPage()
         case .timeline: TimelinePage()
         case .sync: SyncSettings()

@@ -56,7 +56,7 @@ extension WidgetSnapshot {
                 return ExamItem(id: e.id, title: e["title"], kind: e["kind"], subject: name, color: color, date: e["date"], time: e["time"])
             }
         var reviews: [String: Int] = [:]
-        for m in model.records("mistake") where m["status"] != "mastered" && !m["next_review_at"].isEmpty {
+        for m in model.records("mistake") + model.records("flashcard") where m["status"] != "mastered" && !m["next_review_at"].isEmpty {
             reviews[String(m["next_review_at"].prefix(10)), default: 0] += 1
         }
         reviewsByDay = reviews

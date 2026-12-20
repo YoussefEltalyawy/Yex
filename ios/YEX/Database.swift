@@ -44,6 +44,7 @@ final class Database: @unchecked Sendable {
                     }
                 }
             }
+            try dropLocalOnlyDirty()
         } catch {
             sqlite3_close(db)
             db = nil
@@ -140,6 +141,7 @@ final class Database: @unchecked Sendable {
                   keys.map { row[$0] ?? .null })
     }
     func dirty(_ entity: String, _ id: String, _ time: String) throws {
+        if Self.isLocalOnly(entity, id) { return }
         try query("""
         INSERT INTO sync_dirty(entity,id,updated_at) VALUES (?,?,?) ON CONFLICT(entity,id) DO UPDATE SET
         updated_at=MAX(sync_dirty.updated_at,excluded.updated_at)
@@ -172,6 +174,12 @@ final class Database: @unchecked Sendable {
                 }
             }
             if before == nil && p["next_review_at"] == nil { p["next_review_at"] = .text(Dates.day(Dates.add(1, to: today))) }
+        case "flashcard":
+            let choices = (p["choices"] ?? before?["choices"])?.array.count ?? 0
+            if let i = p["correct_choice"]?.int, i < 0 || (choices > 0 && i >= choices) {
+                throw YEXError.message("Pick an answer within the choice list.")
+            }
+            if before == nil && p["next_review_at"] == nil { p["next_review_at"] = .text(Dates.day(today)) }
         case "goal":
             if let status = p["status"]?.string {
                 if status != "achieved" { p["achieved_at"] = .null }
@@ -235,9 +243,10 @@ final class Database: @unchecked Sendable {
         default: return nil
         }
     }
-    func review(_ id: String, grade: String, today: Date = Date()) throws -> Row {
+    /// Spaced review for a mistake or flashcard (hooks.rs review_mistake / review_flashcard).
+    func review(_ id: String, grade: String, entity: String = "mistake", today: Date = Date()) throws -> Row {
         try transaction {
-            let count = try raw("mistake", id: id)?.int("review_count") ?? 0
+            let count = try raw(entity, id: id)?.int("review_count") ?? 0
             let ladder = [1, 3, 7, 14, 30, 60]
             func stage(_ n: Int) -> Int { ladder[min(max(n, 0), ladder.count - 1)] }
             let result: (count: Int, days: Int)
@@ -248,10 +257,10 @@ final class Database: @unchecked Sendable {
             case "easy": result = (count + 2, stage(count + 1))
             default: throw YEXError.message("Unknown review grade.")
             }
-            return try write("mistake", id: id, [
+            return try write(entity, id: id, [
                 "review_count": .int(result.count), "last_reviewed_at": .text(Dates.stamp()),
                 "next_review_at": .text(Dates.day(Dates.add(result.days, to: today))),
-                "status": .text(result.count >= 4 && grade != "again" ? "mastered" : "reviewing")
+                "status": .text(result.count >= 4 && grade != "again" ? "mastered" : entity == "flashcard" ? "learning" : "reviewing")
             ], today: today)
         }
     }
@@ -289,6 +298,9 @@ final class Database: @unchecked Sendable {
             try dirty("kv", key, ts)
         }
     }
+    func dropLocalOnlyDirty() throws {
+        for key in Self.localOnlySettings { try query("DELETE FROM sync_dirty WHERE entity='kv' AND id=?", [.text(key)]) }
+    }
     func config(_ key: String) throws -> String? {
         try query("SELECT value FROM sync_config WHERE key=?", [.text(key)]).first?["value"]?.string
     }
@@ -298,11 +310,12 @@ final class Database: @unchecked Sendable {
     func resetSync() throws {
         try transaction {
             try setConfig("last_pull_seq", "0")
-            try exec("DELETE FROM sync_attachments_synced; DELETE FROM sync_dirty;")
+            try exec("DELETE FROM sync_attachments_synced; DELETE FROM sync_dirty; DELETE FROM sync_config WHERE key='seen_att_seq';")
             for e in entities {
                 try query("INSERT INTO sync_dirty SELECT ?, id, updated_at FROM \(e.table)", [.text(e.name)])
             }
             try query("INSERT INTO sync_dirty SELECT 'kv', key, updated_at FROM kv")
+            try dropLocalOnlyDirty()
         }
     }
 }

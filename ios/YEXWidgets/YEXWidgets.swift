@@ -49,7 +49,7 @@ struct ReviewsWidget: Widget {
 }
 
 struct StudyTimeWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.focus, "Study time", "Hours studied today, your week and streak.") }
+    var body: some WidgetConfiguration { configuration(.focus, "Study stats", "Hours studied today, your week and streak.") }
 }
 
 @main
