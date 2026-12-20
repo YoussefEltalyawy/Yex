@@ -9,8 +9,12 @@ export const queryClient = new QueryClient({
   },
 });
 
-/** Every mutation can touch related rows (inherit/cascade/hooks): refresh all local data. */
-export const invalidateAll = () => queryClient.invalidateQueries({ queryKey: ["db"] });
+/** Every mutation or external sync can touch related rows or settings: refresh all local data. */
+export const invalidateAll = () =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["db"] }),
+    queryClient.invalidateQueries({ queryKey: ["settings"] }),
+  ]);
 
 export function useList<E extends EntityName>(entity: E, query?: ListQuery, enabled = true) {
   return useQuery({

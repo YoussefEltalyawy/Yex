@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Added: auto-numbered repeating tasks (`increment` flag) using the exact desktop `bump_last_number` rules (ASCII and Arabic-Indic digits, zero-padding preserved), plus a "Numbering" toggle and live "Next: …" preview in the task editor.
 - Changed: polished the "Deck cleared" review summary with larger brand-navy sparkles, tinted Again/Hard/Good/Easy stat cards, balanced subtitle wrapping, and a full-width Done button.
 - Fixed: moved splash fade state into a `View` container with `.compositingGroup()` and an explicit `.animation(.easeInOut(duration: 0.55), value:)` so the splash screen reliably fades out instead of snapping away.
+- Fixed (desktop): `invalidateAll()` now also invalidates the `["settings"]` React Query cache on `db-changed`, so presets and other settings created, edited, or deleted on iOS appear live on desktop without restarting.
 
 ### iOS companion 1.4.3 (build 13)
 - Fixed: inline math containing spaces no longer splits across lines or clips past the right edge; long equations scale to fit inside narrow lines and callouts, math inside headings matches the heading size, and `\sqrt{x^2}` keeps its superscripts.
