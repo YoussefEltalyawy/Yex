@@ -20,24 +20,29 @@ struct StudyPage: View {
         let subjects = model.records("subject").filter { !$0.data.flag("archived") }
         let lessons = Dictionary(grouping: model.records("lesson")) { $0["subject_id"] }
         let open = Dictionary(grouping: model.records("mistake").filter { $0["status"] != "mastered" }) { $0["subject_id"] }
-        let due = model.dueReviews.count
+        let cardsDue = model.dueCards.count
+        let mistakesDue = model.dueReviews.count
+        let due = cardsDue + mistakesDue
         Page(title: "Study", subtitle: "\(subjects.count) subject\(subjects.count == 1 ? "" : "s")") {
             HeaderButton(icon: "plus", label: "New subject") { addingSubject = true }
         } content: {
-            if due > 0 {
-                Button { router.review = .due } label: {
-                    HStack(spacing: 12) {
-                        Tile(icon: "brain.head.profile", color: "lilac", size: 34)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("\(due) mistake\(due == 1 ? "" : "s") due").font(.subheadline.weight(.semibold))
-                            Text("Review them one at a time").font(.caption).foregroundStyle(theme.muted)
-                        }
-                        Spacer()
-                        Text("Review").font(.subheadline.weight(.semibold)).foregroundStyle(theme.accent)
+            NavigationLink(value: Route.review) {
+                HStack(spacing: 12) {
+                    Tile(icon: "brain.head.profile", color: "lilac", size: 34)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(due > 0 ? "\(due) due for review" : "Review").font(.subheadline.weight(.semibold))
+                        Text(due > 0 ? "\(cardsDue) flashcard\(cardsDue == 1 ? "" : "s") · \(mistakesDue) mistake\(mistakesDue == 1 ? "" : "s")" : "Flashcards and mistakes by deck")
+                            .font(.caption).foregroundStyle(theme.muted)
                     }
-                    .padding(14).cardSurface()
-                }.buttonStyle(.plain)
-            }
+                    Spacer()
+                    if due > 0 {
+                        Button("Review") { router.review = .due }.font(.subheadline.weight(.semibold)).yexButton(prominent: true)
+                    } else {
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(theme.muted)
+                    }
+                }
+                .padding(14).cardSurface()
+            }.buttonStyle(.plain)
             if subjects.isEmpty {
                 EmptyLine(text: "No subjects yet. Pair with YEX on Windows or tap +.", icon: "books.vertical")
             } else {
@@ -105,6 +110,7 @@ struct SubjectPage: View {
         let byChapter = Dictionary(grouping: lessons) { $0["chapter_id"] }
         let byLesson = Dictionary(grouping: mistakes) { $0["lesson_id"] }
         let open = mistakes.filter { $0["status"] != "mastered" }.count
+        let openCards = model.records("flashcard").filter { $0["subject_id"] == subjectID && $0["status"] != "mastered" }.count
         let done = lessons.filter(isDone).count
         let today = Dates.day()
         let exams = model.records("exam").filter { $0["subject_id"] == subjectID && $0["status"] == "upcoming" && $0["date"] >= today }.sorted { $0["date"] < $1["date"] }
@@ -126,8 +132,8 @@ struct SubjectPage: View {
                         ProgressView(value: lessons.isEmpty ? 0 : Double(done) / Double(lessons.count)).tint(theme.tint(color))
                         Text("\(lessons.isEmpty ? 0 : Int((Double(done) / Double(lessons.count) * 100).rounded()))%")
                             .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(theme.tintInk(color))
-                        if open > 0 {
-                            Button("Review \(open)", systemImage: "brain.head.profile") { router.review = .subject(subjectID) }
+                        if open + openCards > 0 {
+                            Button("Review \(open + openCards)", systemImage: "brain.head.profile") { router.review = .subject(subjectID) }
                                 .font(.caption.weight(.semibold)).yexButton()
                         }
                     }
@@ -305,6 +311,7 @@ struct LessonPage: View {
     @State private var filter = "all"
     @State private var format = "all"
     @State private var logging = false
+    @State private var addingCard = false
     @State private var confirmDelete = false
     @State private var editingNotes = false
     @FocusState private var titleFocused: Bool
@@ -313,6 +320,7 @@ struct LessonPage: View {
         let subject = model.subject(lesson?["subject_id"] ?? "")
         let chapter = model.row("chapter", lesson?["chapter_id"] ?? "")
         let mistakes = model.records("mistake").filter { $0["lesson_id"] == lessonID }
+        let cards = model.records("flashcard").filter { $0["lesson_id"] == lessonID }
         let status = lesson?["status"].isEmpty == false ? lesson!["status"] : "not_started"
         ZStack(alignment: .top) {
             theme.canvas.ignoresSafeArea()
@@ -347,9 +355,11 @@ struct LessonPage: View {
                             }
                         }
                     }
-                    UnderlineTabs(tabs: [("notes", "Notes", nil), ("mistakes", "Mistakes", mistakes.count)], selection: $tab)
+                    UnderlineTabs(tabs: [("notes", "Notes", nil), ("cards", "Cards", cards.count), ("mistakes", "Mistakes", mistakes.count)], selection: $tab)
                     if tab == "notes" {
                         NotesTab(lessonID: lessonID, notes: lesson?["notes"] ?? "", editing: $editingNotes)
+                    } else if tab == "cards" {
+                        cardsTab(cards)
                     } else {
                         mistakesTab(mistakes)
                     }
@@ -375,14 +385,35 @@ struct LessonPage: View {
             Button("Delete lesson", role: .destructive) { model.remove("lesson", lessonID); dismiss() }
         }
         .sheet(isPresented: $logging) { MistakeSheet(mistake: nil, lessonID: lessonID) }
+        .sheet(isPresented: $addingCard) { FlashcardSheet(card: nil, lessonID: lessonID) }
         .onAppear {
             if name.isEmpty { name = lesson?["name"] ?? "" }
             if startOnMistakes { tab = "mistakes" }
+            #if DEBUG || YEX_DEMO
+            let args = ProcessInfo.processInfo.arguments
+            if let i = args.firstIndex(of: "-yex-lesson-tab"), i + 1 < args.count { tab = args[i + 1] }
+            if args.contains("-yex-edit-notes") { editingNotes = true }
+            #endif
         }
     }
     private func saveName() {
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !n.isEmpty, n != model.row("lesson", lessonID)?["name"] { model.save("lesson", lessonID, ["name": .text(n)]) }
+    }
+    @ViewBuilder private func cardsTab(_ cards: [Row]) -> some View {
+        let open = cards.filter { $0["status"] != "mastered" }.count
+        HStack(spacing: 10) {
+            if open > 0 { Button("Review \(open)", systemImage: "rectangle.on.rectangle.angled") { router.review = .lesson(lessonID, source: .flashcards) }.yexButton() }
+            Spacer()
+            Button("New card", systemImage: "plus") { addingCard = true }.yexButton(prominent: true)
+        }
+        .font(.subheadline.weight(.semibold))
+        if cards.isEmpty {
+            EmptyLine(text: "No flashcards for this lesson yet. Basic, fill-in-the-blank, MCQ and true/false all work.", icon: "rectangle.on.rectangle.angled")
+        }
+        LazyVStack(spacing: 12) {
+            ForEach(cards) { c in FlashcardCard(card: c) }
+        }
     }
     @ViewBuilder private func mistakesTab(_ mistakes: [Row]) -> some View {
         let shown = mistakes.filter { (filter == "all" || $0["status"] == filter) && (format == "all" || $0["format"] == format) }
@@ -399,7 +430,7 @@ struct LessonPage: View {
             }
         }
         HStack(spacing: 10) {
-            if open > 0 { Button("Review \(open)", systemImage: "brain.head.profile") { router.review = .lesson(lessonID) }.yexButton() }
+            if open > 0 { Button("Review \(open)", systemImage: "brain.head.profile") { router.review = .lesson(lessonID, source: .mistakes) }.yexButton() }
             Spacer()
             Button("Log mistake", systemImage: "plus") { logging = true }.yexButton(prominent: true)
         }
@@ -421,24 +452,17 @@ struct NotesTab: View {
     var notes: String
     @Binding var editing: Bool
     @State private var draft = ""
+    @State private var seeded = false
     @State private var saved = false
-    @FocusState private var focused: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if editing {
-                HStack(spacing: 6) {
-                    format("H", "Heading") { insertLine("## ") }
-                    format("list.bullet", "Bullet") { insertLine("- ") }
-                    format("list.number", "Numbered") { insertLine("1. ") }
-                    format("text.quote", "Quote") { insertLine("> ") }
-                    format("bold", "Bold") { draft += "****" }
+                HStack {
+                    Text("Select text for formatting, or use the bar above the keyboard.").font(.caption).foregroundStyle(theme.muted)
                     Spacer()
                     if saved { Text("Saved").font(.caption).foregroundStyle(theme.muted).transition(.opacity) }
                 }
-                TextField("Start your lesson notes… Use # for headings and - for lists.", text: $draft, axis: .vertical)
-                    .lineLimit(14...)
-                    .focused($focused)
-                    .textDirection(draft)
+                RichTextEditor(text: $draft, placeholder: "Start your lesson notes…", minHeight: 320, focusOnAppear: true)
                 PhotoAttachButtons { path in draft += (draft.isEmpty || draft.hasSuffix("\n") ? "" : "\n") + "![](\(path))\n" }
                     .font(.subheadline)
             } else if notes.isEmpty {
@@ -455,27 +479,22 @@ struct NotesTab: View {
             }
         }
         .task(id: draft) {
-            guard editing, draft != notes else { return }
+            guard editing, seeded, draft != notes else { return }
             try? await Task.sleep(for: .milliseconds(900))
             persist()
         }
-        .onChange(of: editing) { _, now in if !now { persist(); focused = false } }
+        .onAppear { if editing && !seeded { startEditing() } }
+        .onChange(of: editing) { _, now in if now { if !seeded { startEditing() } } else { persist(); seeded = false } }
         .onDisappear { if editing { persist() } }
     }
-    private func startEditing() { draft = notes; editing = true; focused = true }
+    /// The draft is only saved after it has been seeded from the stored notes, so entering edit mode can never blank them.
+    private func startEditing() { draft = notes; seeded = true; editing = true }
     private func persist() {
-        guard draft != notes else { return }
+        guard seeded, draft != notes else { return }
         if model.save("lesson", lessonID, ["notes": .text(draft)]) {
             withAnimation { saved = true }
             Task { try? await Task.sleep(for: .seconds(2)); withAnimation { saved = false } }
         }
-    }
-    private func insertLine(_ prefix: String) { draft += (draft.isEmpty || draft.hasSuffix("\n") ? "" : "\n") + prefix }
-    private func format(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Group { if icon == "H" { Text("H").font(.yexSerif(size: 15)) } else { Image(systemName: icon) } }
-                .frame(width: 34, height: 32).background(theme.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 9))
-        }.buttonStyle(.plain).accessibilityLabel(label)
     }
 }
 
@@ -681,180 +700,6 @@ struct MistakeCard: View {
 }
 
 // MARK: - Review session
-
-struct ReviewSession: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
-    @Environment(\.dismiss) private var dismiss
-    var scope: ReviewScope
-    @State private var queue: [Row]?
-    @State private var index = 0
-    @State private var revealed = false
-    @State private var picked: Int?
-    @State private var attempt = ""
-    @State private var covered: [Bool] = []
-    @State private var tally: [String: Int] = [:]
-    @State private var wrongs: CGFloat = 0
-    @State private var rights = 0
-    private let ladder = [1, 3, 7, 14, 30, 60]
-    private let grades: [(id: String, tint: String)] = [("again", "rose"), ("hard", "peach"), ("good", "sky"), ("easy", "mint")]
-    var body: some View {
-        NavigationStack {
-            ZStack {
-                theme.canvas.ignoresSafeArea()
-                if let queue {
-                    if index < queue.count, let m = model.row("mistake", queue[index].id) ?? Optional(queue[index]) {
-                        ScrollView { card(m).padding(18).padding(.bottom, 24) }
-                            .safeAreaInset(edge: .bottom) { bottomBar(m).padding(.horizontal, 18).padding(.bottom, 8) }
-                            .id(m.id)
-                            .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
-                    } else { summary(queue.count) }
-                }
-            }
-            .foregroundStyle(theme.ink)
-            .navigationTitle(queue.map { index < $0.count ? "\(index + 1) of \($0.count)" : "Done" } ?? "Review")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close") }
-            }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if let queue, !queue.isEmpty {
-                    ProgressView(value: Double(min(index, queue.count)), total: Double(queue.count)).tint(theme.accent).padding(.horizontal, 18).padding(.top, 4)
-                }
-            }
-        }
-        .onAppear {
-            guard queue == nil else { return }
-            let today = Dates.day()
-            let all = model.records("mistake").filter { $0["status"] != "mastered" }
-            let list: [Row] = switch scope {
-            case .due: all.filter { !$0["next_review_at"].isEmpty && $0["next_review_at"] <= today }
-            case .subject(let id): all.filter { $0["subject_id"] == id }
-            case .lesson(let id): all.filter { $0["lesson_id"] == id }
-            }
-            queue = list.sorted { ($0["next_review_at"], $0["created_at"]) < ($1["next_review_at"], $1["created_at"]) }
-        }
-    }
-    private func interactive(_ m: Row) -> Bool { m["format"] != "essay" && m.data["correct_choice"]?.int != nil && !m.data.values("choices").isEmpty }
-    private func suggested(_ m: Row) -> String? {
-        guard revealed else { return nil }
-        if interactive(m), let p = picked { return p == m.data["correct_choice"]?.int ? "good" : "again" }
-        let points = m.data.values("key_points")
-        if m["format"] == "essay", !points.isEmpty {
-            let r = Double(covered.filter { $0 }.count) / Double(points.count)
-            return r == 1 ? "easy" : r >= 0.75 ? "good" : r >= 0.4 ? "hard" : "again"
-        }
-        return nil
-    }
-    private func days(_ m: Row, _ g: String) -> Int {
-        let n = m.data.int("review_count")
-        let stage = { (k: Int) in ladder[min(max(k, 0), ladder.count - 1)] }
-        switch g { case "again": return 1; case "hard": return min(stage(n), 3); case "good": return stage(n); default: return stage(n + 1) }
-    }
-    @ViewBuilder private func card(_ m: Row) -> some View {
-        let subject = model.subject(m["subject_id"])
-        let lesson = model.row("lesson", m["lesson_id"])
-        let isMcq = m["format"] != "essay"
-        let choices = m.data.values("choices").map { $0.string ?? "" }
-        let points = m.data.values("key_points").compactMap(\.string)
-        let kind = m["kind"].isEmpty ? "concept" : m["kind"]
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 8) {
-                if let subject { Tile(icon: subjectIcon(subject["icon"]), color: subject["color"], size: 26) }
-                Text([subject?["name"] ?? "", lesson?["name"] ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption.weight(.medium)).foregroundStyle(theme.muted).lineLimit(1)
-                Spacer(minLength: 0)
-                Badge(title: kindLabel[kind] ?? pretty(kind), color: kindTint[kind] ?? "sand")
-            }
-            if !m["title"].isEmpty { RowText(value: m["title"]).font(.yexSerif(.title3, weight: .semibold)) }
-            if !m["question"].isEmpty { MarkdownView(text: m["question"]).font(.body) }
-            if isMcq && !choices.isEmpty {
-                ChoiceList(choices: choices, correct: m.data["correct_choice"]?.int, mine: picked, revealed: revealed, large: true,
-                           onPick: interactive(m) ? { i in pick(m, i) } : nil)
-                    .modifier(Shake(animatableData: wrongs))
-                    .keyframeAnimator(initialValue: 1.0, trigger: rights) { v, s in v.scaleEffect(s) } keyframes: { _ in
-                        SpringKeyframe(1.025, duration: 0.12); SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
-                    }
-                if interactive(m) && !revealed { Text("Tap your answer").font(.caption).foregroundStyle(theme.muted) }
-            }
-            if !isMcq {
-                TextField("Try answering from memory first…", text: $attempt, axis: .vertical).lineLimit(4...12)
-                    .padding(12).background(theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .disabled(revealed).textDirection(attempt)
-            }
-            if revealed {
-                if isMcq, choices.isEmpty, let c = m.data["correct_choice"]?.int {
-                    AnswerBox(label: "Answer", tint: "mint") { Text(letter(c)).fontWeight(.semibold) }
-                }
-                if !isMcq {
-                    if !m["correct_answer"].isEmpty { AnswerBox(label: "Model answer", tint: "mint") { MarkdownView(text: m["correct_answer"]) } }
-                    if !points.isEmpty {
-                        AnswerBox(label: "Tick the points you covered", tint: "sand") {
-                            KeyPoints(points: points, checked: covered) { i in covered[i].toggle() }
-                        }
-                    }
-                }
-                if !m["explanation"].isEmpty { AnswerBox(label: "Key idea", tint: "sky") { MarkdownView(text: m["explanation"]) } }
-            }
-        }
-        .textDirection(m["title"] + m["question"])
-    }
-    @ViewBuilder private func bottomBar(_ m: Row) -> some View {
-        if revealed {
-            let s = suggested(m)
-            HStack(spacing: 8) {
-                ForEach(grades, id: \.id) { g in
-                    Button { grade(m, g.id) } label: {
-                        VStack(spacing: 2) {
-                            Text(pretty(g.id)).font(.subheadline.weight(.semibold))
-                            Text(days(m, g.id) == 1 ? "1 day" : "\(days(m, g.id)) days").font(.caption2).opacity(0.75)
-                        }
-                        .frame(maxWidth: .infinity).frame(height: 54)
-                        .foregroundStyle(s == g.id ? Color.white : theme.tintInk(g.tint))
-                        .background(s == g.id ? theme.tintInk(g.tint) : theme.tint(g.tint).opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }.buttonStyle(.plain)
-                }
-            }
-            .padding(6).yexGlass()
-        } else if !interactive(m) {
-            Button { withAnimation(.snappy) { revealed = true; covered = Array(repeating: false, count: m.data.values("key_points").count) } } label: {
-                Text("Show answer").font(.headline).frame(maxWidth: .infinity).frame(height: 50)
-            }.yexButton(prominent: true)
-        }
-    }
-    private func pick(_ m: Row, _ i: Int) {
-        let right = i == m.data["correct_choice"]?.int
-        Feedback.play(right ? .correct : .wrong)
-        withAnimation(.snappy(duration: 0.25)) { picked = i; revealed = true }
-        if right { rights += 1 } else { withAnimation(.linear(duration: 0.4)) { wrongs += 1 } }
-    }
-    private func grade(_ m: Row, _ g: String) {
-        guard model.review(m.id, g) else { return }
-        Feedback.play(.swish)
-        tally[g, default: 0] += 1
-        withAnimation(.snappy) { index += 1; revealed = false; picked = nil; attempt = ""; covered = [] }
-    }
-    private func summary(_ count: Int) -> some View {
-        VStack(spacing: 16) {
-            Image(systemName: count == 0 ? "checkmark.seal" : "sparkles").font(.system(size: 44)).foregroundStyle(theme.tint("mint"))
-            Text(count == 0 ? "Nothing to review" : "Deck cleared").font(.yexSerif(.title, weight: .semibold))
-            if count > 0 {
-                HStack(spacing: 14) {
-                    ForEach(grades, id: \.id) { g in
-                        VStack(spacing: 2) {
-                            Text("\(tally[g.id] ?? 0)").font(.yexSerif(.title3, weight: .semibold)).monospacedDigit().foregroundStyle(theme.tintInk(g.tint))
-                            Text(pretty(g.id)).font(.caption).foregroundStyle(theme.muted)
-                        }
-                    }
-                }
-            }
-            Text("Mistakes come back on a 1, 3, 7, 14, 30, 60 day ladder.").font(.footnote).foregroundStyle(theme.muted).multilineTextAlignment(.center)
-            Button("Done") { dismiss() }.font(.headline).yexButton(prominent: true).padding(.top, 8)
-        }.padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay { if count > 0 { Confetti() } }
-        .onAppear { if count > 0 { Feedback.play(.success) } }
-    }
-}
 
 // MARK: - Sheets
 

@@ -27,7 +27,7 @@ enum Feedback {
                 p.prepareToPlay()
                 loaded[s] = p
             }
-            await MainActor.run { players = loaded }
+            await MainActor.run { [loaded] in players = loaded }
         }
     }
 

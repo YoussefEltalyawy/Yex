@@ -38,11 +38,11 @@ enum Reminders {
             }
         }
         if enabled("notify.reviews") {
-            let open = model.records("mistake").filter { $0["status"] != "mastered" && !$0["next_review_at"].isEmpty }
+            let open = (model.records("mistake") + model.records("flashcard")).filter { $0["status"] != "mastered" && !$0["next_review_at"].isEmpty }
             let at = minutes("notify.reviewTime", 20 * 60)
             for d in days {
                 let n = open.filter { $0["next_review_at"] <= d }.count
-                if n > 0 { add("review.\(d)", d, at, "\(n) mistake\(n == 1 ? "" : "s") to review", "A few minutes now keeps them from coming back.") }
+                if n > 0 { add("review.\(d)", d, at, "\(n) item\(n == 1 ? "" : "s") to review", "A few minutes now keeps them from coming back.") }
             }
         }
         if enabled("notify.tasks") {
@@ -95,7 +95,7 @@ struct NotificationSettings: View {
             Card {
                 Toggle(isOn: $exams) { label("Exams", "Day before at 6 PM and the morning of at 7 AM", "calendar", "rose") }
                 Divider()
-                Toggle(isOn: $reviews) { label("Due reviews", "When mistakes are due", "brain.head.profile", "lilac") }
+                Toggle(isOn: $reviews) { label("Due reviews", "When flashcards or mistakes are due", "brain.head.profile", "lilac") }
                 if reviews { time("Remind at", $reviewTime) }
                 Divider()
                 Toggle(isOn: $tasks) { label("Today's tasks", "Morning list of tasks due", "checklist", "mint") }

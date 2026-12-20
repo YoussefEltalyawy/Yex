@@ -66,6 +66,84 @@ final class CryptoTests: XCTestCase {
     }
 }
 
+final class SyncEfficiencyTests: XCTestCase {
+    var dirs: [URL] = []
+    func makeDB() throws -> Database {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        dirs.append(dir)
+        return try Database(directory: dir)
+    }
+    override func tearDown() { dirs.forEach { try? FileManager.default.removeItem(at: $0) } }
+
+    func testAttachmentSeqGating() throws {
+        XCTAssertTrue(Database.shouldTransferAttachments(attSeq: nil, seen: 4, localPending: false), "old relay: always list")
+        XCTAssertTrue(Database.shouldTransferAttachments(attSeq: 5, seen: 4, localPending: false))
+        XCTAssertTrue(Database.shouldTransferAttachments(attSeq: 5, seen: nil, localPending: false))
+        XCTAssertFalse(Database.shouldTransferAttachments(attSeq: 5, seen: 5, localPending: false))
+        XCTAssertTrue(Database.shouldTransferAttachments(attSeq: 5, seen: 5, localPending: true))
+
+        let db = try makeDB()
+        XCTAssertNil(try db.seenAttachmentSeq)
+        try db.setSeenAttachmentSeq(7)
+        XCTAssertEqual(try db.seenAttachmentSeq, 7)
+        try db.resetSync()
+        XCTAssertNil(try db.seenAttachmentSeq, "force resync clears it")
+        try db.setSeenAttachmentSeq(7)
+        try db.setSeenAttachmentSeq(nil)
+        XCTAssertNil(try db.seenAttachmentSeq)
+
+        // Pending detection compares names + sizes with what was last synced.
+        XCTAssertFalse(try db.localAttachmentsPending())
+        try FileManager.default.createDirectory(at: db.attachments, withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 10).write(to: db.attachments.appendingPathComponent("a.png"))
+        XCTAssertTrue(try db.localAttachmentsPending())
+        try db.upsert("sync_attachments_synced", key: "name", row: ["name": .text("a.png"), "sha256": .text("x"), "size_bytes": .int(10), "synced_at": .text(Dates.stamp())])
+        XCTAssertFalse(try db.localAttachmentsPending())
+        try Data(repeating: 1, count: 12).write(to: db.attachments.appendingPathComponent("a.png"))
+        XCTAssertTrue(try db.localAttachmentsPending(), "size change counts as pending")
+
+        let old = try JSONDecoder().decode(SyncResponse.self, from: Data(#"{"pull":[],"next_seq":3,"has_more":false}"#.utf8))
+        XCTAssertNil(old.att_seq)
+        let new = try JSONDecoder().decode(SyncResponse.self, from: Data(#"{"pull":[],"next_seq":3,"has_more":false,"att_seq":9}"#.utf8))
+        XCTAssertEqual(new.att_seq, 9)
+    }
+
+    func testLocalOnlySettingsNeverSync() throws {
+        let db = try makeDB()
+        try db.setSetting("focus.state", .text("running"))
+        try db.setSetting("focus.command", .text("pause"))
+        try db.setSetting("profile.name", .text("Youssef"))
+        XCTAssertEqual(try db.query("SELECT id FROM sync_dirty").map { $0.text("id") }, ["profile.name"])
+        try db.resetSync()
+        XCTAssertEqual(try db.query("SELECT id FROM sync_dirty WHERE entity='kv'").map { $0.text("id") }, ["profile.name"])
+        // Already-queued rows from older builds are dropped on open.
+        try db.query("INSERT INTO sync_dirty(entity,id,updated_at) VALUES('kv','focus.state',?)", [.text(Dates.stamp())])
+        let reopened = try Database(directory: db.directory)
+        XCTAssertTrue(try reopened.query("SELECT 1 FROM sync_dirty WHERE id='focus.state'").isEmpty)
+        // Remote focus.* rows are ignored.
+        let key = SymmetricKey(size: .bits256)
+        let wire = try WireRow(Envelope(entity: "kv", id: "focus.command", updated_at: "2999-01-01T00:00:00Z", data: ["value": .text("stop")]), key: key)
+        try db.applyPage([wire], cursor: 1, key: key)
+        XCTAssertEqual(try db.setting("focus.command"), .text("pause"))
+    }
+
+    @MainActor func testDebounceCoalescesBursts() async throws {
+        var fired = 0
+        let d = Debouncer(quiet: .milliseconds(800), maxWait: .milliseconds(1500)) { fired += 1 }
+        for _ in 0..<5 { d.poke(); try await Task.sleep(for: .milliseconds(30)) }
+        XCTAssertEqual(fired, 0, "still typing")
+        try await Task.sleep(for: .milliseconds(1600))
+        XCTAssertEqual(fired, 1, "one sync after the burst")
+        // Continuous typing still flushes by maxWait.
+        for _ in 0..<12 { d.poke(); try await Task.sleep(for: .milliseconds(250)) }
+        XCTAssertGreaterThanOrEqual(fired, 2, "maxWait forces a sync during a long burst")
+        d.cancel()
+        let before = fired
+        try await Task.sleep(for: .milliseconds(1800))
+        XCTAssertEqual(fired, before, "cancel drops the pending sync")
+    }
+}
+
 final class DatabaseTests: XCTestCase {
     var dirs: [URL] = []
     func makeDB() throws -> Database {
@@ -77,7 +155,7 @@ final class DatabaseTests: XCTestCase {
 
     func testMigrationNoSeedAndCRUD() throws {
         let db = try makeDB()
-        XCTAssertEqual(db.entities.count, 11)
+        XCTAssertEqual(db.entities.count, 12)
         XCTAssertTrue(try db.list("subject").isEmpty)
         let s = try db.save("subject", ["name": .text("Physics"), "icon": .text("atom")])
         XCTAssertEqual(s.data["color"], .text("sky"))
@@ -157,7 +235,8 @@ final class DatabaseTests: XCTestCase {
         let a = try makeDB(), b = try makeDB()
         let s = try a.save("subject", ["name": .text("Arabic"), "icon": .text("arabic")])
         let t = try a.save("task", ["title": .text("اقرأ الدرس"), "subject_id": .text(s.id)])
-        try a.setSetting("focus.state", .object(["status": .text("idle")]))
+        try a.setSetting("countdown.title", .object(["status": .text("idle")]))
+        try a.setSetting("focus.state", .object(["status": .text("running")]))
         // A pushes to relay (simulated as an in-memory log); B pulls.
         var relay: [WireRow] = []
         let push = try a.pushBatch(key: key)
@@ -167,7 +246,8 @@ final class DatabaseTests: XCTestCase {
         XCTAssertTrue(try a.query("SELECT 1 FROM sync_dirty").isEmpty)
         try b.applyPage(relay, cursor: relay.count, key: key)
         XCTAssertEqual(try b.raw("task", id: t.id)?.text("title"), "اقرأ الدرس")
-        XCTAssertEqual(try b.setting("focus.state")?.object.text("status"), "idle")
+        XCTAssertEqual(try b.setting("countdown.title")?.object.text("status"), "idle")
+        XCTAssertNil(try b.setting("focus.state"), "local-only settings never leave the device")
         XCTAssertTrue(try b.query("SELECT 1 FROM sync_dirty").isEmpty, "pulled rows do not echo")
         // B edits; LWW: newer wins, older is ignored.
         _ = try b.save("task", id: t.id, ["done": .bool(true)])

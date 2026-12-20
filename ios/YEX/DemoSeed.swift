@@ -11,7 +11,7 @@ extension AppModel {
         let chem = try db.save("subject", ["name": .text("Chemistry"), "icon": .text("flask"), "color": .text("mint")])
         let ch = try db.save("chapter", ["subject_id": .text(physics.id), "name": .text("Electric current")])
         _ = try db.save("lesson", ["chapter_id": .text(ch.id), "name": .text("Ohm's law"), "status": .text("done"),
-                                 "notes": .text("# Ohm's law\n\n**V = IR** — current is proportional to voltage.\n\n- Series: resistances add\n- Parallel: reciprocals add\n\n| Circuit | Current | Voltage |\n| --- | --- | --- |\n| Series | same everywhere | splits across resistors |\n| Parallel | splits across branches | same on every branch |\n\nقانون أوم: شدة التيار تتناسب طرديا مع فرق الجهد.")])
+                                 "notes": .text(Self.demoRichNotes)])
         _ = try db.save("lesson", ["chapter_id": .text(ch.id), "name": .text("Kirchhoff's laws"), "status": .text("in_progress")])
         _ = try db.save("task", ["title": .text("Solve 20 MCQs on Ohm's law"), "priority": .text("high"), "due_date": day(0), "subject_id": .text(physics.id)])
         _ = try db.save("task", ["title": .text("مراجعة النحو"), "priority": .text("medium"), "due_date": day(0), "subject_id": .text(arabic.id)])
@@ -55,12 +55,53 @@ extension AppModel {
         for d in 1..<14 {
             _ = try db.save("task", ["title": .text("Review set \(d)"), "due_date": day(-d), "subject_id": .text(subjects[d % 3].id), "done": .bool(d % 4 != 0)])
         }
+        let ohmID = Value.text(ohm?.id ?? "")
+        _ = try db.save("flashcard", ["format": .text("basic"), "lesson_id": ohmID, "front": .text("State **Ohm's law**."), "back": .text("$V = IR$ at constant temperature."),
+                                    "hint": .text("Think V, I, R")])
+        _ = try db.save("flashcard", ["format": .text("cloze"), "lesson_id": ohmID, "front": .text("Resistors in {{parallel}} always give less than the {{smallest}} resistor.")])
+        _ = try db.save("flashcard", ["format": .text("mcq"), "lesson_id": ohmID, "front": .text("Unit of resistance?"),
+                                    "choices": .array([.text("Volt"), .text("Ohm"), .text("Ampere"), .text("Watt")]), "correct_choice": .int(1), "explanation": .text("$1\\,\\Omega = 1\\,V/A$")])
+        _ = try db.save("flashcard", ["format": .text("tf"), "lesson_id": ohmID, "front": .text("Kirchhoff's voltage law follows from conservation of energy."), "correct_bool": .bool(true)])
+        _ = try db.save("flashcard", ["format": .text("cloze"), "lesson_id": .text(nahw.id), "front": .text("المبتدأ اسم {{مرفوع}} يقع في أول الجملة.")])
+        _ = try db.save("flashcard", ["format": .text("basic"), "subject_id": .text(chem.id), "front": .text("Catalyst in the Haber process?"), "back": .text("Iron: $\\ce{N2 + 3H2 <=> 2NH3}$"),
+                                    "next_review_at": day(3)])
         if ProcessInfo.processInfo.arguments.contains("-yex-stress") { try seedStress(lesson: ohm?.id ?? "") }
         try reloadAll()
         } catch { self.error = error.localizedDescription }
     }
 }
 extension AppModel {
+    static let demoRichNotes = #"""
+    # Ohm's law
+
+    **V = IR**: current is ==proportional== to voltage at <mark data-tint="mint">constant temperature</mark>. Resistance is <span data-color="rose">not</span> a property of the <u>battery</u>.
+
+    > [!tip] Key idea
+    > Series resistances **add**; parallel ones add as reciprocals.
+
+    > [!warning]- Watch the units
+    > Use $\Omega$, not k$\Omega$, before substituting.
+
+    <details open><summary>Why is the graph a straight line?</summary>
+
+    The slope of $V$ against $I$ is the resistance $R$.
+
+    </details>
+
+    $$
+    \frac{1}{R_{eq}} = \frac{1}{R_1} + \frac{1}{R_2}
+    $$
+
+    | Circuit | Current | Voltage |
+    | --- | --- | --- |
+    | Series | same everywhere | splits across resistors |
+    | Parallel | splits across branches | same on every branch |
+
+    - [x] Derive $R_{eq}$ for two resistors
+    - [ ] Solve exercise 3
+
+    قانون أوم: شدة التيار ==تتناسب طرديا== مع فرق الجهد.
+    """#
     /// A heavy year of data: ~400 lessons, 700 mistakes, 1500 focus sessions, 600 tasks.
     func seedStress(lesson: String) throws {
         let note = String(repeating: "Some **bold** words and a [link](https://example.com) in a long paragraph.\n\n- point one\n- point two\n\n", count: 12)

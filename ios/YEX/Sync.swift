@@ -1,6 +1,19 @@
 import CryptoKit
 import Foundation
+import os
 import Security
+
+/// Debug counters for relay traffic: requests per endpoint and full sync cycles.
+enum SyncMetrics {
+    static let log = Logger(subsystem: "app.yex.companion", category: "sync")
+    private static let counts = OSAllocatedUnfairLock(initialState: [String: Int]())
+    static func count(_ key: String) {
+        let n = counts.withLock { c -> Int in c[key, default: 0] += 1; return c[key]! }
+        log.debug("\(key, privacy: .public) #\(n)")
+    }
+    static func value(_ key: String) -> Int { counts.withLock { $0[key, default: 0] } }
+    static func reset() { counts.withLock { $0 = [:] } }
+}
 
 enum WireCrypto {
     static let chunkSize = 512 * 1024
@@ -78,6 +91,40 @@ struct SyncResponse: Decodable {
     var pull: [WireRow]
     var next_seq: Int
     var has_more: Bool
+    /// Bumped by the relay whenever its attachment list changes; absent on older relays.
+    var att_seq: Int?
+}
+
+extension Database {
+    /// Settings that only make sense on one device (the desktop's live focus channel); never synced.
+    static let localOnlySettings: Set<String> = ["focus.state", "focus.command"]
+    static func isLocalOnly(_ entity: String, _ id: String) -> Bool { entity == "kv" && localOnlySettings.contains(id) }
+
+    var seenAttachmentSeq: Int? {
+        get throws { try config("seen_att_seq").flatMap(Int.init) }
+    }
+    func setSeenAttachmentSeq(_ value: Int?) throws {
+        if let value { try setConfig("seen_att_seq", String(value)) }
+        else { try query("DELETE FROM sync_config WHERE key='seen_att_seq'") }
+    }
+    /// Cheap check (names + sizes, no hashing): is there a local attachment not yet recorded as synced?
+    func localAttachmentsPending() throws -> Bool {
+        let files = (try? FileManager.default.contentsOfDirectory(at: attachments, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey])) ?? []
+        let synced = Dictionary(try query("SELECT name,size_bytes FROM sync_attachments_synced").map { ($0.text("name"), $0.int("size_bytes")) },
+                                uniquingKeysWith: { a, _ in a })
+        for path in files {
+            let name = path.lastPathComponent
+            guard WireCrypto.validName(name) else { continue }
+            let values = try path.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            guard values.isRegularFile == true else { continue }
+            if synced[name] != values.fileSize { return true }
+        }
+        return false
+    }
+    /// Only list `/attachments` when the relay's list changed, the relay is too old to say, or we have new local files.
+    static func shouldTransferAttachments(attSeq: Int?, seen: Int?, localPending: Bool) -> Bool {
+        attSeq == nil || attSeq != seen || localPending
+    }
 }
 
 extension Database {
@@ -114,6 +161,7 @@ extension Database {
         try query("DELETE FROM sync_dirty WHERE entity=? AND id=? AND updated_at<=?", [.text(entity), .text(id), .text(time)])
     }
     private func merge(_ e: Envelope) throws {
+        if Self.isLocalOnly(e.entity, e.id) { return }
         let id = Value.text(e.id), time = Value.text(e.updated_at)
         if e.entity == "kv" {
             let old = try query("SELECT updated_at FROM kv WHERE key=?", [id]).first?.text("updated_at") ?? ""
@@ -206,6 +254,7 @@ struct Relay {
     var token: String? = nil
     func send(_ path: [String], method: String = "GET", body: Data? = nil, json: Bool = true, device: String? = nil) async throws -> Data {
         let url = path.reduce(base) { $0.appendingPathComponent($1) }
+        SyncMetrics.count("\(method) /\(path[0])")
         var req = URLRequest(url: url, timeoutInterval: 20)
         req.httpMethod = method
         req.httpBody = body
@@ -300,17 +349,24 @@ struct Relay {
 /// `onChange` is told which tables a pulled page touched so the UI reloads only those.
 func runSync(db: Database, relay: Relay, key: SymmetricKey, device: String,
              onChange: @escaping @Sendable (Set<String>) async -> Void) async throws {
+    SyncMetrics.count("cycle")
+    var attSeq: Int?
     for _ in 0..<100 {
         try Task.checkCancellation()
         let push = try db.pushBatch(key: key)
         let cursor = Int(try db.config("last_pull_seq") ?? "") ?? 0
         let r = try await relay.sync(SyncRequest(device_id: device, since_seq: cursor, push: push))
         try Task.checkCancellation()
+        attSeq = r.att_seq
         let touched = try db.applyPage(r.pull, clearing: push, cursor: r.next_seq, key: key)
         if !touched.isEmpty { await onChange(touched) }
         let dirty = try db.query("SELECT 1 FROM sync_dirty LIMIT 1")
         if !r.has_more && dirty.isEmpty { break }
         if r.has_more && r.next_seq <= cursor { throw YEXError.message("Relay pagination stopped advancing.") }
+    }
+    guard Database.shouldTransferAttachments(attSeq: attSeq, seen: try db.seenAttachmentSeq, localPending: try db.localAttachmentsPending()) else {
+        try db.setConfig("last_ok", Dates.stamp())
+        return
     }
     let attached = try await relay.transferAttachments(at: db.attachments, key: key, device: device)
     try Task.checkCancellation()
@@ -322,6 +378,8 @@ func runSync(db: Database, relay: Relay, key: SymmetricKey, device: String,
             ])
         }
         try db.setConfig("last_ok", Dates.stamp())
+        // Only remember the relay's list version once a full pass succeeded.
+        try db.setSeenAttachmentSeq(attSeq)
     }
     if !attached.isEmpty { await onChange(["attachments"]) }
 }

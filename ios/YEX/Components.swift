@@ -83,159 +83,6 @@ struct CameraPicker: UIViewControllerRepresentable {
 
 // MARK: - Markdown
 
-struct MarkdownView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
-    var text: String
-    @State private var zoomed: URL?
-
-    enum Block: Hashable {
-        case heading(Int, String), bullet(String), numbered(String, String), quote(String), image(String), paragraph(String), rule
-        case table([[String]])
-    }
-    private final class Parsed { let blocks: [Block]; init(_ b: [Block]) { blocks = b } }
-    private static let cache = NSCache<NSString, Parsed>()
-    static func cachedBlocks(_ text: String) -> [Block] {
-        if let hit = cache.object(forKey: text as NSString) { return hit.blocks }
-        let parsed = blocks(text)
-        cache.setObject(Parsed(parsed), forKey: text as NSString)
-        return parsed
-    }
-    /// GFM table row: `| a | b |` → ["a", "b"]; escaped `\|` stays in the cell.
-    static func cells(_ line: String) -> [String] {
-        var body = Substring(line)
-        if body.hasPrefix("|") { body = body.dropFirst() }
-        if body.hasSuffix("|") && !body.hasSuffix("\\|") { body = body.dropLast() }
-        var out: [String] = [], cell = "", escaped = false
-        for ch in body {
-            if escaped { cell.append(ch == "|" ? "|" : "\\\(ch)"); escaped = false }
-            else if ch == "\\" { escaped = true }
-            else if ch == "|" { out.append(cell.trimmingCharacters(in: .whitespaces)); cell = "" }
-            else { cell.append(ch) }
-        }
-        if escaped { cell.append("\\") }
-        out.append(cell.trimmingCharacters(in: .whitespaces))
-        return out
-    }
-    static func isDelimiter(_ line: String) -> Bool {
-        let c = cells(line)
-        return line.contains("-") && !c.isEmpty && c.allSatisfy { $0.wholeMatch(of: /:?-+:?/) != nil }
-    }
-    static func blocks(_ text: String) -> [Block] {
-        var out: [Block] = []
-        var paragraph: [String] = []
-        func flush() { if !paragraph.isEmpty { out.append(.paragraph(paragraph.joined(separator: "\n"))); paragraph = [] } }
-        let lines = text.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
-        var i = 0
-        while i < lines.count {
-            let line = lines[i]
-            i += 1
-            if line.contains("|"), i < lines.count, isDelimiter(lines[i]), cells(lines[i]).count == cells(line).count {
-                flush()
-                let width = cells(line).count
-                var rows = [cells(line)]
-                i += 1
-                while i < lines.count, !lines[i].isEmpty, lines[i].contains("|") {
-                    let r = cells(lines[i])
-                    rows.append(Array((r + Array(repeating: "", count: width)).prefix(width)))
-                    i += 1
-                }
-                out.append(.table(rows))
-                continue
-            }
-            if line.isEmpty { flush(); continue }
-            if let m = line.firstMatch(of: /^!\[[^\]]*\]\(([^)\s]+)\)$/) { flush(); out.append(.image(String(m.1))); continue }
-            if let m = line.firstMatch(of: /^(#{1,6})\s+(.+)$/) { flush(); out.append(.heading(m.1.count, String(m.2))); continue }
-            if let m = line.firstMatch(of: /^[-*+]\s+(.+)$/) { flush(); out.append(.bullet(String(m.1))); continue }
-            if let m = line.firstMatch(of: /^(\d+)[.)]\s+(.+)$/) { flush(); out.append(.numbered(String(m.1), String(m.2))); continue }
-            if let m = line.firstMatch(of: /^>\s?(.*)$/) { flush(); out.append(.quote(String(m.1))); continue }
-            if line == "---" || line == "***" { flush(); out.append(.rule); continue }
-            paragraph.append(line)
-        }
-        flush()
-        return out
-    }
-    private func inline(_ s: String) -> Text {
-        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        var attributed = (try? AttributedString(markdown: s, options: options)) ?? AttributedString(s)
-        for run in attributed.runs where run.link != nil {
-            if let link = run.link, !["https", "http", "mailto"].contains(link.scheme?.lowercased() ?? "") { attributed[run.range].link = nil }
-        }
-        return Text(attributed)
-    }
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(Self.cachedBlocks(text).enumerated()), id: \.offset) { _, block in
-                blockView(block)
-            }
-        }
-        .fullScreenCover(item: $zoomed) { url in ZoomImage(url: url) }
-    }
-    @ViewBuilder private func blockView(_ block: Block) -> some View {
-        switch block {
-        case .heading(let level, let s):
-            inline(s).font(level == 1 ? .title2.weight(.bold) : level == 2 ? .title3.weight(.semibold) : .headline)
-                .frame(maxWidth: .infinity, alignment: .leading).textDirection(s)
-        case .bullet(let s):
-            HStack(alignment: .firstTextBaseline, spacing: 8) { Text("•").foregroundStyle(theme.muted); inline(s) }
-                .frame(maxWidth: .infinity, alignment: .leading).textDirection(s)
-        case .numbered(let n, let s):
-            HStack(alignment: .firstTextBaseline, spacing: 8) { Text("\(n).").monospacedDigit().foregroundStyle(theme.muted); inline(s) }
-                .frame(maxWidth: .infinity, alignment: .leading).textDirection(s)
-        case .quote(let s):
-            HStack(spacing: 10) { Capsule().fill(theme.accent.opacity(0.5)).frame(width: 3); inline(s).italic().foregroundStyle(theme.muted) }
-                .frame(maxWidth: .infinity, alignment: .leading).textDirection(s)
-        case .image(let path):
-            if let url = Attachments.url(path, in: model.db.attachments) {
-                AttachmentImage(url: url, version: model.attachmentsVersion).onTapGesture { zoomed = url }
-            }
-        case .paragraph(let s):
-            inline(s).frame(maxWidth: .infinity, alignment: .leading).textDirection(s)
-        case .rule: Divider()
-        case .table(let rows):
-            TableBlock(rows: rows, cell: inline)
-        }
-    }
-}
-
-/// GFM table: bordered grid with a bold header row. Up to 3 columns wrap to the screen width; wider tables scroll sideways.
-private struct TableBlock: View {
-    @Environment(\.theme) private var theme
-    var rows: [[String]]
-    var cell: (String) -> Text
-    var body: some View {
-        let rtl = rows.first?.first.map(isRTL) ?? false
-        let fit = (rows.first?.count ?? 0) <= 3
-        Group {
-            if fit { grid(fit: true) }
-            else { ScrollView(.horizontal, showsIndicators: false) { grid(fit: false) } }
-        }
-        .environment(\.layoutDirection, rtl ? .rightToLeft : .leftToRight)
-    }
-    private func grid(fit: Bool) -> some View {
-        Grid(alignment: .topLeading, horizontalSpacing: 0, verticalSpacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { r, row in
-                if r > 0 { Divider() }
-                GridRow {
-                    ForEach(Array(row.enumerated()), id: \.offset) { c, text in
-                        cell(text)
-                            .font(r == 0 ? .subheadline.weight(.semibold) : .subheadline)
-                            .frame(minWidth: fit ? 0 : 110, maxWidth: fit ? .infinity : 220, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 10).padding(.vertical, 8)
-                            .frame(maxWidth: fit ? .infinity : nil, maxHeight: .infinity, alignment: .topLeading)
-                            .background(r == 0 ? theme.ink.opacity(0.05) : .clear)
-                            .overlay(alignment: .leading) { if c > 0 { Rectangle().fill(theme.ink.opacity(0.08)).frame(width: 1) } }
-                            .textDirection(text)
-                    }
-                }
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(theme.ink.opacity(0.1)))
-        .padding(1)
-    }
-}
 extension URL: @retroactive Identifiable { public var id: String { absoluteString } }
 
 /// Downsampled, cached image loading off the main thread.
@@ -300,22 +147,14 @@ struct ZoomImage: View {
     }
 }
 
-/// Markdown text editor with preview toggle and photo attach.
+/// Live-styled Markdown editor with the formatting bar and photo attach.
 struct MarkdownEditor: View {
     @Binding var text: String
     var placeholder = "Write in Markdown…"
-    @State private var preview = false
+    var minHeight: CGFloat = 120
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker("Mode", selection: $preview) {
-                Text("Write").tag(false)
-                Text("Preview").tag(true)
-            }.pickerStyle(.segmented)
-            if preview {
-                if text.isEmpty { Text("Nothing yet.").foregroundStyle(.secondary) } else { MarkdownView(text: text) }
-            } else {
-                TextField(placeholder, text: $text, axis: .vertical).lineLimit(6...30).textDirection(text)
-            }
+            RichTextEditor(text: $text, placeholder: placeholder, minHeight: minHeight).textDirection(text)
             PhotoAttachButtons { path in text += (text.isEmpty || text.hasSuffix("\n") ? "" : "\n") + "![](\(path))\n" }
         }
     }

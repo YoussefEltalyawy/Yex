@@ -237,6 +237,7 @@ struct TodayWidgetView: View {
         let due = snapshot.reviewsDue(on: day)
         let done = snapshot.doneByDay[day] ?? 0
         let large = family == .systemLarge
+        // Medium fits three task lines plus the footer; the header already shows the total, so no "+N more" line there.
         let limit = large ? 5 : 3
         VStack(alignment: .leading, spacing: large ? 9 : 6) {
             if large {
@@ -255,7 +256,7 @@ struct TodayWidgetView: View {
                 }
             } else {
                 ForEach(tasks.prefix(limit)) { TaskLine(task: $0, day: day, date: date) }
-                if tasks.count > limit {
+                if large && tasks.count > limit {
                     Text("+\(tasks.count - limit) more").font(.caption).foregroundStyle(theme.muted).padding(.leading, 24)
                 }
             }
@@ -372,7 +373,7 @@ struct ReviewChip: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "brain.head.profile").font(.system(size: wide ? 13 : 11, weight: .semibold))
-            Text(wide ? "\(due) mistake\(due == 1 ? "" : "s") to review" : "\(due)").font(.caption.weight(.semibold)).monospacedDigit()
+            Text(wide ? "\(due) to review" : "\(due)").font(.caption.weight(.semibold)).monospacedDigit()
             if wide { Spacer(minLength: 0); Text("Review").font(.caption.weight(.semibold)).foregroundStyle(theme.accent) }
         }
         .foregroundStyle(theme.tintInk("lilac"))
@@ -441,7 +442,7 @@ struct ReviewsWidgetView: View {
                     .background(theme.tint(color).opacity(theme.dark ? 0.16 : 0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 Spacer(minLength: 0)
                 Text("\(due)").font(.system(size: 40, weight: .bold)).monospacedDigit().foregroundStyle(theme.ink).widgetAccentable()
-                Text(due == 0 ? "All caught up" : due == 1 ? "mistake to review" : "mistakes to review")
+                Text(due == 0 ? "All caught up" : due == 1 ? "card or mistake due" : "cards and mistakes due")
                     .font(.caption.weight(.medium)).foregroundStyle(theme.muted)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -482,9 +483,27 @@ struct StudyTimeWidgetView: View {
         case .accessoryInline:
             Label("\(fmtMinutes(today)) studied today", systemImage: "book.closed.fill")
         case .systemMedium:
-            HStack(spacing: 16) {
-                summary(today: today, yesterday: yesterday, streak: streak, icon: true)
-                WeekBars(week: week, today: day, labels: true)
+            HStack(spacing: 18) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Label("Study time", systemImage: "book.closed.fill")
+                        .font(.yexSerif(size: 15)).serifTracking(-0.3).foregroundStyle(theme.ink).labelStyle(TintedIconLabel())
+                    Spacer(minLength: 4)
+                    Text(fmtMinutes(today)).font(.system(size: 30, weight: .bold)).monospacedDigit().foregroundStyle(theme.ink)
+                        .lineLimit(1).minimumScaleFactor(0.6).widgetAccentable()
+                    Text(delta(today, yesterday)).font(.caption2.weight(.semibold)).lineLimit(1)
+                        .foregroundStyle(today > yesterday ? theme.tintInk("mint") : today < yesterday ? theme.tintInk("rose") : theme.muted)
+                    Spacer(minLength: 6)
+                    StreakPill(streak: streak)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Last 7 days").font(.caption.weight(.medium)).foregroundStyle(theme.muted)
+                        Spacer(minLength: 4)
+                        Text(fmtMinutes(week.reduce(0) { $0 + $1.minutes })).font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(theme.ink)
+                    }
+                    WeekBars(week: week, today: day, labels: true)
+                }
             }
         case .systemLarge:
             VStack(alignment: .leading, spacing: 12) {
@@ -551,6 +570,32 @@ struct StudyTimeWidgetView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .background(theme.canvas, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+/// Streak as a labelled pill ("4-day streak"); a quiet "Start a streak" when there is none.
+struct StreakPill: View {
+    var streak: Int
+    @Environment(\.theme) private var theme
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: streak > 0 ? "flame.fill" : "flame")
+            Text(streak > 0 ? "\(streak)-day streak" : "Start a streak").lineLimit(1)
+        }
+        .font(.caption2.weight(.semibold))
+        .foregroundStyle(streak > 0 ? theme.tintInk("peach") : theme.muted)
+        .padding(.horizontal, 8).padding(.vertical, 4)
+        .background((streak > 0 ? theme.tint("peach") : theme.ink).opacity(theme.dark ? 0.16 : 0.1), in: Capsule())
+    }
+}
+
+struct TintedIconLabel: LabelStyle {
+    @Environment(\.theme) private var theme
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon.font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.tintInk("teal"))
+            configuration.title
+        }
     }
 }
 
@@ -667,6 +712,9 @@ extension WidgetSnapshot {
             TaskItem(id: "1", title: "Physics: chapter 3 problems", due: today, priority: "high", subject: "Physics", color: "sky"),
             TaskItem(id: "2", title: "مراجعة النحو", due: today, priority: "none", subject: "Arabic", color: "peach"),
             TaskItem(id: "3", title: "Chemistry past paper", due: today, priority: "none", subject: "Chemistry", color: "mint"),
+            TaskItem(id: "4", title: "Math: integration drills", due: today, priority: "none", subject: "Math", color: "lilac"),
+            TaskItem(id: "5", title: "Biology flashcards", due: today, priority: "none", subject: "Biology", color: "teal"),
+            TaskItem(id: "6", title: "English essay outline", due: today, priority: "none", subject: "English", color: "rose"),
         ]
         s.exams = [
             ExamItem(id: "1", title: "Physics quiz", kind: "quiz", subject: "Physics", color: "sky", date: day(1), time: "09:00"),
