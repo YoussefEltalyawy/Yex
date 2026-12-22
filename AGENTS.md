@@ -38,6 +38,7 @@ After every change/version, run `npm run app:build` — it builds the installer 
 - Entities are declared once in `crates/yex-core/src/schema.rs`. Tables/columns/indexes are created automatically on startup (add a field → it appears; no migration files). Regenerate the frontend copy with `target/debug/yex-mcp.exe --print-schema > src/lib/schema.json` (used by the mock backend).
 - Every row: `id` (UUIDv7), `created_at`, `updated_at`, `deleted_at` (soft delete; `restore` undoes, including cascaded children). Designed for future sync with the iPhone app.
 - `inherit` fills parent ids (lesson.subject_id from chapter, mistake.chapter_id/subject_id from lesson…). `cascade` refs soft-delete children.
+- Task repeats: `repeat` + `repeat_days` (weekly only; empty = due date's weekday). UI and labels go through `src/lib/repeat.ts`; keep `hooks::next_occurrence` and `ios/YEX/RepeatRule.swift` in step.
 - Entity-specific behavior lives in `crates/yex-core/src/hooks.rs` (task done_at + repeating tasks, exam score → done, mistake review ladder). Mirror changes in `src/lib/backend-mock.ts`.
 - Dates are local `YYYY-MM-DD`; datetimes are RFC3339 UTC. Weeks start on Saturday (Egypt).
 
@@ -56,6 +57,8 @@ After every change/version, run `npm run app:build` — it builds the installer 
   - Controls use `shadow-raised` with ~10px radius. Anything floating uses `glass` + `shadow-pop` (never `bg-surface`, which is translucent under Mica/Acrylic; never put `backdrop-blur` on its parent).
   - One serif (`font-quote`) moment per page or key number, one `solid` button per view (Home: one per card), colour reserved for subjects and status, sentence-case labels.
   - The page create action is the `+` beside the title (`PageHeader onAdd`), never a second New button.
+  - Details panels beside a list use `SidePanel` (floating card) inside a `PanelSlot`, which slides it in and out; its settings are very lightly tinted groups (2.5%, lighter than `Well`) of label-left, value-right lines.
+  - On/off is always `Switch` or `SwitchRow` from `src/ui/overlay.tsx` (Radix behaviour, drawn as one SVG so the knob stays centred at every zoom), never an On/Off segmented control.
   - Primary buttons are a solid fill with a lit glass edge, never a lighter glow inside (`.btn-glass`, via `variant="solid"`); labelled solid and outline buttons are capsules, icon-only buttons keep the control radius. Transport icons come from `src/ui/transport.tsx` (soft corners), only on real timer controls; other buttons need no play icon. Checkboxes draw through `CheckBox` in `src/ui/overlay.tsx`. No hover scaling on buttons.
 - Craft-inspired: warm paper canvas, white cards with soft shadows (no hard borders), colored icon tiles, raised white selection pills, soft tinted page covers (`tint-cover`, `home-cover`), bold sans titles (`font-display`), accent-colored primary buttons, pill segmented controls.
 - **Never use emoji as icons.** UI icons come from Phosphor (`@phosphor-icons/react`, MIT; import the `*Icon` names, render via `<Icon>` from `src/ui/core.tsx`, selected nav items use `weight="fill"`). Subject icons stay Hugeicons: keys from `src/ui/icons.tsx` (must match `SUBJECT_ICONS` in schema.rs).
@@ -63,6 +66,8 @@ After every change/version, run `npm run app:build` — it builds the installer 
 - Pages: `<PageHeader crumbs actions/>` (draggable title bar region) then a scrollable body; titles in `font-display`.
 - All text inputs use `dir="auto"`; markdown blocks get per-block direction so Arabic renders RTL.
 - Never trust markdown HTML (agents can write notes): `src/ui/Markdown.tsx` escapes raw HTML and sanitizes links.
+
+  - **Micro-interactions are part of every feature**, not polish: decide how each thing appears, leaves, moves and responds before writing it. Nothing may pop in or vanish. Use `Collapse`, `MotionList` and `usePresence` from `src/ui/Motion.tsx`; `Popover`, `Menu`, `Dialog` and `PanelSlot` already animate both ways. Closing content is `inert`.
 
 ## Versioning & releases
 - `package.json` `version` is the single source of truth for the desktop app. `src-tauri/tauri.conf.json` points at it (`"version": "../package.json"`); `scripts/version.mjs` mirrors it into the Cargo workspace, `package-lock.json`, `Cargo.lock` and `sync-relay/package.json`.

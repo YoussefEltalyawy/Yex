@@ -698,7 +698,14 @@
         ],
         "required": false,
         "default": "\"none\"",
-        "doc": "Recurrence"
+        "doc": "Recurrence. weekdays = every day except Friday; for chosen days use weekly + repeat_days"
+      },
+      {
+        "name": "repeat_days",
+        "kind": "json",
+        "required": false,
+        "default": "[]",
+        "doc": "With repeat = weekly: days it repeats on, any of \"sat\",\"sun\",\"mon\",\"tue\",\"wed\",\"thu\",\"fri\" (e.g. [\"sat\",\"tue\"]). Empty = same weekday as due_date"
       },
       {
         "name": "increment",
@@ -706,6 +713,13 @@
         "required": false,
         "default": "false",
         "doc": "Repeating tasks: bump the last number in the title for each new occurrence (Lecture 53 → Lecture 54)"
+      },
+      {
+        "name": "subtasks",
+        "kind": "json",
+        "required": false,
+        "default": "[]",
+        "doc": "Parts of the task, e.g. explanation video, classwork, homework: array of {id, title, done}; plain strings also work, ids are filled in. The next repeat starts with the same parts unticked"
       },
       {
         "name": "subject_id",

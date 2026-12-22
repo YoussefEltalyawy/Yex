@@ -1,6 +1,111 @@
-import { useEffect, useRef, useState } from "react";
+import { Children, isValidElement, type Key, type ReactElement, type ReactNode, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
+
+/** Matches the .fold animations in index.css. */
+const FOLD_MS = 220;
+
+/**
+ * Keeps something on screen while its exit animation plays. Returns the content to draw (the last open content while
+ * closing), or null once it is gone. Closing content must be `inert` so it can't be clicked, focused or typed into.
+ */
+export function usePresence<T>(open: boolean, content: T, ms: number): { content: T; closing: boolean } | null {
+  const last = useRef(content);
+  if (open) last.current = content;
+  const [mounted, setMounted] = useState(open);
+  if (open && !mounted) setMounted(true);
+  useEffect(() => {
+    if (open || !mounted) return;
+    const t = window.setTimeout(() => setMounted(false), ms);
+    return () => window.clearTimeout(t);
+  }, [open, mounted, ms]);
+  return open || mounted ? { content: last.current, closing: !open } : null;
+}
+
+function Fold({ open, enter, clip = true, children }: { open: boolean; enter: boolean; clip?: boolean; children: ReactNode }) {
+  const animate = useRef(enter);
+  if (!open) animate.current = true;
+  return (
+    <div className={cn("fold", !open ? "fold-out" : animate.current && "fold-in", clip && "fold-clip")} inert={!open}>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+/** A section that folds open and closed. Drawn at rest when it is already open on first render. */
+export function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
+  const p = usePresence(open, children, FOLD_MS);
+  const first = useRef(true);
+  useEffect(() => {
+    first.current = false;
+  }, []);
+  if (!p) return null;
+  return (
+    <Fold open={!p.closing} enter={!first.current}>
+      {p.content}
+    </Fold>
+  );
+}
+
+/**
+ * A list whose rows fold in when added, fold out when removed and glide when reordered. Children need keys.
+ * Rows present on first render don't animate, so give the list a new `key` when it shows a different set (view, loaded).
+ */
+export function MotionList({ children, clip }: { children: ReactNode; clip?: boolean }) {
+  type Row = { key: Key; el: ReactElement; open: boolean; enter: boolean };
+  const rows = useRef<Row[] | null>(null);
+  const nodes = useRef(new Map<Key, HTMLElement>());
+  const before = useRef<Map<Key, number> | null>(null);
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+
+  const prev = rows.current;
+  const next = Children.toArray(children).filter(isValidElement) as ReactElement[];
+  const known = new Map(prev?.map((r) => [r.key, r]));
+  const merged: Row[] = next.map((el) => ({ key: el.key!, el, open: true, enter: !!prev && !known.get(el.key!)?.open }));
+  for (const [i, r] of (prev ?? []).entries()) {
+    if (merged.some((m) => m.key === r.key)) continue;
+    // A leaving row stays right after the row it followed.
+    const after = i ? merged.findIndex((m) => m.key === prev![i - 1].key) : -1;
+    merged.splice(after + 1, 0, { ...r, open: false });
+  }
+  const order = (list: Row[]) => list.filter((r) => known.get(r.key) && merged.some((m) => m.key === r.key)).map((r) => r.key);
+  if (prev && order(prev).join() !== order(merged).join()) before.current = new Map([...nodes.current].map(([k, n]) => [k, n.offsetTop]));
+
+  useLayoutEffect(() => {
+    rows.current = merged;
+    const from = before.current;
+    before.current = null;
+    if (!from || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (const [k, n] of nodes.current) {
+      const dy = (from.get(k) ?? n.offsetTop) - n.offsetTop;
+      if (dy) n.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 280, easing: "cubic-bezier(0.4, 0, 0.2, 1)" });
+    }
+  });
+
+  const leaving = merged.filter((r) => !r.open).map((r) => r.key).join();
+  useEffect(() => {
+    if (!leaving) return;
+    const t = window.setTimeout(() => {
+      rows.current = rows.current!.filter((r) => r.open);
+      redraw();
+    }, FOLD_MS);
+    return () => window.clearTimeout(t);
+  }, [leaving]);
+
+  return merged.map((r) => (
+    <div
+      key={r.key}
+      ref={(n) => {
+        if (n) nodes.current.set(r.key, n);
+        else nodes.current.delete(r.key);
+      }}
+    >
+      <Fold open={r.open} enter={r.enter} clip={clip}>
+        {r.el}
+      </Fold>
+    </div>
+  ));
+}
 
 /** Rolling digits: each changed character slides in from above (odometer feel). */
 export function Odometer({ value, className }: { value: string; className?: string }) {

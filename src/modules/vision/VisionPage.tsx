@@ -10,7 +10,7 @@ import { toast } from "@/lib/toast";
 import type { Goal, GoalHorizon, Pillar, Win } from "@/lib/types";
 import { cn, groupBy } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
-import { Button, Card, Empty, Icon, IconButton } from "@/ui/core";
+import { Button, Card, Empty, Icon, IconButton, PanelSlot } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
 import { Markdown } from "@/ui/Markdown";
 import { Check, Menu, Segmented, Select, usePopover } from "@/ui/overlay";
@@ -523,7 +523,7 @@ export default function VisionPage({ params }: PageProps) {
         }
       />
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto max-w-[1080px] px-8 pb-20 pt-2">
             {/* ==================== OVERVIEW ==================== */}
@@ -778,7 +778,7 @@ export default function VisionPage({ params }: PageProps) {
           </div>
         </div>
 
-        {selectedGoalId && <GoalDetail key={selectedGoalId} id={selectedGoalId} onClose={closeGoalDetail} />}
+        <PanelSlot>{selectedGoalId && <GoalDetail key={selectedGoalId} id={selectedGoalId} onClose={closeGoalDetail} />}</PanelSlot>
       </div>
 
       <PillarDialog open={pillarModal.open} onClose={() => setPillarModal({ open: false })} pillar={pillarModal.pillar} />

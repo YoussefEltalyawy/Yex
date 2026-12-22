@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { backend } from "@/lib/backend";
 import { cn } from "@/lib/utils";
 import { Icon } from "./core";
+import { usePresence } from "./Motion";
+import { POP_OUT_MS } from "./overlay";
 import { CALLOUT_START_RE, detectDir, isHexColor, parseCallout, TEXT_COLORS, TINT_KEYS } from "./editor/dir";
 import { DISPLAY_MATH_BLOCK_RE, DISPLAY_MATH_SINGLE_RE, INLINE_MATH_RE, renderLatex } from "./editor/math";
 
@@ -246,11 +248,13 @@ export function ImageLightbox({ src, onClose }: { src: string | null; onClose: (
     return () => document.removeEventListener("keydown", onKey, true);
   }, [src, onClose]);
 
-  if (!src) return null;
+  const p = usePresence(!!src, src, POP_OUT_MS);
+  if (!p) return null;
   return createPortal(
     <div
       onClick={onClose}
-      className="anim-fade fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-6 backdrop-blur-sm"
+      inert={p.closing}
+      className={cn(p.closing ? "anim-fade-out" : "anim-fade", "fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-6 backdrop-blur-sm")}
     >
       <button
         type="button"
@@ -261,7 +265,7 @@ export function ImageLightbox({ src, onClose }: { src: string | null; onClose: (
         <Icon icon={XIcon} size={18} />
       </button>
       <img
-        src={src}
+        src={p.content ?? undefined}
         alt=""
         onClick={(e) => e.stopPropagation()}
         className="anim-pop max-h-[88vh] max-w-[92vw] rounded-xl bg-white object-contain shadow-pop"

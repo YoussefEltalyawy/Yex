@@ -11,7 +11,7 @@ import type { TimerMode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
 import { Button, Icon, IconButton } from "@/ui/core";
-import { Popover, Segmented, usePopover } from "@/ui/overlay";
+import { Popover, Segmented, SwitchRow, usePopover } from "@/ui/overlay";
 import { CLOCK_STYLES, type ClockStyle, FocusClock } from "./clocks";
 import { useTimerView } from "./hooks";
 import { TaskPicker } from "./parts";
@@ -82,12 +82,7 @@ function NumberField({ label, value, onChange, suffix = "min" }: { label: string
 
 function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button onClick={() => onChange(!value)} className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-base hover:bg-hover">
-      <span className="text-fg-2">{label}</span>
-      <span className={cn("relative h-[18px] w-8 rounded-full transition-colors", value ? "bg-accent" : "bg-press")}>
-        <span className={cn("absolute top-[2px] size-[14px] rounded-full bg-white shadow transition-[left] duration-200", value ? "left-[16px]" : "left-[2px]")} />
-      </span>
-    </button>
+    <SwitchRow label={label} checked={value} onChange={onChange} className="h-8 rounded-lg px-2 text-base text-fg-2" />
   );
 }
 

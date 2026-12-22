@@ -7,7 +7,8 @@ import { navigate, useApp } from "@/lib/store";
 import type { Task } from "@/lib/types";
 import { cn, plural } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
-import { Empty } from "@/ui/core";
+import { Empty, PanelSlot } from "@/ui/core";
+import { MotionList } from "@/ui/Motion";
 import { Segmented } from "@/ui/overlay";
 import { QuickAdd } from "./QuickAdd";
 import { TaskDetail } from "./TaskDetail";
@@ -99,7 +100,7 @@ export default function TasksPage({ params }: PageProps) {
         addLabel="New task (Ctrl+N)"
         actions={<Segmented value={view} options={VIEWS} onChange={(v) => setParam({ view: v, task: undefined })} size="sm" />}
       />
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto max-w-[720px] px-8 pb-20 pt-2">
             <div className="anim-rise mb-3 flex items-baseline gap-2 px-2.5">
@@ -115,27 +116,31 @@ export default function TasksPage({ params }: PageProps) {
                 hint={view === "done" ? "Finished tasks will collect here." : "Type above and press Enter. Natural language works: “Solve physics sheet tomorrow 45m !high”."}
               />
             )}
-            {groups.map(([g, items]) => (
-              <section key={g} className="mb-4">
-                <div className={cn("flex h-8 items-center gap-2 px-2.5 text-xs font-semibold", g === "Overdue" ? "text-danger" : "text-fg-3")}>
-                  {g}
-                  <span className="font-normal text-fg-4">{items.length}</span>
-                </div>
-                {items.map((t) => (
-                  <TaskRow
-                    key={t.id}
-                    task={t}
-                    subject={t.subject_id ? bySubject[t.subject_id] : undefined}
-                    showDate={view === "all" || view === "inbox" || g === "Overdue"}
-                    selected={t.id === selected}
-                    onOpen={(x) => setParam({ task: x.id === selected ? undefined : x.id })}
-                  />
-                ))}
-              </section>
-            ))}
+            <MotionList key={`${view}-${isLoading}`}>
+              {groups.map(([g, items]) => (
+                <section key={g} className="mb-4">
+                  <div className={cn("flex h-8 items-center gap-2 px-2.5 text-xs font-semibold", g === "Overdue" ? "text-danger" : "text-fg-3")}>
+                    {g}
+                    <span className="font-normal text-fg-4">{items.length}</span>
+                  </div>
+                  <MotionList>
+                    {items.map((t) => (
+                      <TaskRow
+                        key={t.id}
+                        task={t}
+                        subject={t.subject_id ? bySubject[t.subject_id] : undefined}
+                        showDate={view === "all" || view === "inbox" || g === "Overdue"}
+                        selected={t.id === selected}
+                        onOpen={(x) => setParam({ task: x.id === selected ? undefined : x.id })}
+                      />
+                    ))}
+                  </MotionList>
+                </section>
+              ))}
+            </MotionList>
           </div>
         </div>
-        {selected && <TaskDetail key={selected} id={selected} onClose={() => setParam({ task: undefined })} />}
+        <PanelSlot>{selected && <TaskDetail key={selected} id={selected} onClose={() => setParam({ task: undefined })} />}</PanelSlot>
       </div>
     </>
   );

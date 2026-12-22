@@ -223,13 +223,15 @@ final class Database: @unchecked Sendable {
         if name == "task", let before, !before.flag("done"), after.flag("done") {
             let recurrence = after.text("repeat")
             let base = Dates.parseDay(after.text("due_date")) ?? today
-            if var next = Self.nextOccurrence(recurrence, from: base) {
-                while Dates.distance(next, today) > 0, let following = Self.nextOccurrence(recurrence, from: next) { next = following }
-                let keys = ["title", "notes", "priority", "estimate_min", "repeat", "increment", "subject_id", "lesson_id", "position"]
+            let days = after.values("repeat_days").compactMap(\.string)
+            if var next = Self.nextOccurrence(recurrence, days: days, from: base) {
+                while Dates.distance(next, today) > 0, let following = Self.nextOccurrence(recurrence, days: days, from: next) { next = following }
+                let keys = ["title", "notes", "priority", "estimate_min", "repeat", "repeat_days", "increment", "subtasks", "subject_id", "lesson_id", "position"]
                 var copy = after.filter { keys.contains($0.key) && !$0.value.isNull }
                 if after.flag("increment") {
                     copy["title"] = .text(Self.bumpLastNumber(after.text("title")))
                 }
+                copy["subtasks"] = Subtask.reset(after.values("subtasks"))
                 copy["due_date"] = .text(Dates.day(next))
                 _ = try write("task", id: nil, copy, today: today)
             }
@@ -264,10 +266,12 @@ final class Database: @unchecked Sendable {
         let next = String(outDigits.compactMap { UnicodeScalar(base + $0).map(Character.init) })
         return String(chars[..<start]) + next + String(chars[(end + 1)...])
     }
-    static func nextOccurrence(_ repeatRule: String, from day: Date) -> Date? {
+    /// `days` (task.repeat_days) only applies to weekly; empty means the same weekday next week.
+    static func nextOccurrence(_ repeatRule: String, days: [String] = [], from day: Date) -> Date? {
         switch repeatRule {
         case "daily": return Dates.add(1, to: day)
-        case "weekly": return Dates.add(7, to: day)
+        case "weekly":
+            return RepeatRule.next(days, after: day) ?? Dates.add(7, to: day)
         case "weekdays":
             let next = Dates.add(1, to: day)
             return Dates.calendar.component(.weekday, from: next) == 6 ? Dates.add(1, to: next) : next

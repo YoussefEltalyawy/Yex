@@ -186,6 +186,28 @@ final class DatabaseTests: XCTestCase {
         XCTAssertEqual(try db.raw("task", id: t.id)!["done_at"], .null)
     }
 
+    func testWeeklyTaskRepeatsOnChosenDays() throws {
+        let db = try makeDB()
+        // 2026-12-22 is a Tuesday.
+        let tuesday = Dates.parseDay("2026-12-22")!, saturday = Dates.parseDay("2026-12-26")!
+        let t = try db.save("task", ["title": .text("Math Lecture 36"), "repeat": .text("weekly"), "repeat_days": .array([.text("sat"), .text("tue")]),
+                                     "subtasks": Subtask.values([Subtask(title: "Classwork", done: true), Subtask(title: "Homework")]),
+                                     "increment": .bool(true), "due_date": .text("2026-12-22")], today: tuesday)
+        _ = try db.save("task", id: t.id, ["done": .bool(true)], today: tuesday)
+        let second = try XCTUnwrap(db.list("task").first { !$0.data.flag("done") })
+        XCTAssertEqual(second["title"], "Math Lecture 37")
+        XCTAssertEqual(second["due_date"], "2026-12-26")
+        XCTAssertEqual(Subtask.list(second.data.values("subtasks")).map(\.title), ["Classwork", "Homework"])
+        XCTAssertFalse(Subtask.list(second.data.values("subtasks")).contains { $0.done }, "the next repeat starts unticked")
+        XCTAssertEqual(RepeatRule.days(of: second), ["sat", "tue"])
+        _ = try db.save("task", id: second.id, ["done": .bool(true)], today: saturday)
+        let third = try XCTUnwrap(db.list("task").first { !$0.data.flag("done") })
+        XCTAssertEqual(third["due_date"], "2026-12-29")
+        XCTAssertEqual(RepeatRule.label(["tue", "sat"]), "Sat and Tue")
+        XCTAssertEqual(RepeatRule.days(rule: "weekly", stored: [], due: "2026-12-22"), ["tue"])
+        XCTAssertEqual(RepeatRule.rule(for: RepeatRule.week.map(\.key)).rule, "daily")
+    }
+
     func testExamScoreMarksDone() throws {
         let db = try makeDB()
         let e = try db.save("exam", ["title": .text("Trial"), "date": .text("2026-12-01")])

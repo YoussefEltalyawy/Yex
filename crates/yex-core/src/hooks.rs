@@ -21,6 +21,15 @@ fn parse_date(v: &Value) -> Option<NaiveDate> {
 pub fn before_write(conn: &Connection, e: &Entity, data: &mut Map<String, Value>, before: Option<&Map<String, Value>>) -> Result<()> {
     match e.name {
         "task" => {
+            if let Some(list) = data.get_mut("subtasks").filter(|v| !v.is_null()) {
+                normalize_subtasks(list)?;
+            }
+            if let Some(days) = data.get("repeat_days").filter(|v| !v.is_null()) {
+                let ok = days.as_array().is_some_and(|a| a.iter().all(|d| d.as_str().is_some_and(|s| weekday(s).is_some())));
+                if !ok {
+                    return invalid("repeat_days must be an array of: sat, sun, mon, tue, wed, thu, fri");
+                }
+            }
             if let Some(done) = data.get("done").and_then(Value::as_bool) {
                 let was = before.and_then(|b| b.get("done")).and_then(Value::as_bool).unwrap_or(false);
                 if done && !was && !data.contains_key("done_at") {
@@ -150,9 +159,46 @@ pub fn bump_last_number(title: &str) -> String {
     out
 }
 
-pub fn next_occurrence(repeat: &str, from: NaiveDate) -> Option<NaiveDate> {
+/// Accepts plain strings and rows without id/done, so agents can send ["Classwork", "Homework"].
+fn normalize_subtasks(list: &mut Value) -> Result<()> {
+    const SHAPE: &str = "subtasks must be an array of {id, title, done}";
+    let Some(items) = list.as_array_mut() else { return invalid(SHAPE) };
+    for item in items {
+        if item.is_string() {
+            *item = json!({ "title": item.take() });
+        }
+        let Some(row) = item.as_object_mut() else { return invalid(SHAPE) };
+        if row.get("title").and_then(Value::as_str).map_or(true, |t| t.trim().is_empty()) {
+            return invalid("every subtask needs a title");
+        }
+        if row.get("id").and_then(Value::as_str).map_or(true, str::is_empty) {
+            row.insert("id".into(), json!(uuid::Uuid::now_v7().to_string()));
+        }
+        if !row.get("done").is_some_and(Value::is_boolean) {
+            row.insert("done".into(), json!(false));
+        }
+    }
+    Ok(())
+}
+
+fn weekday(key: &str) -> Option<Weekday> {
+    Some(match key {
+        "sat" => Weekday::Sat,
+        "sun" => Weekday::Sun,
+        "mon" => Weekday::Mon,
+        "tue" => Weekday::Tue,
+        "wed" => Weekday::Wed,
+        "thu" => Weekday::Thu,
+        "fri" => Weekday::Fri,
+        _ => return None,
+    })
+}
+
+/// `days` (task.repeat_days) only applies to weekly; empty means the same weekday next week.
+pub fn next_occurrence(repeat: &str, days: &[Weekday], from: NaiveDate) -> Option<NaiveDate> {
     match repeat {
         "daily" => Some(from + Duration::days(1)),
+        "weekly" if !days.is_empty() => (1..=7).map(|n| from + Duration::days(n)).find(|d| days.contains(&d.weekday())),
         "weekly" => Some(from + Duration::days(7)),
         "weekdays" => {
             let mut d = from + Duration::days(1);
@@ -170,12 +216,13 @@ pub fn after_update(conn: &Connection, e: &Entity, before: &Value, after: &Value
     if e.name == "task" && after["done"] == json!(true) && before["done"] != json!(true) {
         let repeat = after["repeat"].as_str().unwrap_or("none");
         let base = parse_date(&after["due_date"]).unwrap_or_else(today);
-        if let Some(mut next) = next_occurrence(repeat, base) {
+        let days: Vec<Weekday> = after["repeat_days"].as_array().into_iter().flatten().filter_map(|d| weekday(d.as_str()?)).collect();
+        if let Some(mut next) = next_occurrence(repeat, &days, base) {
             while next < today() {
-                next = next_occurrence(repeat, next).unwrap();
+                next = next_occurrence(repeat, &days, next).unwrap();
             }
             let mut data = Map::new();
-            for k in ["title", "notes", "priority", "estimate_min", "repeat", "increment", "subject_id", "lesson_id", "position"] {
+            for k in ["title", "notes", "priority", "estimate_min", "repeat", "repeat_days", "increment", "subtasks", "subject_id", "lesson_id", "position"] {
                 if !after[k].is_null() {
                     data.insert(k.into(), after[k].clone());
                 }
@@ -184,6 +231,9 @@ pub fn after_update(conn: &Connection, e: &Entity, before: &Value, after: &Value
                 if let Some(t) = after["title"].as_str() {
                     data.insert("title".into(), json!(bump_last_number(t)));
                 }
+            }
+            for s in data.get_mut("subtasks").and_then(Value::as_array_mut).into_iter().flatten() {
+                s["done"] = json!(false);
             }
             data.insert("due_date".into(), json!(fmt_date(next)));
             crud::create(conn, "task", data)?;

@@ -33,7 +33,7 @@ final class ReviewHubUITests: XCTestCase {
         }
         saveShot(app, name: "review-hub")
 
-        // 2. Open Plan → New task → Repeat: Daily → Numbering preview
+        // 2. Open Plan → New task → Repeat: Every day → Numbering preview
         app.tabBars.buttons["Plan"].tap()
         let newTask = app.buttons["New task"].firstMatch
         if newTask.waitForExistence(timeout: 5) {
@@ -43,12 +43,8 @@ final class ReviewHubUITests: XCTestCase {
             titleField.tap()
             titleField.typeText("Lecture 53")
 
-            let repeatPicker = app.buttons["Repeat"].firstMatch
-            if repeatPicker.waitForExistence(timeout: 3) {
-                repeatPicker.tap()
-                let daily = app.buttons["Daily"].firstMatch
-                if daily.waitForExistence(timeout: 3) { daily.tap() }
-            }
+            let everyDay = app.buttons["Every day"].firstMatch
+            if everyDay.waitForExistence(timeout: 3) { everyDay.tap() }
             let numbering = app.switches["Numbering"].firstMatch
             if numbering.waitForExistence(timeout: 4) {
                 numbering.tap()

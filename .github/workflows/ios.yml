@@ -1,0 +1,34 @@
+name: iPhone app
+
+# Free on public repositories. Run it from the Actions tab, or push changes to the iPhone app.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ios/**"
+      - "src/lib/schema.json"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    name: Build unsigned IPA
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build unsigned IPA
+        run: bash ios/scripts/build-ipa.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: ios/YEX-*-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Unit tests
+        run: |
+          SIM=$(xcrun simctl list devices available | grep -m1 -E 'iPhone' | grep -oE '[0-9A-F-]{36}')
+          xcodebuild test -project ios/YEX.xcodeproj -scheme YEX -destination "id=$SIM" -only-testing:YEXTests

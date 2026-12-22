@@ -1,10 +1,15 @@
 import { CaretLeftIcon, CaretRightIcon, CheckIcon } from "@phosphor-icons/react";
+import * as SwitchPrimitive from "@radix-ui/react-switch";
 import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { addDays, parseDate, toDateStr, today as todayStr, weekStart } from "@/lib/dates";
 import { cn, pageZoom } from "@/lib/utils";
 import { play } from "@/lib/sound";
 import { Icon, type IconType } from "./core";
+import { usePresence } from "./Motion";
+
+/** Matches .anim-pop-out and .anim-fade-out. */
+export const POP_OUT_MS = 140;
 
 /* ---------------- Popover ---------------- */
 
@@ -76,7 +81,7 @@ export function Popover({ open, onClose, anchor, children, align = "start", side
   }, [anchor, align, side, offset, point]);
 
   useLayoutEffect(() => {
-    if (!open) return setPos(null);
+    if (!open) return;
     place();
     const ro = new ResizeObserver(place);
     if (ref.current) ro.observe(ref.current);
@@ -108,14 +113,19 @@ export function Popover({ open, onClose, anchor, children, align = "start", side
     };
   }, [open, onClose, anchor, point]);
 
-  if (!open) return null;
+  const p = usePresence(open, children, POP_OUT_MS);
+  useEffect(() => {
+    if (!p) setPos(null);
+  }, [p]);
+  if (!p) return null;
   return createPortal(
     <div
       ref={ref}
-      className={cn("anim-pop fixed z-50 max-h-[calc(100%-16px)] max-w-[calc(100%-16px)] overflow-auto glass rounded-xl p-1 shadow-pop", !pos && "invisible", className)}
+      inert={p.closing}
+      className={cn(p.closing ? "anim-pop-out" : "anim-pop", "fixed z-50 max-h-[calc(100%-16px)] max-w-[calc(100%-16px)] overflow-auto glass rounded-xl p-1 shadow-pop", !pos && "invisible", className)}
       style={pos ?? { top: 0, left: 0 }}
     >
-      {children}
+      {p.content}
     </div>,
     document.body,
   );
@@ -137,9 +147,12 @@ export interface MenuItem {
 
 export function MenuList({ items, onClose, className }: { items: MenuItem[]; onClose: () => void; className?: string }) {
   const [active, setActive] = useState(-1);
+  const list = useRef<HTMLDivElement>(null);
   const selectable = items.map((it, i) => (!it.separator && !it.disabled ? i : -1)).filter((i) => i >= 0);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      // Still on screen while closing: a second Enter must not run the item again.
+      if (list.current?.closest("[inert]")) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         const idx = selectable.indexOf(active);
@@ -155,7 +168,7 @@ export function MenuList({ items, onClose, className }: { items: MenuItem[]; onC
     return () => document.removeEventListener("keydown", key);
   });
   return (
-    <div className={cn("min-w-[180px]", className)} role="menu">
+    <div ref={list} className={cn("min-w-[180px]", className)} role="menu">
       {items.map((it, i) =>
         it.separator ? (
           <div key={i} className="mx-2 my-1 h-px bg-stroke" />
@@ -279,12 +292,13 @@ export function Dialog({ open, onClose, children, className, title }: { open: bo
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   }, [open, onClose]);
-  if (!open) return null;
+  const p = usePresence(open, { children, title }, POP_OUT_MS);
+  if (!p) return null;
   return createPortal(
-    <div className="anim-fade fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/25 px-4 pb-8 pt-[min(12vh,96px)] dark:bg-black/50" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={cn("anim-pop w-[520px] max-w-[calc(100vw-32px)] glass rounded-2xl shadow-pop", className)} role="dialog">
-        {title && <div className="px-5 pt-4 font-display font-semibold text-lg">{title}</div>}
-        {children}
+    <div inert={p.closing} className={cn(p.closing ? "anim-fade-out" : "anim-fade", "fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/25 px-4 pb-8 pt-[min(12vh,96px)] dark:bg-black/50")} onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={cn(p.closing ? "anim-pop-out" : "anim-pop", "w-[520px] max-w-[calc(100vw-32px)] glass rounded-2xl shadow-pop", className)} role="dialog">
+        {p.content.title && <div className="px-5 pt-4 font-display font-semibold text-lg">{p.content.title}</div>}
+        {p.content.children}
       </div>
     </div>,
     document.body,
@@ -376,6 +390,51 @@ export function Check({ checked, onChange, priority = "none", size = 18, classNa
         </span>
       )}
     </button>
+  );
+}
+
+/* ---------------- Switch ---------------- */
+
+interface SwitchProps {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  disabled?: boolean;
+}
+
+/**
+ * The app's only on/off toggle: Radix behaviour, shadcn/ui proportions, YEX colours.
+ * Drawn as one SVG like CheckBox: as two HTML boxes the browser rounds track and knob to whole pixels
+ * separately, which leaves the knob 1px off centre at some zoom levels and after entry animations.
+ */
+export function Switch({ checked, onChange, label, disabled }: SwitchProps) {
+  return (
+    <SwitchPrimitive.Root
+      checked={checked}
+      disabled={disabled}
+      aria-label={label}
+      onCheckedChange={(v) => {
+        onChange(v);
+        play("toggle");
+      }}
+      className="group/switch block shrink-0 rounded-full disabled:opacity-40"
+    >
+      <svg viewBox="0 0 36 20" width={36} height={20} className="block" aria-hidden>
+        <rect width="36" height="20" rx="10" className="fill-[rgb(var(--fg-rgb)/0.16)] transition-[fill] duration-200 group-data-[state=checked]/switch:fill-accent" />
+        <circle cy="10.7" r="8" className="fill-black/15 transition-[cx] duration-200 ease-out [cx:10px] group-data-[state=checked]/switch:[cx:26px]" />
+        <circle cy="10" r="8" className="fill-white transition-[cx,fill] duration-200 ease-out [cx:10px] group-data-[state=checked]/switch:fill-accent-fg group-data-[state=checked]/switch:[cx:26px]" />
+      </svg>
+    </SwitchPrimitive.Root>
+  );
+}
+
+/** A full-width line with the label on the left and the toggle on the right; clicking anywhere flips it. */
+export function SwitchRow({ children, className, ...rest }: SwitchProps & { children?: ReactNode; className?: string }) {
+  return (
+    <label className={cn("flex w-full items-center justify-between gap-3 text-start transition-colors hover:bg-hover", className)}>
+      <span className="min-w-0 flex-1">{children ?? rest.label}</span>
+      <Switch {...rest} />
+    </label>
   );
 }
 

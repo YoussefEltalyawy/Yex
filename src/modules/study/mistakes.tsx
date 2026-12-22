@@ -6,6 +6,7 @@ import { navigate } from "@/lib/store";
 import type { Id, Mistake, MistakeFormat, MistakeKind } from "@/lib/types";
 import { cn, MISTAKE_KINDS } from "@/lib/utils";
 import { Button, Icon, IconButton, Input } from "@/ui/core";
+import { Collapse } from "@/ui/Motion";
 import { Markdown } from "@/ui/Markdown";
 import { Dialog, Menu, Segmented, Select, usePopover } from "@/ui/overlay";
 import { RichEditor, type RichEditorHandle } from "@/ui/RichEditor";
@@ -216,8 +217,8 @@ export function MistakeCard({ m, context, highlight }: { m: Mistake; context?: s
             {open ? "Hide answer" : "Show answer"}
           </button>
         )}
-        {open && hasAnswer && (
-          <div className="anim-fade mt-2 space-y-2">
+        <Collapse open={open && hasAnswer}>
+          <div className="space-y-2 pt-2">
             {isMcq ? (
               <>
                 {m.correct_choice != null && m.choices.length === 0 && (
@@ -259,7 +260,7 @@ export function MistakeCard({ m, context, highlight }: { m: Mistake; context?: s
               </AnswerBox>
             )}
           </div>
-        )}
+        </Collapse>
       </div>
       <div className="flex items-center gap-3 border-t border-stroke px-5 py-2.5 text-xs text-fg-4">
         {m.source && <span>{m.source}</span>}

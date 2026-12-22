@@ -86,23 +86,6 @@ export function StatusBadge({ status }: { status: ExamStatus }) {
   );
 }
 
-export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label?: string }) {
-  return (
-    <button
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={cn("relative h-[18px] w-8 shrink-0 rounded-full transition-colors duration-200", checked ? "bg-accent" : "bg-press shadow-[inset_0_0_0_1px_var(--color-stroke)]")}
-    >
-      <span
-        className={cn("absolute left-0 top-[2px] size-[14px] rounded-full bg-white shadow-[0_1px_2px_rgb(0_0_0/0.25)] transition-transform duration-200 ease-out", checked ? "translate-x-[16px]" : "translate-x-[2px]")}
-        style={{ transitionTimingFunction: "var(--ease-spring)" }}
-      />
-    </button>
-  );
-}
-
 /** Input with local state that commits on blur / Enter and resyncs with outside changes. */
 export function DraftInput({
   value,

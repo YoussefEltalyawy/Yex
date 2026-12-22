@@ -1,7 +1,8 @@
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import type { Icon as PhosphorIcon, IconWeight } from "@phosphor-icons/react";
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes, useLayoutEffect, useRef } from "react";
+import { Children, forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { usePresence } from "./Motion";
 
 /** UI icons are Phosphor components; subject icons stay Hugeicons SVG arrays. */
 export type IconType = PhosphorIcon | IconSvgElement;
@@ -117,6 +118,26 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
     <div className={cn("rounded-2xl bg-surface shadow-card", className)} {...rest}>
       {children}
     </div>
+  );
+}
+
+/** Wrap a conditional SidePanel in this: it slides in, and on close keeps the last content on screen while it slides out. */
+export function PanelSlot({ children }: { children?: ReactNode }) {
+  const p = usePresence(Children.toArray(children).length > 0, children, 240);
+  if (!p) return null;
+  return (
+    <div className={cn("panel-slot", p.closing && "panel-slot-closing")} inert={p.closing}>
+      {p.content}
+    </div>
+  );
+}
+
+/** Details panel beside a list: a card floating in the page, not a slab glued to the window edge. */
+export function SidePanel({ className, children, ...rest }: React.HTMLAttributes<HTMLElement>) {
+  return (
+    <aside className={cn("mb-4 mr-[14px] mt-1 flex w-[392px] shrink-0 flex-col overflow-hidden rounded-2xl bg-surface shadow-card", className)} {...rest}>
+      {children}
+    </aside>
   );
 }
 

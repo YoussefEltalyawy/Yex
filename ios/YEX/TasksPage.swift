@@ -103,8 +103,11 @@ struct TaskRow: View {
                 RowText(value: task["title"]).font(.subheadline.weight(.medium))
                     .foregroundStyle(done ? theme.muted : theme.ink)
                     .strike(done, color: theme.muted)
-                let meta = [subject?["name"] ?? "", showDue || overdue ? relativeDay(task["due_date"]) : "",
-                            task["repeat"] != "none" && !task["repeat"].isEmpty ? pretty(task["repeat"]) : ""].filter { !$0.isEmpty }
+                let repeatDays = RepeatRule.days(of: task)
+                let subtasks = Subtask.list(task.data.values("subtasks"))
+                let progress = subtasks.isEmpty ? "" : "\(subtasks.filter(\.done).count)/\(subtasks.count)"
+                let meta = [subject?["name"] ?? "", progress, showDue || overdue ? relativeDay(task["due_date"]) : "",
+                            repeatDays.isEmpty ? "" : RepeatRule.label(repeatDays)].filter { !$0.isEmpty }
                 if !meta.isEmpty {
                     HStack(spacing: 5) {
                         if let subject { Circle().fill(theme.tint(subject["color"])).frame(width: 6, height: 6) }
@@ -149,9 +152,11 @@ struct TaskSheet: View {
     @State private var priority = "none"
     @State private var hasDue = false
     @State private var due = Dates.day()
-    @State private var repeatRule = "none"
+    @State private var repeatDays: [String] = []
     @State private var increment = false
     @State private var subject = ""
+    @State private var subtasks: [Subtask] = []
+    @State private var newSubtask = ""
     @State private var loaded = false
     var body: some View {
         Sheet(title: task == nil ? "New task" : "Edit task", save: save) {
@@ -159,15 +164,19 @@ struct TaskSheet: View {
                 TextField("What needs doing?", text: $title).textDirection(title)
                 TextField("Notes", text: $notes, axis: .vertical).lineLimit(2...6).textDirection(notes)
             }
+            SubtasksSection(items: $subtasks, draft: $newSubtask)
             Section {
                 Picker("Priority", selection: $priority) { ForEach(["none", "low", "medium", "high"], id: \.self) { Text(pretty($0)).tag($0) } }
                     .pickerStyle(.segmented)
                 Toggle("Due date", isOn: $hasDue.animation())
                 if hasDue { DateField(title: "Due", value: $due) }
-                Picker("Repeat", selection: $repeatRule.animation()) {
-                    Text("Never").tag("none"); Text("Daily").tag("daily"); Text("Weekdays (Sat–Thu)").tag("weekdays"); Text("Weekly").tag("weekly")
-                }
-                if repeatRule != "none" {
+                RepeatDaysField(days: $repeatDays)
+                    .onChange(of: repeatDays) { _, days in
+                        // A repeating task needs a day to start from.
+                        guard !hasDue, days != (task.map { RepeatRule.days(of: $0) } ?? []), let first = RepeatRule.next(days, after: Date(), inclusive: true) else { return }
+                        withAnimation { hasDue = true; due = Dates.day(first) }
+                    }
+                if !repeatDays.isEmpty {
                     let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
                     let bumped = Database.bumpLastNumber(trimmed)
                     Toggle(isOn: $increment) {
@@ -193,16 +202,22 @@ struct TaskSheet: View {
             if let t = task {
                 title = t["title"]; notes = t["notes"]; priority = t["priority"].isEmpty ? "none" : t["priority"]
                 hasDue = !t["due_date"].isEmpty; due = hasDue ? t["due_date"] : Dates.day()
-                repeatRule = t["repeat"].isEmpty ? "none" : t["repeat"]; increment = t.data.flag("increment"); subject = t["subject_id"]
+                subtasks = Subtask.list(t.data.values("subtasks"))
+                repeatDays = RepeatRule.days(of: t); increment = t.data.flag("increment"); subject = t["subject_id"]
             } else if !defaultDue.isEmpty { hasDue = true; due = defaultDue }
         }
     }
     private func save() -> Bool {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { model.error = "Give the task a title."; return false }
+        let rule = RepeatRule.rule(for: repeatDays)
+        // Text still in the add field counts too.
+        let parts = (subtasks + [Subtask(title: newSubtask)]).filter { !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         var data: Record = ["title": .text(trimmed), "notes": .text(notes), "priority": .text(priority),
-                            "due_date": hasDue ? .text(due) : .null, "repeat": .text(repeatRule),
-                            "increment": .bool(repeatRule != "none" && increment),
+                            "due_date": hasDue ? .text(due) : .null, "repeat": .text(rule.rule),
+                            "repeat_days": .array(rule.stored.map { .text($0) }),
+                            "subtasks": Subtask.values(parts),
+                            "increment": .bool(!repeatDays.isEmpty && increment),
                             "subject_id": subject.isEmpty ? .null : .text(subject)]
         if task == nil, !examID.isEmpty { data["exam_id"] = .text(examID) }
         return model.save("task", task?.id, data)

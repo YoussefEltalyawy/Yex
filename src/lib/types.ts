@@ -69,6 +69,7 @@ export interface Mistake extends Row {
 
 export type Priority = "none" | "low" | "medium" | "high";
 export type Repeat = "none" | "daily" | "weekdays" | "weekly";
+export type Weekday = "sat" | "sun" | "mon" | "tue" | "wed" | "thu" | "fri";
 
 export interface Task extends Row {
   title: string;
@@ -79,12 +80,21 @@ export interface Task extends Row {
   done_at: string | null;
   estimate_min: number | null;
   repeat: Repeat;
+  /** With repeat = weekly: the days it lands on. Empty = the due date's own weekday. */
+  repeat_days?: Weekday[] | null;
   /** Bump the last number in the title for each repeat (Lecture 53 → 54). */
   increment?: boolean;
+  subtasks?: Subtask[] | null;
   subject_id: Id | null;
   lesson_id: Id | null;
   exam_id: Id | null;
   position: number;
+}
+
+export interface Subtask {
+  id: string;
+  title: string;
+  done: boolean;
 }
 
 export type ExamKind = "quiz" | "trial" | "exam" | "homework" | "other";

@@ -117,6 +117,65 @@ fn incrementing_repeat_bumps_the_title_number() {
 }
 
 #[test]
+fn subtasks_are_normalized_and_reset_on_repeat() {
+    let c = setup();
+    let today = hooks::fmt_date(hooks::today());
+    let t = crud::create(
+        &c,
+        "task",
+        obj(json!({"title": "Lecture 1", "repeat": "daily", "due_date": today, "subtasks": ["Classwork", {"title": "Homework", "done": true}]})),
+    )
+    .unwrap();
+    assert_eq!(t["subtasks"][0]["title"], "Classwork");
+    assert_eq!(t["subtasks"][0]["done"], false);
+    assert!(t["subtasks"][0]["id"].as_str().is_some_and(|s| !s.is_empty()));
+    crud::update(&c, "task", t["id"].as_str().unwrap(), obj(json!({"done": true}))).unwrap();
+    let all = crud::list(&c, "task", &ListQuery::default()).unwrap();
+    let next = all.iter().find(|x| x["done"] == false).unwrap();
+    assert_eq!(next["subtasks"][1]["title"], "Homework");
+    assert_eq!(next["subtasks"][1]["done"], false);
+    let before = all.iter().find(|x| x["done"] == true).unwrap();
+    assert_eq!(before["subtasks"][1]["done"], true);
+    assert!(crud::create(&c, "task", obj(json!({"title": "x", "subtasks": [{"done": true}]}))).is_err());
+    assert!(crud::create(&c, "task", obj(json!({"title": "x", "subtasks": "Homework"}))).is_err());
+}
+
+#[test]
+fn weekly_task_repeats_on_chosen_days() {
+    use chrono::{Datelike, Duration, NaiveDate, Weekday};
+    let d = |s: &str| NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap();
+    let days = [Weekday::Tue, Weekday::Sat];
+    // 2026-12-22 is a Tuesday.
+    assert_eq!(hooks::next_occurrence("weekly", &days, d("2026-12-22")), Some(d("2026-12-26")));
+    assert_eq!(hooks::next_occurrence("weekly", &days, d("2026-12-26")), Some(d("2026-12-29")));
+    assert_eq!(hooks::next_occurrence("weekly", &[], d("2026-12-22")), Some(d("2026-12-29")));
+
+    let c = setup();
+    let today = hooks::today();
+    let key = |x: NaiveDate| x.weekday().to_string().to_lowercase();
+    let (a, b) = (today + Duration::days(2), today + Duration::days(5));
+    let t = crud::create(
+        &c,
+        "task",
+        obj(json!({"title": "Math Lecture 36", "repeat": "weekly", "repeat_days": [key(a), key(b)], "increment": true, "due_date": hooks::fmt_date(today)})),
+    )
+    .unwrap();
+    crud::update(&c, "task", t["id"].as_str().unwrap(), obj(json!({"done": true}))).unwrap();
+    let all = crud::list(&c, "task", &ListQuery::default()).unwrap();
+    let next = all.iter().find(|x| x["done"] == false).unwrap();
+    assert_eq!(next["title"], "Math Lecture 37");
+    assert_eq!(next["due_date"], hooks::fmt_date(a));
+    assert_eq!(next["repeat_days"], json!([key(a), key(b)]));
+    crud::update(&c, "task", next["id"].as_str().unwrap(), obj(json!({"done": true}))).unwrap();
+    let all = crud::list(&c, "task", &ListQuery::default()).unwrap();
+    let third = all.iter().find(|x| x["done"] == false).unwrap();
+    assert_eq!(third["title"], "Math Lecture 38");
+    assert_eq!(third["due_date"], hooks::fmt_date(b));
+
+    assert!(crud::create(&c, "task", obj(json!({"title": "x", "repeat_days": ["someday"]}))).is_err());
+}
+
+#[test]
 fn exam_score_marks_done_and_review_ladder() {
     let c = setup();
     let e = crud::create(&c, "exam", obj(json!({"title": "Trial 1", "kind": "trial", "date": "2026-11-20"}))).unwrap();

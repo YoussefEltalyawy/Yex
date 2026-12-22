@@ -7,7 +7,7 @@ import { useApp } from "@/lib/store";
 import type { Exam, Subject } from "@/lib/types";
 import { cn, EXAM_KINDS, pct, plural } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
-import { Button, Card, Empty, Icon, Well } from "@/ui/core";
+import { Button, Card, Empty, Icon, Well, PanelSlot } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
 import { Check, Segmented, Select } from "@/ui/overlay";
 import { ExamDetail } from "./ExamDetail";
@@ -285,7 +285,7 @@ export default function ExamsPage({ params }: PageProps) {
           </>
         }
       />
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         <div ref={scroller} className="@container min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-[1080px] gap-6 px-8 pb-16 pt-2">
             <div className="min-w-0 flex-1">
@@ -416,7 +416,7 @@ export default function ExamsPage({ params }: PageProps) {
             </aside>
           </div>
         </div>
-        {selected && <ExamDetail key={selected.id} exam={selected} subjects={subjectList} onClose={closePanel} />}
+        <PanelSlot>{selected && <ExamDetail key={selected.id} exam={selected} subjects={subjectList} onClose={closePanel} />}</PanelSlot>
       </div>
       <ExamDialog
         open={creating}

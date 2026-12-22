@@ -5,7 +5,7 @@ import { toast } from "@/lib/toast";
 import type { SyncStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button, Card, Icon, type IconType, Input } from "@/ui/core";
-import { Dialog, Segmented } from "@/ui/overlay";
+import { Dialog, Switch } from "@/ui/overlay";
 
 function Section({ id, icon, title, desc, children }: { id: string; icon: IconType; title: string; desc?: string; children: React.ReactNode }) {
   return (
@@ -102,9 +102,9 @@ export default function SyncSection() {
     }
   };
 
-  const toggleEnabled = async (v: "on" | "off") => {
+  const toggleEnabled = async (enabled: boolean) => {
     try {
-      const s = await backend().syncConfigure({ relay_url: status?.relay_url ?? urlDraft, enabled: v === "on" });
+      const s = await backend().syncConfigure({ relay_url: status?.relay_url ?? urlDraft, enabled });
       setStatus(s);
     } catch (e) {
       toast(String(e), { tone: "danger" });
@@ -195,14 +195,7 @@ export default function SyncSection() {
         }
       >
         <span className={cn("rounded-md px-1.5 py-0.5 text-xs font-medium", badge.cls)}>{badge.text}</span>
-        <Segmented<"on" | "off">
-          value={status?.enabled ? "on" : "off"}
-          onChange={toggleEnabled}
-          options={[
-            { value: "on", label: "On" },
-            { value: "off", label: "Off" },
-          ]}
-        />
+        <Switch label="Sync" checked={!!status?.enabled} onChange={toggleEnabled} />
         <Button size="sm" variant="outline" icon={ArrowClockwiseIcon} disabled={busy || status?.syncing || !status?.configured || !status?.enabled} onClick={syncNow}>
           {busy || status?.syncing ? "Syncing…" : "Sync now"}
         </Button>

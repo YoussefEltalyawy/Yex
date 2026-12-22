@@ -11,6 +11,7 @@ import { navItems } from "@/modules/registry";
 import { SubjectDialog } from "@/modules/study/SubjectDialog";
 import { Icon, IconButton, type IconType } from "@/ui/core";
 import { subjectIcon } from "@/ui/icons";
+import { Collapse } from "@/ui/Motion";
 import { Menu, useContextMenu } from "@/ui/overlay";
 import { PlayIcon, PauseIcon } from "@/ui/transport";
 
@@ -92,8 +93,12 @@ function ChapterNode({ chapter: c, lessons, route }: { chapter: Chapter; lessons
           {c.name}
         </button>
       </div>
-      {open && lessons.map((l) => <LessonNode key={l.id} lesson={l} route={route} />)}
-      {open && lessons.length === 0 && <div className="py-1 pl-5 text-xs text-fg-4">No lessons</div>}
+      <Collapse open={open}>
+        {lessons.map((l) => (
+          <LessonNode key={l.id} lesson={l} route={route} />
+        ))}
+        {lessons.length === 0 && <div className="py-1 pl-5 text-xs text-fg-4">No lessons</div>}
+      </Collapse>
       <Menu
         open={ctx.open}
         onClose={ctx.close}
@@ -133,14 +138,14 @@ function SubjectTree({ subject, chapters, lessons, route }: { subject: Subject; 
           </span>
         </button>
       </div>
-      {open && (
+      <Collapse open={open}>
         <div className="relative ml-[17px] border-l border-stroke pl-1.5">
           {chapters.length === 0 && <div className="px-2 py-1 text-xs text-fg-4">No chapters yet</div>}
           {chapters.map((c) => (
             <ChapterNode key={c.id} chapter={c} lessons={lessons[c.id] ?? []} route={route} />
           ))}
         </div>
-      )}
+      </Collapse>
       <Menu
         open={ctx.open}
         onClose={ctx.close}
@@ -159,9 +164,17 @@ function SubjectTree({ subject, chapters, lessons, route }: { subject: Subject; 
 }
 
 function MiniTimer({ collapsed }: { collapsed: boolean }) {
-  const t = useTimerView();
+  const idle = useTimerView().status === "idle";
   const route = useApp((s) => s.route.name);
-  if (t.status === "idle" || route === "focus") return null;
+  return (
+    <Collapse open={!idle && route !== "focus"}>
+      <MiniTimerCard collapsed={collapsed} />
+    </Collapse>
+  );
+}
+
+function MiniTimerCard({ collapsed }: { collapsed: boolean }) {
+  const t = useTimerView();
   if (collapsed)
     return (
       <button onClick={() => navigate("focus")} title={`${PHASE_LABEL[t.phase]} · ${fmtClock(t.mode === "stopwatch" ? t.elapsed : t.remaining)}`} className="mx-auto mb-2 grid size-10 place-items-center rounded-xl bg-surface text-2xs font-semibold tabular shadow-card">
@@ -169,7 +182,7 @@ function MiniTimer({ collapsed }: { collapsed: boolean }) {
       </button>
     );
   return (
-    <div className="anim-rise mx-2 mb-2 flex items-center gap-2 rounded-xl bg-surface p-1.5 pl-3 shadow-card">
+    <div className="mx-2 mb-2 flex items-center gap-2 rounded-xl bg-surface p-1.5 pl-3 shadow-card">
       <button className="min-w-0 flex-1 text-left" onClick={() => navigate("focus")}>
         <div className="text-2xs font-medium uppercase tracking-wide text-fg-3">{PHASE_LABEL[t.phase]}</div>
         <div className="font-display font-semibold text-lg leading-tight tabular">{fmtClock(t.mode === "stopwatch" ? t.elapsed : t.remaining)}</div>

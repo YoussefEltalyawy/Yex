@@ -8,6 +8,7 @@ import type { Exam, FocusSession, JournalEntry, JournalMood, Mistake, Pillar, Su
 import { cn, EXAM_KINDS, pct, plural } from "@/lib/utils";
 import { ScorePill } from "@/modules/exams/parts";
 import { Card, Icon, type IconType } from "@/ui/core";
+import { Collapse } from "@/ui/Motion";
 import { SubjectBadge } from "@/ui/icons";
 
 export const MOOD_META: Record<JournalMood, { label: string; tint: string; icon: IconType }> = {
@@ -174,8 +175,8 @@ export function DayFootprintCard({
         <Icon icon={CaretRightIcon} size={13} className={cn("text-fg-4 transition-transform duration-150", expanded && "rotate-90")} />
       </button>
 
-      {expanded && (
-        <div className="anim-fade divide-y divide-stroke border-t border-stroke px-4">
+      <Collapse open={expanded}>
+        <div className="divide-y divide-stroke border-t border-stroke px-4">
           {/* Quizzes & Trials */}
           {fp.exams.length > 0 && (
             <div className="py-3">
@@ -289,7 +290,7 @@ export function DayFootprintCard({
             </div>
           )}
         </div>
-      )}
+      </Collapse>
     </Card>
   );
 }

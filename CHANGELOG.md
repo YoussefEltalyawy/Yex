@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Desktop
+- Added: tasks repeat on any days you pick, such as every Tuesday and Saturday, and numbering counts up on each one. Quick add understands "every tue and sat". Agents can set `repeat_days`.
+- Added: subtasks, for the parts of a lecture such as explanation video, classwork and homework. Repeating tasks start the next one with the same parts unticked.
+- Changed: everything that opens now closes with matching motion: side panels, menus, dialogs, search, messages, expanding sections and task rows.
+- Changed: the task panel is a floating card with grouped settings and a "Focus on this" button; exam and goal panels use the same card.
+- Changed: one toggle design everywhere, including the on/off settings.
+
+### iOS companion 1.6.0 (build 16)
+- Added: pick the days a task repeats on, synced with desktop.
+- Added: subtasks on tasks, synced with desktop.
+
 ### iOS companion 1.5.0 (build 14)
 - Added: mobile Review hub inside Study → Review with a subject → chapter → lesson tree, tri-state checkboxes, multi-deck sessions (combining lessons and whole chapters), "Review chapter / Practice chapter" actions, and a Today card with reviewed-today count, open items, and a 7-day due forecast.
 - Added: synced review presets stored under the desktop `review.presets` setting (`{id, name, lessons, chapters, source?}`), with one-tap Review/Practice, Study all, Edit decks, Rename, and Delete.

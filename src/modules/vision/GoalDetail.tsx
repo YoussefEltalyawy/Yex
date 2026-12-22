@@ -7,7 +7,7 @@ import { play } from "@/lib/sound";
 import { toast } from "@/lib/toast";
 import type { GoalHorizon, GoalKind, GoalStatus, GoalStep, Id } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Button, Icon, IconButton } from "@/ui/core";
+import { Button, Icon, IconButton, SidePanel } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
 import { Check, DatePicker, Select } from "@/ui/overlay";
 import { RichEditor, type RichEditorHandle } from "@/ui/RichEditor";
@@ -32,7 +32,11 @@ const STATUS_OPTIONS: { value: GoalStatus; label: string; tint: string }[] = [
 ];
 
 export function GoalDetail({ id, onClose }: { id: Id; onClose: () => void }) {
-  const { data: goal } = useRow("goal", id);
+  const row = useRow("goal", id).data;
+  // Deleting closes the panel: keep the last row so it can slide out.
+  const kept = useRef(row);
+  if (row) kept.current = row;
+  const goal = kept.current;
   const { data: pillars = [] } = useList("pillar", { filter: { archived: false } });
   const update = useUpdate("goal");
   const remove = useRemove("goal", "Goal");
@@ -101,7 +105,7 @@ export function GoalDetail({ id, onClose }: { id: Id; onClose: () => void }) {
           : 0;
 
   return (
-    <aside className="anim-sheet flex h-full w-[410px] shrink-0 flex-col border-l border-stroke bg-surface">
+    <SidePanel>
       <div className="flex h-11 shrink-0 items-center gap-1.5 pl-4 pr-2.5">
         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm text-fg-3">
           {pillar ? (
@@ -342,6 +346,6 @@ export function GoalDetail({ id, onClose }: { id: Id; onClose: () => void }) {
           {goal.achieved_at && ` · achieved ${timeAgo(goal.achieved_at)}`}
         </div>
       </div>
-    </aside>
+    </SidePanel>
   );
 }

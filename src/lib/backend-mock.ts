@@ -9,6 +9,7 @@ import type { EntityName, ListQuery, Mistake, Overview, ReviewGrade, SyncStatus,
 import schemaJson from "./schema.json";
 import { seedDemo } from "./demo-seed";
 import { addDays, toDateStr } from "./dates";
+import { nextDue } from "./repeat";
 import { bumpLastNumber } from "./utils";
 
 type Rec = Record<string, unknown> & { id: string; created_at: string; updated_at: string; deleted_at: string | null };
@@ -228,13 +229,9 @@ export function createMockBackend(): Backend {
     validate(e, patch);
     Object.assign(row, patch, { updated_at: now() });
     if (entity === "task" && row.done && !before.done && row.repeat !== "none") {
-      const base = row.due_date ? new Date(`${row.due_date}T00:00`) : new Date();
-      const step = row.repeat === "weekly" ? 7 : 1;
-      let next = addDays(base, step);
-      while (row.repeat === "weekdays" && next.getDay() === 5) next = addDays(next, 1);
-      while (toDateStr(next) < toDateStr(new Date())) next = addDays(next, step);
-      const { title, notes, priority, estimate_min, repeat, increment, subject_id, lesson_id, position } = row as unknown as Task;
-      create("task", { title: increment ? bumpLastNumber(title) : title, notes, priority, estimate_min, repeat, increment, subject_id, lesson_id, position, due_date: toDateStr(next) });
+      const next = nextDue(row as unknown as Task);
+      const { title, notes, priority, estimate_min, repeat, repeat_days, increment, subtasks, subject_id, lesson_id, position } = row as unknown as Task;
+      create("task", { title: increment ? bumpLastNumber(title) : title, notes, priority, estimate_min, repeat, repeat_days, increment, subtasks: (subtasks ?? []).map((s) => ({ ...s, done: false })), subject_id, lesson_id, position, due_date: next });
     }
     persist();
     return { ...row };

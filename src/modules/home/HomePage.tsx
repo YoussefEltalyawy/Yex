@@ -13,7 +13,7 @@ import { QuickAdd } from "@/modules/tasks/QuickAdd";
 import { TaskRow } from "@/modules/tasks/TaskRow";
 import { Button, Card, Icon } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
-import { Odometer, useCountUp } from "@/ui/Motion";
+import { Collapse, MotionList, Odometer, useCountUp } from "@/ui/Motion";
 import { Countdown } from "./Countdown";
 import { quoteOfTheDay } from "./quotes";
 import { PlayIcon, PauseIcon } from "@/ui/transport";
@@ -336,16 +336,22 @@ export default function HomePage(_: PageProps) {
             </CardTitle>
             <div className="px-2.5 pb-3">
               <QuickAdd defaults={{ due_date: ov?.today }} placeholder="Add a task… try “Solve physics sheet 45m !high”" />
-              {overdue.length > 0 && (
-                <>
-                  <div className="px-2.5 pb-1 pt-3 text-xs font-semibold text-danger">Overdue</div>
-                  {overdue.map((t) => (
+              <MotionList key={String(!!ov)}>
+                {overdue.length > 0 && (
+                  <div key="overdue" className="px-2.5 pb-1 pt-3 text-xs font-semibold text-danger">
+                    Overdue
+                  </div>
+                )}
+                {overdue.map((t) => (
                     <TaskRow key={t.id} task={t} subject={t.subject_id ? bySubject[t.subject_id] : undefined} onOpen={() => navigate("tasks", { task: t.id })} compact />
-                  ))}
-                  {open.length > 0 && <div className="px-2.5 pb-1 pt-3 text-xs font-semibold text-fg-3">Today</div>}
-                </>
-              )}
-              {open.map(row)}
+                ))}
+                {overdue.length > 0 && open.length > 0 && (
+                  <div key="today" className="px-2.5 pb-1 pt-3 text-xs font-semibold text-fg-3">
+                    Today
+                  </div>
+                )}
+                {open.map(row)}
+              </MotionList>
               {tasks.length === 0 && overdue.length === 0 && <div className="px-3 py-10 text-center text-base text-fg-3">A clear page. What would make today a good day?</div>}
               {done.length > 0 && (
                 <button onClick={() => setShowDone((v) => !v)} className="mt-1 flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm text-fg-3 transition-colors hover:bg-hover hover:text-fg-2">
@@ -353,7 +359,9 @@ export default function HomePage(_: PageProps) {
                   {done.length} completed
                 </button>
               )}
-              {showDone && <div className="anim-fade">{done.map(row)}</div>}
+              <Collapse open={showDone && done.length > 0}>
+                <MotionList>{done.map(row)}</MotionList>
+              </Collapse>
             </div>
           </DocCard>
 

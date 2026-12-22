@@ -1,14 +1,17 @@
-import { CalendarBlankIcon, ClockIcon, DotsThreeIcon, PencilSimpleIcon, RepeatIcon, TimerIcon, TrashIcon } from "@phosphor-icons/react";
+import { CalendarBlankIcon, CaretRightIcon, ClockIcon, DotsThreeIcon, PencilSimpleIcon, RepeatIcon, TimerIcon, TrashIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { daysUntil, fmtMinutes, relativeDay, today } from "@/lib/dates";
 import { useRemove, useUpdate } from "@/lib/query";
+import { repeatLabel } from "@/lib/repeat";
 import { navigate, useApp } from "@/lib/store";
 import type { Subject, Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { timer, useTimer } from "@/modules/focus/timer";
 import { Icon, IconButton } from "@/ui/core";
 import { subjectIcon } from "@/ui/icons";
+import { Collapse } from "@/ui/Motion";
 import { Check, Menu, usePopover } from "@/ui/overlay";
+import { SubtaskTicks } from "./Subtasks";
 
 /** Long enough for the tick to finish before the list re-sorts and the row moves away. */
 const COMPLETE_DELAY = 550;
@@ -18,6 +21,9 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
   const remove = useRemove("task", "Task");
   const menu = usePopover();
   const focusing = useTimer((s) => s.taskId === task.id && s.status !== "idle");
+  const [open, setOpen] = useState(false);
+  const subtasks = task.subtasks ?? [];
+  const subtasksDone = subtasks.filter((s) => s.done).length;
   const rowRef = useRef<HTMLDivElement>(null);
   const overdue = !task.done && task.due_date && task.due_date < today();
 
@@ -67,8 +73,8 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
           <span className={cn("bg-[linear-gradient(currentColor,currentColor)] bg-no-repeat bg-[position:0_58%] transition-[background-size] duration-500 ease-out", done ? "bg-[length:100%_1px]" : "bg-[length:0%_1px]")}>
           {task.title}</span>
         </div>
-        {(subject || (showDate && task.due_date) || task.estimate_min || task.repeat !== "none" || focusing) && (
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-fg-3">
+        <Collapse open={!!(subject || subtasks.length > 0 || (showDate && task.due_date) || task.estimate_min || task.repeat !== "none" || focusing)}>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-0.5 text-xs text-fg-3">
             {focusing && (
               <span className="flex items-center gap-1 font-medium text-accent">
                 <Icon icon={TimerIcon} size={12} /> Focusing
@@ -79,6 +85,21 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
                 <Icon icon={subjectIcon(subject.icon)} size={12} className={cn("tint-text", `tint-${subject.color}`)} />
                 {subject.name}
               </span>
+            )}
+            {subtasks.length > 0 && (
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-label={`Subtasks, ${subtasksDone} of ${subtasks.length} done`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpen(!open);
+                }}
+                className="-mx-1 flex items-center gap-1 rounded-md px-1 tabular transition-colors hover:bg-press hover:text-fg-2"
+              >
+                <Icon icon={CaretRightIcon} size={10} strokeWidth={2} className={cn("transition-transform duration-150", open && "rotate-90")} />
+                {subtasksDone}/{subtasks.length}
+              </button>
             )}
             {showDate && task.due_date && (
               <span className={cn("flex items-center gap-1", overdue && "text-danger")}>
@@ -95,11 +116,14 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
             {task.repeat !== "none" && (
               <span className="flex items-center gap-1">
                 <Icon icon={RepeatIcon} size={12} />
-                {task.repeat}
+                {repeatLabel(task)}
               </span>
             )}
           </div>
-        )}
+        </Collapse>
+        <Collapse open={open && subtasks.length > 0}>
+          <SubtaskTicks task={task} />
+        </Collapse>
       </div>
       <div className={cn("flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100", menu.open && "opacity-100")} onClick={(e) => e.stopPropagation()}>
         {!task.done && <IconButton icon={TimerIcon} label="Focus on this" size="xs" onClick={startFocus} />}

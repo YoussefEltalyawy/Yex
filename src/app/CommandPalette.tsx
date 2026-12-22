@@ -10,6 +10,8 @@ import { commands } from "@/modules/registry";
 import type { Command } from "@/modules/types";
 import { Icon, Kbd } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
+import { usePresence } from "@/ui/Motion";
+import { POP_OUT_MS } from "@/ui/overlay";
 
 function useEntitySearch(q: string) {
   return useQuery({
@@ -79,7 +81,8 @@ export function CommandPalette() {
     listRef.current?.querySelector(`[data-idx="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active]);
 
-  if (!open) return null;
+  const p = usePresence(open, null, POP_OUT_MS);
+  if (!p) return null;
   const run = (c: Command) => {
     setOpen(false);
     c.run();
@@ -87,8 +90,8 @@ export function CommandPalette() {
 
   let lastGroup = "";
   return createPortal(
-    <div className="anim-fade fixed inset-0 z-50 flex items-start justify-center bg-black/20 pt-[14vh] dark:bg-black/45" onPointerDown={(e) => e.target === e.currentTarget && setOpen(false)}>
-      <div className="anim-pop w-[600px] max-w-[calc(100vw-32px)] overflow-hidden glass rounded-2xl shadow-pop">
+    <div inert={p.closing} className={cn(p.closing ? "anim-fade-out" : "anim-fade", "fixed inset-0 z-50 flex items-start justify-center bg-black/20 pt-[14vh] dark:bg-black/45")} onPointerDown={(e) => e.target === e.currentTarget && setOpen(false)}>
+      <div className={cn(p.closing ? "anim-pop-out" : "anim-pop", "w-[600px] max-w-[calc(100vw-32px)] overflow-hidden glass rounded-2xl shadow-pop")}>
         <div className="flex h-13 items-center gap-3 border-b border-stroke px-4">
           <Icon icon={MagnifyingGlassIcon} size={18} className="text-fg-3" />
           <input

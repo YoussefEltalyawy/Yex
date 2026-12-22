@@ -5,11 +5,11 @@ import { useList, useRemove, useUpdate } from "@/lib/query";
 import { navigate } from "@/lib/store";
 import type { Exam, ExamKind, ExamStatus, Subject } from "@/lib/types";
 import { cn, EXAM_KINDS, MISTAKE_KINDS, pct } from "@/lib/utils";
-import { Button, Icon, IconButton, type IconType } from "@/ui/core";
+import { Button, Icon, IconButton, type IconType, SidePanel } from "@/ui/core";
 import { SubjectBadge, subjectIcon } from "@/ui/icons";
-import { Check, DatePicker, Menu, Select, usePopover } from "@/ui/overlay";
+import { Check, DatePicker, Menu, Select, Switch, usePopover } from "@/ui/overlay";
 import { RichEditor } from "@/ui/RichEditor";
-import { CountdownPill, DateTile, DraftInput, fmtNum, needsScore, parseNum, parseTime, scoreTint, STATUS_LABEL, StatusBadge, Switch, usePrepare } from "./parts";
+import { CountdownPill, DateTile, DraftInput, fmtNum, needsScore, parseNum, parseTime, scoreTint, STATUS_LABEL, StatusBadge, usePrepare } from "./parts";
 
 const STATUS_TINT: Record<ExamStatus, string> = { upcoming: "sky", done: "mint", missed: "rose", cancelled: "sand" };
 
@@ -87,7 +87,7 @@ export function ExamDetail({ exam, subjects, onClose }: { exam: Exam; subjects: 
   const scored = exam.status !== "upcoming" || exam.score != null || needsScore(exam);
 
   return (
-    <aside className="anim-sheet flex w-[400px] shrink-0 flex-col border-l border-stroke bg-surface">
+    <SidePanel>
       <div className="flex h-11 shrink-0 items-center gap-1 pl-5 pr-2.5">
         <span className="flex min-w-0 items-center gap-1.5 text-sm text-fg-3">
           {subject ? (
@@ -293,6 +293,6 @@ export function ExamDetail({ exam, subjects, onClose }: { exam: Exam; subjects: 
           Delete
         </Button>
       </div>
-    </aside>
+    </SidePanel>
   );
 }

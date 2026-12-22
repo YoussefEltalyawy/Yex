@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { DEFAULT_SETTINGS, timer, useTimer } from "@/modules/focus/timer";
 import type { PageProps } from "@/modules/types";
 import { Button, Card, Icon, type IconType, Input, Kbd } from "@/ui/core";
-import { DatePicker, Segmented } from "@/ui/overlay";
+import { DatePicker, Segmented, Switch } from "@/ui/overlay";
 import { parseDate } from "@/lib/dates";
 import { DEFAULT_EXAM_DATE, DEFAULT_START_DATE } from "@/modules/home/Countdown";
 
@@ -201,15 +201,7 @@ export default function SettingsPage({ params }: PageProps) {
               )}
             </Row>
             <Row label="Tabs" hint="Keep several pages open, like a browser — Ctrl+T new tab, Ctrl+W close, Ctrl+Tab switch, Ctrl/middle-click a sidebar item to open it in a new tab">
-              <Segmented<"on" | "off">
-                size="sm"
-                value={tabsEnabled ? "on" : "off"}
-                onChange={(v) => useApp.getState().setTabsEnabled(v === "on")}
-                options={[
-                  { value: "off", label: "Off" },
-                  { value: "on", label: "On" },
-                ]}
-              />
+              <Switch label="Tabs" checked={tabsEnabled} onChange={(v) => useApp.getState().setTabsEnabled(v)} />
             </Row>
             <Row label="Arabic text size" hint="Arabic script looks smaller than Latin at the same size — this enlarges only Arabic letters, everywhere">
               <Segmented<ArabicScale>
@@ -258,17 +250,13 @@ export default function SettingsPage({ params }: PageProps) {
 
           <Section id="sound" icon={SpeakerHighIcon} title="Sound" desc="Small tactile sounds when you tick tasks, switch pages, start the timer and grade reviews.">
             <Row label="Interface sounds">
-              <Segmented<"on" | "off">
-                value={sound.on ? "on" : "off"}
+              <Switch
+                label="Interface sounds"
+                checked={sound.on}
                 onChange={(v) => {
-                  soundPrefs.set(v === "on");
+                  soundPrefs.set(v);
                   setSound(soundPrefs.get());
-                  if (v === "on") play("tick");
                 }}
-                options={[
-                  { value: "on", label: "On" },
-                  { value: "off", label: "Off" },
-                ]}
               />
             </Row>
             <Row label="Volume">
