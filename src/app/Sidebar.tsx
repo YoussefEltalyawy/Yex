@@ -1,4 +1,4 @@
-import { CaretRightIcon, GearSixIcon, MoonIcon, NoteIcon, PauseIcon, PencilSimpleIcon, PlayIcon, PlusIcon, SunIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { CaretRightIcon, GearSixIcon, MoonIcon, NoteIcon, PencilSimpleIcon, PlusIcon, SunIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { fmtClock } from "@/lib/dates";
 import { useList, useOverview, useRemove } from "@/lib/query";
@@ -12,6 +12,7 @@ import { SubjectDialog } from "@/modules/study/SubjectDialog";
 import { Icon, IconButton, type IconType } from "@/ui/core";
 import { subjectIcon } from "@/ui/icons";
 import { Menu, useContextMenu } from "@/ui/overlay";
+import { PlayIcon, PauseIcon } from "@/ui/transport";
 
 function NavRow({ active, icon, label, badge, onClick, collapsed, shortcut, tabRoute }: { active: boolean; icon: IconType; label: string; badge?: number | null; onClick: () => void; collapsed: boolean; shortcut?: string; tint?: string; tabRoute?: string }) {
   // With tabs on: Ctrl+click opens in a new tab, middle-click opens in a background tab.
@@ -193,7 +194,7 @@ export function Sidebar() {
   const badges: Record<string, number | null> = {
     tasks: ov ? ov.tasks_today.filter((t) => !t.done).length + ov.overdue_tasks.length : null,
     exams: ov ? ov.upcoming_exams.filter((e) => e.date <= new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)).length : null,
-    review: ov ? ov.mistakes_due_for_review.length + (ov.flashcards_due_for_review?.length ?? 0) : null,
+    review: ov ? ov.mistakes_due_count + ov.flashcards_due_count : null,
   };
 
   return (

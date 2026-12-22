@@ -1,6 +1,7 @@
 //! A compact snapshot of "what matters now" for dashboards and agents.
 use crate::crud::{list, ListQuery};
 use crate::hooks::{fmt_date, today};
+use crate::schema::entity;
 use crate::Result;
 use chrono::Duration;
 use rusqlite::Connection;
@@ -36,6 +37,20 @@ pub fn overview(conn: &Connection) -> Result<Value> {
         "flashcard",
         &q(json!({"status": {"ne": "mastered"}, "next_review_at": {"lte": today_s}}), "next_review_at", Some(50)),
     )?;
+    // The lists above are capped for agents and dashboards; these are the true totals.
+    let due_count = |name: &str| -> Result<i64> {
+        let table = entity(name)?.table;
+        Ok(conn.query_row(
+            &format!(
+                "SELECT COUNT(*) FROM {table} WHERE deleted_at IS NULL AND status <> 'mastered' \
+                 AND (next_review_at IS NULL OR substr(next_review_at, 1, 10) <= ?1)"
+            ),
+            [&today_s],
+            |r| r.get(0),
+        )?)
+    };
+    let mistakes_due_count = due_count("mistake")?;
+    let flashcards_due_count = due_count("flashcard")?;
     let start_local = |d: chrono::NaiveDate| {
         d.and_hms_opt(0, 0, 0)
             .and_then(|n| n.and_local_timezone(chrono::Local).earliest())
@@ -63,6 +78,8 @@ pub fn overview(conn: &Connection) -> Result<Value> {
         "upcoming_exams": upcoming,
         "mistakes_due_for_review": due_reviews,
         "flashcards_due_for_review": due_flashcards,
+        "mistakes_due_count": mistakes_due_count,
+        "flashcards_due_count": flashcards_due_count,
         "focus_minutes_today": today_sec / 60,
         "focus_minutes_last_7_days": week_sec / 60,
     }))

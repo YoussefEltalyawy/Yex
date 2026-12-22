@@ -1,5 +1,5 @@
-import { CalendarBlankIcon, ClockIcon, DotsThreeIcon, PencilSimpleIcon, PlayIcon, RepeatIcon, TimerIcon, TrashIcon } from "@phosphor-icons/react";
-import { useRef } from "react";
+import { CalendarBlankIcon, ClockIcon, DotsThreeIcon, PencilSimpleIcon, RepeatIcon, TimerIcon, TrashIcon } from "@phosphor-icons/react";
+import { useEffect, useRef, useState } from "react";
 import { daysUntil, fmtMinutes, relativeDay, today } from "@/lib/dates";
 import { useRemove, useUpdate } from "@/lib/query";
 import { navigate, useApp } from "@/lib/store";
@@ -10,6 +10,9 @@ import { Icon, IconButton } from "@/ui/core";
 import { subjectIcon } from "@/ui/icons";
 import { Check, Menu, usePopover } from "@/ui/overlay";
 
+/** Long enough for the tick to finish before the list re-sorts and the row moves away. */
+const COMPLETE_DELAY = 550;
+
 export function TaskRow({ task, subject, onOpen, showDate = true, compact, selected }: { task: Task; subject?: Subject; onOpen?: (t: Task) => void; showDate?: boolean; compact?: boolean; selected?: boolean }) {
   const update = useUpdate("task");
   const remove = useRemove("task", "Task");
@@ -17,6 +20,28 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
   const focusing = useTimer((s) => s.taskId === task.id && s.status !== "idle");
   const rowRef = useRef<HTMLDivElement>(null);
   const overdue = !task.done && task.due_date && task.due_date < today();
+
+  // Ticking shows immediately but saves after the animation; unticking in time cancels, leaving the page saves at once.
+  const [ticked, setTicked] = useState(false);
+  const flush = useRef<(() => void) | null>(null);
+  const done = task.done || ticked;
+  const setDone = (value: boolean) => {
+    if (!value) {
+      if (!flush.current) return update.mutate({ id: task.id, patch: { done: false } });
+      flush.current = null;
+      return setTicked(false);
+    }
+    setTicked(true);
+    const save = () => {
+      if (flush.current !== save) return;
+      flush.current = null;
+      update.mutate({ id: task.id, patch: { done: true } }, { onError: () => setTicked(false) });
+    };
+    flush.current = save;
+    window.setTimeout(save, COMPLETE_DELAY);
+  };
+  useEffect(() => () => flush.current?.(), []);
+  useEffect(() => setTicked(false), [task.done]);
 
   const startFocus = () => {
     timer.setTask(task.id, task.subject_id);
@@ -36,10 +61,10 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
         onOpen && "cursor-default",
       )}
     >
-      <Check checked={task.done} priority={task.priority} onChange={(done) => update.mutate({ id: task.id, patch: { done } })} className="mt-px" />
+      <Check checked={done} priority={task.priority} onChange={setDone} className="mt-px" />
       <div className="min-w-0 flex-1">
-        <div className={cn("truncate text-base leading-[19px] transition-colors duration-300", task.done ? "text-fg-3" : "text-fg")} dir="auto">
-          <span className={cn("bg-[linear-gradient(currentColor,currentColor)] bg-no-repeat bg-[position:0_58%] transition-[background-size] duration-500 ease-out", task.done ? "bg-[length:100%_1px]" : "bg-[length:0%_1px]")}>
+        <div className={cn("truncate text-base leading-[19px] transition-colors duration-300", done ? "text-fg-3" : "text-fg")} dir="auto">
+          <span className={cn("bg-[linear-gradient(currentColor,currentColor)] bg-no-repeat bg-[position:0_58%] transition-[background-size] duration-500 ease-out", done ? "bg-[length:100%_1px]" : "bg-[length:0%_1px]")}>
           {task.title}</span>
         </div>
         {(subject || (showDate && task.due_date) || task.estimate_min || task.repeat !== "none" || focusing) && (
@@ -77,7 +102,7 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
         )}
       </div>
       <div className={cn("flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100", menu.open && "opacity-100")} onClick={(e) => e.stopPropagation()}>
-        {!task.done && <IconButton icon={PlayIcon} label="Focus on this" size="xs" onClick={startFocus} />}
+        {!task.done && <IconButton icon={TimerIcon} label="Focus on this" size="xs" onClick={startFocus} />}
         <IconButton ref={menu.ref} icon={DotsThreeIcon} label="More" size="xs" onClick={menu.toggle} />
       </div>
       <Menu
@@ -87,7 +112,7 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
         point={menu.point}
         align="end"
         items={[
-          { label: "Focus on this", icon: PlayIcon, onSelect: startFocus, disabled: task.done },
+          { label: "Focus on this", icon: TimerIcon, onSelect: startFocus, disabled: task.done },
           ...(onOpen ? [{ label: "Edit details", icon: PencilSimpleIcon, onSelect: () => onOpen(task) }] : []),
           { label: "Move to today", icon: CalendarBlankIcon, onSelect: () => update.mutate({ id: task.id, patch: { due_date: today() } }), disabled: task.due_date === today() },
           { separator: true, label: "" },

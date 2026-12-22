@@ -9,14 +9,14 @@ export type IconType = PhosphorIcon | IconSvgElement;
 export function Icon({ icon, size = 16, className, strokeWidth = 1.7, weight }: { icon: IconType; size?: number; className?: string; strokeWidth?: number; weight?: IconWeight }) {
   if (Array.isArray(icon)) return <HugeiconsIcon icon={icon} size={size} strokeWidth={strokeWidth} className={cn("shrink-0", className)} />;
   const P = icon as PhosphorIcon;
-  return <P size={size} weight={weight ?? (strokeWidth >= 2.1 ? "bold" : "regular")} className={cn("shrink-0", className)} />;
+  return <P size={size} weight={weight ?? (strokeWidth >= 2 ? "bold" : "regular")} className={cn("shrink-0", className)} />;
 }
 
 type Variant = "solid" | "accent" | "ghost" | "subtle" | "outline" | "danger";
 type Size = "xs" | "sm" | "md" | "lg";
 
 const variants: Record<Variant, string> = {
-  solid: "bg-fg text-[var(--fg-contrast)] hover:opacity-90 active:opacity-80 shadow-[0_1px_2px_rgb(0_0_0/0.16)]",
+  solid: "btn-glass",
   accent: "bg-accent text-accent-fg hover:brightness-[1.06] active:brightness-95 shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_1px_2px_rgb(0_0_0/0.14)]",
   ghost: "text-fg-2 hover:bg-hover hover:text-fg active:bg-press",
   subtle: "bg-hover text-fg hover:bg-press",
@@ -43,7 +43,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 ) {
   const iconSize = size === "lg" ? 18 : size === "xs" ? 14 : 16;
   // cn() doesn't dedupe utilities: a caller's own radius must replace the size radius, or CSS order decides the shape.
-  const sizeCls = /(^|\s)rounded-/.test(className ?? "") ? sizes[size].replace(/(^|\s)rounded-\S+/g, "") : sizes[size];
+  const square = /(^|\s)rounded-/.test(className ?? "") ? sizes[size].replace(/(^|\s)rounded-\S+/g, "") : sizes[size];
+  // Labelled solid and outline buttons are capsules, so pairs match; icon-only buttons keep the control radius.
+  const sizeCls = children && (variant === "solid" || variant === "outline") ? square.replace(/rounded-\S+/, "rounded-full") : square;
   return (
     <button
       ref={ref}
@@ -109,9 +111,19 @@ export function Kbd({ children, className }: { children: ReactNode; className?: 
   );
 }
 
+/** The one card surface: 16px radius, rim light, soft shadow. For groups of content — single rows go in a flat Well. */
 export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("rounded-xl bg-surface shadow-card", className)} {...rest}>
+    <div className={cn("rounded-2xl bg-surface shadow-card", className)} {...rest}>
+      {children}
+    </div>
+  );
+}
+
+/** Flat recessed area for one-liners and nested blocks: no shadow, no border. */
+export function Well({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={cn("rounded-xl bg-selected", className)} {...rest}>
       {children}
     </div>
   );

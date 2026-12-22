@@ -37,6 +37,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changed: sync matches the desktop savings: debounced local edits, attachments listed only when `att_seq` changes, 5 min fallback poll with realtime (30 s without), focus-timer settings stay local.
 - Fixed: the medium Today widget no longer clips with more than three tasks; the Study time widget's streak moved under the hours.
 
+## [0.5.0] - 2026-12-22
+
+### Changed
+
+- One design language across the app: 16px cards, flat wells for one-liners, frosted command palette, menus and dialogs.
+- Redesigned Review hub and Home review card, calmer Vision page, single stats strip in Analytics, one create button per page.
+- Tabs sit in a softly tinted track and reorder with a smooth pointer drag (Esc cancels).
+- Redrawn checkbox with an even outline and a drawn-in tick, shared by tasks and Review.
+- Primary buttons are solid navy with a lit glass edge; labelled buttons are capsules; softer play, pause and skip icons.
+- Home shows a 7-day focus chart instead of four wrapping stats, and the review card splits due items by subject.
+
+### Fixed
+
+- Review counts on Home and in the sidebar were capped at 50 per type; `yex_overview` now includes `mistakes_due_count` and `flashcards_due_count`.
+- Focused buttons changed shape (the Focus Start pill became a rectangle), and Start grew on hover and shifted its icon.
+- A dragged tab could stay greyed out.
+- Ticking a task no longer moves the row before the tick animation has played.
+
 ## [0.4.3] - 2026-12-21
 
 ### Fixed
@@ -131,7 +149,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SwiftUI iPhone companion app with widgets, notifications, stats, RTL support, and sync.
 - Light and dark themes, interface zoom, color palettes, Mica/Acrylic/solid window materials, and Arabic-aware Markdown rendering.
 
-[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.3...HEAD
+[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.3...v0.5.0
 [0.4.3]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.0...v0.4.1

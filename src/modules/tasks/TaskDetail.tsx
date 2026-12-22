@@ -1,4 +1,4 @@
-import { BookIcon, CalendarBlankIcon, ClockIcon, FlagIcon, HashIcon, NoteIcon, PlayIcon, RepeatIcon, TimerIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
+import { BookIcon, CalendarBlankIcon, ClockIcon, FlagIcon, HashIcon, NoteIcon, RepeatIcon, TimerIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { fmtMinutes, relativeDay, timeAgo } from "@/lib/dates";
 import { useList, useRemove, useRow, useUpdate } from "@/lib/query";
@@ -61,7 +61,7 @@ export function TaskDetail({ id, onClose }: { id: Id; onClose: () => void }) {
           <Button
             size="sm"
             variant={focusing ? "subtle" : "ghost"}
-            icon={focusing ? TimerIcon : PlayIcon}
+            icon={TimerIcon}
             onClick={() => {
               timer.setTask(task.id, task.subject_id);
               if (useTimer.getState().status !== "running") timer.start();

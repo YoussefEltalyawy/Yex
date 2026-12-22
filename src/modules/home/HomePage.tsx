@@ -1,4 +1,4 @@
-import { BrainIcon, CalendarBlankIcon, CaretRightIcon, CheckIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react";
+import { CalendarBlankIcon, CaretRightIcon, CheckIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { addDays, daysUntil, fmtClock, fmtFullDate, fmtMinutes, greeting, parseDate, startOfDay, toDateStr } from "@/lib/dates";
 import { useList, useOverview, useSetting } from "@/lib/query";
@@ -11,18 +11,18 @@ import { MODE_LABEL, PHASE_LABEL, timer } from "@/modules/focus/timer";
 import type { PageProps } from "@/modules/types";
 import { QuickAdd } from "@/modules/tasks/QuickAdd";
 import { TaskRow } from "@/modules/tasks/TaskRow";
-import { Button, Icon } from "@/ui/core";
+import { Button, Card, Icon } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
 import { Odometer, useCountUp } from "@/ui/Motion";
 import { Countdown } from "./Countdown";
 import { quoteOfTheDay } from "./quotes";
+import { PlayIcon, PauseIcon } from "@/ui/transport";
 
-/** Craft "doc card": white, 16px radius, whisper shadow + white inner edge. */
-function DocCard({ children, className, delay = 0, onClick }: { children: React.ReactNode; className?: string; delay?: number; onClick?: () => void }) {
+function DocCard({ children, className, delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) {
   return (
-    <section onClick={onClick} className={cn("anim-rise rounded-2xl bg-surface shadow-card", onClick && "lift cursor-default", className)} style={{ animationDelay: `${delay}ms` }}>
+    <Card className={cn("anim-rise", className)} style={{ animationDelay: `${delay}ms` }}>
       {children}
-    </section>
+    </Card>
   );
 }
 
@@ -122,14 +122,135 @@ function ExamRow({ exam, subject, i }: { exam: Exam; subject?: Subject; i: numbe
   );
 }
 
-function Stat({ label, value, format, sub }: { label: string; value: number; format: (n: number) => string; sub?: string }) {
-  const v = useCountUp(value);
+/** "37h 41m" with quiet units; never wraps. */
+function Duration({ min, className }: { min: number; className?: string }) {
   return (
-    <div className="px-5 py-4">
-      <div className="text-sm text-fg-3">{label}</div>
-      <div className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.02em] tabular">{format(v)}</div>
-      {sub && <div className="text-xs text-fg-4">{sub}</div>}
-    </div>
+    <span className={cn("whitespace-nowrap tabular", className)}>
+      {fmtMinutes(min)
+        .split(/(\d+)/)
+        .map((p, i) => (i % 2 ? p : <span key={i} className="text-[0.55em] text-fg-3">{p}</span>))}
+    </span>
+  );
+}
+
+function WeekCard({ days, streak, done, tasks }: { days: { date: Date; min: number }[]; streak: number; done: number; tasks: number }) {
+  const total = days.reduce((a, d) => a + d.min, 0);
+  const shown = useCountUp(total);
+  const max = Math.max(1, ...days.map((d) => d.min));
+  const facts: [string, string][] = [
+    ["Today", fmtMinutes(days.at(-1)?.min ?? 0)],
+    ["Streak", plural(streak, "day")],
+    ["Tasks", `${done} of ${tasks}`],
+  ];
+  return (
+    <DocCard delay={160} className="flex flex-col">
+      <CardTitle
+        sub="last 7 days"
+        action={
+          <Button size="sm" variant="ghost" iconRight={CaretRightIcon} onClick={() => navigate("analytics")}>
+            Analytics
+          </Button>
+        }
+      >
+        Focused
+      </CardTitle>
+      <div className="flex flex-1 items-end gap-8 px-5 pb-4">
+        <div className="shrink-0">
+          <Duration min={shown} className="font-quote text-[44px] font-normal leading-none tracking-[-0.03em]" />
+          <div className="mt-2 whitespace-nowrap text-sm text-fg-3">{fmtMinutes(total / 7)} a day</div>
+        </div>
+        <div className="flex h-[76px] min-w-0 flex-1 items-end justify-end gap-2">
+          {days.map(({ date, min }, i) => {
+            const now = i === days.length - 1;
+            return (
+              <div key={i} className="flex h-full min-w-0 max-w-[34px] flex-1 flex-col items-center justify-end gap-1.5" title={`${date.toLocaleDateString("en", { weekday: "long" })}: ${fmtMinutes(min)}`}>
+                <div className={cn("w-full rounded-md transition-[height] duration-500 ease-out", now ? "bg-accent" : min ? "bg-fg/15" : "bg-fg/[0.06]")} style={{ height: Math.max(min ? 6 : 3, (min / max) * 58) }} />
+                <span className={cn("text-2xs leading-none", now ? "font-semibold text-fg-2" : "text-fg-4")}>{date.toLocaleDateString("en", { weekday: "narrow" })}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="mx-5 flex justify-between gap-4 border-t border-stroke py-3 text-sm">
+        {facts.map(([label, value]) => (
+          <span key={label} className="whitespace-nowrap text-fg-3">
+            {label} <b className="ml-1 font-semibold text-fg tabular">{value}</b>
+          </span>
+        ))}
+      </div>
+    </DocCard>
+  );
+}
+
+/** Due items as one bar split by subject, so the card shows where the work is and not just how much. */
+function ReviewCard({ mistakes, cards, subjects }: { mistakes: number; cards: number; subjects: Subject[] }) {
+  const total = mistakes + cards;
+  const n = Math.round(useCountUp(total));
+  const open = { filter: { status: { ne: "mastered" } } };
+  const { data: allCards = [] } = useList("flashcard", open);
+  const { data: allMistakes = [] } = useList("mistake", open);
+  const split = useMemo(() => {
+    const td = toDateStr(new Date());
+    const count = new Map<string, number>();
+    for (const x of [...allCards, ...allMistakes]) {
+      if (x.next_review_at && x.next_review_at.slice(0, 10) > td) continue;
+      const k = x.subject_id ?? "";
+      count.set(k, (count.get(k) ?? 0) + 1);
+    }
+    return [...count].map(([id, n]) => ({ id, n, subject: subjects.find((s) => s.id === id) })).sort((a, b) => b.n - a.n);
+  }, [allCards, allMistakes, subjects]);
+
+  if (!total)
+    return (
+      <DocCard delay={200} className="flex items-center gap-4 px-5 py-4">
+        <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-selected text-fg-2">
+          <Icon icon={CheckIcon} size={18} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-[15px] font-semibold">All caught up</div>
+          <div className="text-sm text-fg-3">Nothing due for review today.</div>
+        </div>
+      </DocCard>
+    );
+  return (
+    <DocCard delay={200} className="flex flex-col">
+      <CardTitle sub={[mistakes && plural(mistakes, "mistake"), cards && plural(cards, "card")].filter(Boolean).join(" · ")}>Review</CardTitle>
+      <div className="flex flex-1 items-end justify-between px-5 pb-4">
+        <div className="whitespace-nowrap font-quote text-[52px] font-normal leading-none tracking-[-0.03em] tabular">
+          {n}
+          <span className="ml-2 text-[19px] italic tracking-normal text-fg-3">due</span>
+        </div>
+        <Button variant="solid" onClick={() => navigate("review", { start: "1", label: "Due today" })}>
+          Start review
+        </Button>
+      </div>
+      <div className="px-5 pb-3.5">
+        <div className="flex h-2 gap-[3px]">
+          {split.map(({ id, n, subject }) => (
+            <button
+              key={id}
+              title={`${subject?.name ?? "No subject"}: ${n} due`}
+              aria-label={`Review ${subject?.name ?? "items without a subject"}, ${n} due`}
+              disabled={!subject}
+              onClick={() => navigate("review", { start: "1", subject: id, label: subject?.name ?? "" })}
+              className={cn("h-full min-w-2 rounded-full transition-opacity hover:opacity-75", subject ? `tint-${subject.color} tint-solid` : "bg-fg/20")}
+              style={{ flexGrow: n, flexBasis: 0 }}
+            />
+          ))}
+        </div>
+        <div className="mt-2.5 flex h-5 flex-wrap items-center gap-x-3.5 overflow-hidden text-sm text-fg-2 tabular">
+          {split.map(
+            ({ id, n, subject }) =>
+              subject && (
+                <span key={id} title={subject.name} className="flex h-5 items-center gap-1.5">
+                  <SubjectBadge icon={subject.icon} color={subject.color} size={15} />
+                  {n}
+                </span>
+              ),
+          )}
+        </div>
+      </div>
+    </DocCard>
   );
 }
 
@@ -161,13 +282,25 @@ export default function HomePage(_: PageProps) {
   const done = tasks.filter((t) => t.done);
   const plannedMin = open.reduce((a, t) => a + (t.estimate_min ?? 0), 0);
   const nextExam = ov?.upcoming_exams[0];
-  const due = ov?.mistakes_due_for_review ?? [];
-  const todaySessions = sessions.filter((s) => s.started_at >= startOfDay().toISOString()).length;
+  const mistakesDue = ov?.mistakes_due_count ?? 0;
+  const cardsDue = ov?.flashcards_due_count ?? 0;
+  const due = mistakesDue + cardsDue;
+  const week = useMemo(() => {
+    const sec = new Map<string, number>();
+    for (const s of sessions) {
+      const k = toDateStr(new Date(s.started_at));
+      sec.set(k, (sec.get(k) ?? 0) + s.duration_sec);
+    }
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = addDays(startOfDay(), i - 6);
+      return { date, min: (sec.get(toDateStr(date)) ?? 0) / 60 };
+    });
+  }, [sessions]);
 
   const summary = [
     open.length ? `${plural(open.length, "task")} left` : tasks.length ? "Everything's done for today" : "Nothing planned yet",
     nextExam && `${nextExam.title} ${daysUntil(nextExam.date) === 0 ? "today" : daysUntil(nextExam.date) === 1 ? "tomorrow" : `in ${daysUntil(nextExam.date)} days`}`,
-    due.length > 0 && plural(due.length, "review"),
+    due > 0 && plural(due, "review"),
   ].filter(Boolean);
 
   const row = (t: Task) => <TaskRow key={t.id} task={t} subject={t.subject_id ? bySubject[t.subject_id] : undefined} showDate={false} onOpen={() => navigate("tasks", { task: t.id })} compact />;
@@ -247,22 +380,8 @@ export default function HomePage(_: PageProps) {
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <DocCard delay={160} className="grid grid-cols-2 divide-stroke md:grid-cols-4 md:divide-x">
-            <Stat label="Focus today" value={ov?.focus_minutes_today ?? 0} format={fmtMinutes} sub={plural(todaySessions, "session")} />
-            <Stat label="This week" value={ov?.focus_minutes_last_7_days ?? 0} format={fmtMinutes} sub={`≈ ${fmtMinutes((ov?.focus_minutes_last_7_days ?? 0) / 7)} a day`} />
-            <Stat label="Streak" value={streak} format={(n) => `${Math.round(n)} ${Math.round(n) === 1 ? "day" : "days"}`} sub={streak ? "Keep it alive" : "Start one today"} />
-            <Stat label="Done today" value={done.length} format={(n) => `${Math.round(n)}/${tasks.length}`} sub="tasks" />
-          </DocCard>
-          <DocCard delay={200} onClick={() => due.length && navigate("review")} className="flex items-center gap-4 px-5 py-4">
-            <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-selected text-fg-2">
-              <Icon icon={due.length ? BrainIcon : CheckIcon} size={21} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[14px] font-semibold">{due.length ? `${plural(due.length, "mistake")} to review` : "Reviews done"}</div>
-              <div className="text-sm text-fg-3">{due.length ? "A few minutes now saves marks later." : "Nothing due — nice."}</div>
-            </div>
-            {due.length > 0 && <Icon icon={CaretRightIcon} size={16} className="text-fg-3" />}
-          </DocCard>
+          <WeekCard days={week} streak={streak} done={done.length} tasks={tasks.length} />
+          <ReviewCard mistakes={mistakesDue} cards={cardsDue} subjects={subjects} />
         </div>
 
         <figure className="anim-rise mx-auto mt-14 max-w-[560px] text-center" style={{ animationDelay: "260ms" }}>

@@ -1,4 +1,4 @@
-import { ArrowsClockwiseIcon, ClockIcon, ImageIcon, MoonIcon, PaletteIcon, PauseIcon, PlayIcon, PlusIcon, SkipForwardIcon, SlidersHorizontalIcon, SpeakerHighIcon, SpeakerSlashIcon, StopIcon, SunIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, ClockIcon, ImageIcon, MoonIcon, PaletteIcon, PlusIcon, SlidersHorizontalIcon, SpeakerHighIcon, SpeakerSlashIcon, SunIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { backend } from "@/lib/backend";
@@ -17,6 +17,7 @@ import { useTimerView } from "./hooks";
 import { TaskPicker } from "./parts";
 import { type BuiltinSceneKey, detectImageDark, SceneCanvas, SCENES } from "./scenes";
 import { MODE_LABEL, PHASE_LABEL, timer, type TimerSettings, useTimer } from "./timer";
+import { PlayIcon, PauseIcon, StopIcon, SkipForwardIcon } from "@/ui/transport";
 
 export interface SavedSceneImage {
   id: string;
@@ -567,16 +568,14 @@ export default function FocusPage(_: PageProps) {
         <TaskPicker className={cn("mt-7 text-md", glass, dark && "hover:bg-white/15")} />
 
         <div className="mt-7 flex items-center gap-3">
-          <IconButton icon={ArrowsClockwiseIcon} label="Reset" size="lg" className={cn("rounded-full", glass)} onClick={timer.reset} disabled={t.status === "idle" && t.elapsed === 0} />
+          <IconButton icon={ArrowCounterClockwiseIcon} label="Reset" size="lg" className={cn("rounded-full", glass)} onClick={timer.reset} disabled={t.status === "idle" && t.elapsed === 0} />
           <button
             onClick={timer.toggle}
-            className={cn(
-              "flex h-12 min-w-[160px] items-center justify-center gap-2 rounded-full px-6 text-md font-semibold transition-[transform,background-color,box-shadow] duration-200 hover:scale-[1.03] active:scale-95",
-              dark ? "bg-white text-black shadow-[0_8px_30px_rgb(0_0_0/0.35)]" : "bg-fg text-canvas shadow-[0_6px_20px_-6px_rgb(0_0_0/0.4)]",
-            )}
+            className={cn("btn-glass flex h-12 min-w-[168px] items-center justify-center gap-2.5 rounded-full px-6 text-md font-semibold", dark && "btn-glass-light")}
           >
-            <Icon icon={running ? PauseIcon : PlayIcon} size={18} strokeWidth={2} />
-            {running ? "Pause" : t.status === "paused" ? "Resume" : t.phase === "focus" ? "Start" : "Start break"}
+            <Icon icon={running ? PauseIcon : PlayIcon} size={18} />
+            {/* Fixed label width: the icon stays put when Start becomes Pause. */}
+            <span className="min-w-[44px] text-center">{running ? "Pause" : t.status === "paused" ? "Resume" : t.phase === "focus" ? "Start" : "Start break"}</span>
           </button>
           {t.mode === "stopwatch" || t.status !== "idle" ? (
             <IconButton icon={StopIcon} label="Finish & log" size="lg" className={cn("rounded-full", glass)} onClick={() => timer.finish()} disabled={t.elapsed < 1} />

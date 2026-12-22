@@ -182,7 +182,7 @@ export function SelectionToolbar({ editor }: { editor: Editor | null }) {
       }}
       className="anim-pop fixed z-[85] flex flex-col items-center"
     >
-      <div className="flex items-center gap-0.5 rounded-xl bg-[rgb(var(--surface-rgb))] p-1 shadow-pop">
+      <div className="flex items-center gap-0.5 rounded-xl glass p-1 shadow-pop">
         <button
           type="button"
           onClick={() => setSub((s) => (s === "block" ? null : "block"))}
@@ -206,7 +206,7 @@ export function SelectionToolbar({ editor }: { editor: Editor | null }) {
       </div>
 
       {sub === "block" && (
-        <div className="anim-pop mt-1.5 w-44 rounded-xl bg-[rgb(var(--surface-rgb))] p-1 shadow-pop">
+        <div className="anim-pop mt-1.5 w-44 rounded-xl glass p-1 shadow-pop">
           {BLOCK_STYLES.map((item) => (
             <button
               key={item.id}
@@ -228,7 +228,7 @@ export function SelectionToolbar({ editor }: { editor: Editor | null }) {
       )}
 
       {sub === "highlight" && (
-        <div className="anim-pop mt-1.5 flex items-center gap-1.5 rounded-xl bg-[rgb(var(--surface-rgb))] px-2.5 py-2 shadow-pop">
+        <div className="anim-pop mt-1.5 flex items-center gap-1.5 rounded-xl glass px-2.5 py-2 shadow-pop">
           {HIGHLIGHT_COLORS.map((tint) => (
             <button
               key={tint}
@@ -284,7 +284,7 @@ export function SelectionToolbar({ editor }: { editor: Editor | null }) {
       )}
 
       {sub === "color" && (
-        <div className="anim-pop mt-1.5 flex items-center gap-1.5 rounded-xl bg-[rgb(var(--surface-rgb))] px-2.5 py-2 shadow-pop">
+        <div className="anim-pop mt-1.5 flex items-center gap-1.5 rounded-xl glass px-2.5 py-2 shadow-pop">
           {TEXT_COLORS.map((color) => (
             <button
               key={color}
@@ -333,7 +333,7 @@ export function SelectionToolbar({ editor }: { editor: Editor | null }) {
             e.preventDefault();
             applyLink();
           }}
-          className="anim-pop mt-1.5 flex items-center gap-1.5 rounded-xl bg-[rgb(var(--surface-rgb))] p-1.5 shadow-pop"
+          className="anim-pop mt-1.5 flex items-center gap-1.5 rounded-xl glass p-1.5 shadow-pop"
         >
           <input
             type="text"

@@ -88,7 +88,7 @@ export function CommandPalette() {
   let lastGroup = "";
   return createPortal(
     <div className="anim-fade fixed inset-0 z-50 flex items-start justify-center bg-black/20 pt-[14vh] dark:bg-black/45" onPointerDown={(e) => e.target === e.currentTarget && setOpen(false)}>
-      <div className="anim-pop w-[600px] max-w-[calc(100vw-32px)] overflow-hidden rounded-2xl bg-surface shadow-pop">
+      <div className="anim-pop w-[600px] max-w-[calc(100vw-32px)] overflow-hidden glass rounded-2xl shadow-pop">
         <div className="flex h-13 items-center gap-3 border-b border-stroke px-4">
           <Icon icon={MagnifyingGlassIcon} size={18} className="text-fg-3" />
           <input

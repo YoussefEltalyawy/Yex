@@ -351,7 +351,7 @@ export function SlashMenu({ editor, onInsertImage }: { editor: Editor | null; on
       ref={listRef}
       style={{ left, top, width: menuW, maxHeight: 340 }}
       onMouseDown={(e) => e.preventDefault()}
-      className="anim-pop fixed z-[80] overflow-y-auto rounded-xl bg-[rgb(var(--surface-rgb))] p-1.5 shadow-pop"
+      className="anim-pop fixed z-[80] overflow-y-auto rounded-xl glass p-1.5 shadow-pop"
     >
       {groups.map((g, gi) => (
         <div key={g.name} className={cn(gi > 0 && "mt-1 border-t border-stroke/60 pt-1")}>

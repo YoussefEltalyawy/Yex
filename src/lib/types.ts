@@ -232,6 +232,9 @@ export interface Overview {
   upcoming_exams: Exam[];
   mistakes_due_for_review: Mistake[];
   flashcards_due_for_review?: Flashcard[];
+  /** True totals (the lists above are capped at 50). */
+  mistakes_due_count: number;
+  flashcards_due_count: number;
   focus_minutes_today: number;
   focus_minutes_last_7_days: number;
 }

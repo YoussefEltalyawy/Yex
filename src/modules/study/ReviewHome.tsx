@@ -3,12 +3,9 @@ import {
   BrainIcon,
   CardsIcon,
   CaretRightIcon,
-  CheckIcon,
   DotsThreeIcon,
   LeafIcon,
-  MinusIcon,
   PencilSimpleIcon,
-  PlayIcon,
   PlusIcon,
   StackIcon,
   TrashIcon,
@@ -25,7 +22,7 @@ import type { Chapter, Flashcard, Lesson, Mistake, Subject } from "@/lib/types";
 import { cn, plural } from "@/lib/utils";
 import { Button, Card, Empty, Icon, IconButton, Input } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
-import { Dialog, Menu, Segmented, usePopover } from "@/ui/overlay";
+import { CheckBox, Dialog, Menu, Segmented, usePopover } from "@/ui/overlay";
 import { FlashcardEditor } from "./flashcards";
 
 /* ---------------- Model ---------------- */
@@ -73,12 +70,9 @@ function Tick({ state, onClick, label }: { state: "on" | "off" | "mixed"; onClic
         e.stopPropagation();
         onClick();
       }}
-      className={cn(
-        "grid size-[18px] shrink-0 place-items-center rounded-[5px] transition-all duration-150 active:scale-90",
-        state === "off" ? "shadow-[inset_0_0_0_1.5px_var(--color-stroke-strong)] hover:bg-hover" : "bg-accent text-accent-fg",
-      )}
+      className="group/check grid size-[18px] shrink-0 place-items-center rounded-[6px] transition-transform duration-150 active:scale-90"
     >
-      {state !== "off" && <Icon icon={state === "on" ? CheckIcon : MinusIcon} size={12} weight="bold" />}
+      <CheckBox state={state} />
     </button>
   );
 }
@@ -104,22 +98,27 @@ function Counts({ t, compact }: { t: Tally; compact?: boolean }) {
   );
 }
 
-/** Thin bar: share of open items that are due now. */
-function DueBar({ t, color }: { t: Tally; color?: string }) {
-  const o = open(t);
-  return (
-    <span className={cn("hidden h-1 w-14 shrink-0 overflow-hidden rounded-full bg-hover sm:block", color && `tint-${color}`)}>
-      <span className={cn("block h-full rounded-full", color ? "tint-solid" : "bg-accent")} style={{ width: `${o ? (due(t) / o) * 100 : 0}%` }} />
-    </span>
-  );
+/** Plain-language summary for a deck row. */
+function DueText({ t }: { t: Tally }) {
+  const parts = [t.mistakesDue && plural(t.mistakesDue, "mistake"), t.cardsDue && plural(t.cardsDue, "card")].filter(Boolean);
+  return <span className="text-sm text-fg-3 tabular">{parts.length ? `${parts.join(" · ")} due` : `Nothing due · ${open(t)} open`}</span>;
 }
 
-function Stat({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
+/** Items coming due over the next week; today is highlighted. */
+function Forecast({ days }: { days: number[] }) {
+  const max = Math.max(1, ...days);
   return (
-    <div className="min-w-0">
-      <div className="text-2xs font-semibold uppercase tracking-[0.08em] text-fg-4">{label}</div>
-      <div className="mt-0.5 text-[22px] font-semibold leading-tight tabular">{value}</div>
-      {hint && <div className="text-xs text-fg-4">{hint}</div>}
+    <div className="flex h-[84px] items-end gap-2">
+      {days.map((n, i) => {
+        const d = addDays(new Date(), i);
+        return (
+          <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5" title={`${n} due ${i === 0 ? "today" : d.toLocaleDateString("en", { weekday: "long" })}`}>
+            <span className={cn("text-2xs leading-none tabular", i === 0 ? "font-semibold text-fg" : "text-fg-4")}>{n || ""}</span>
+            <div className={cn("w-full max-w-[30px] rounded-md", i === 0 ? "bg-accent" : n ? "bg-fg/15" : "bg-fg/[0.06]")} style={{ height: Math.max(n ? 8 : 3, (n / max) * 48) }} />
+            <span className={cn("text-2xs leading-none", i === 0 ? "font-semibold text-fg-2" : "text-fg-4")}>{i === 0 ? "Today" : d.toLocaleDateString("en", { weekday: "short" })}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -328,70 +327,47 @@ export function ReviewHome() {
     <>
       <PageHeader
         crumbs={[{ label: "Review" }]}
-        actions={
-          <Button size="sm" variant="ghost" icon={PlusIcon} onClick={() => setAdding(true)}>
-            New card
-          </Button>
-        }
+        onAdd={() => setAdding(true)}
+        addLabel="New flashcard"
       />
       <div className="relative min-h-0 flex-1 overflow-y-auto">
         <div className={cn("mx-auto max-w-[960px] space-y-7 px-8 pt-3", selCount ? "pb-36" : "pb-20")}>
           {/* ---------- Today ---------- */}
-          <Card className="anim-rise overflow-hidden p-0">
-            <div className="flex flex-wrap items-end gap-6 px-6 pb-5 pt-6">
-              <div className="min-w-[180px] flex-1">
-                <div className="text-xs font-semibold uppercase tracking-[0.1em] text-fg-3">Due today</div>
-                <div className="mt-1 flex items-baseline gap-3">
-                  <span className="font-display text-[52px] font-semibold leading-none tracking-[-0.02em] tabular">{loading ? "–" : dueTotal}</span>
-                  <span className="text-sm text-fg-3">
-                    {plural(total.cardsDue, "flashcard")} · {plural(total.mistakesDue, "mistake")}
-                  </span>
-                </div>
+          <Card className="anim-rise flex flex-wrap items-end gap-x-12 gap-y-7 px-7 py-6">
+            <div className="min-w-[300px] flex-1">
+              <div className="text-[15px] font-semibold tracking-[-0.01em]">Due today</div>
+              <div className="mt-2 flex items-baseline gap-3">
+                <span className="font-quote text-[60px] font-normal leading-none tracking-[-0.03em] tabular">{loading ? "–" : dueTotal}</span>
+                <span className="text-base text-fg-3">
+                  {loading ? "" : dueTotal ? `${plural(total.mistakesDue, "mistake")} · ${plural(total.cardsDue, "flashcard")}` : "All caught up"}
+                </span>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button variant="outline" icon={CardsIcon} disabled={!total.cardsDue} onClick={() => start({ source: "flashcards", label: "Flashcards due" })}>
-                  Flashcards
+              <div className="-ml-0.5 mt-5 flex flex-wrap items-center gap-1.5">
+                <Button variant="solid" disabled={!dueTotal} onClick={() => start({ label: "Due today" })} className="mr-1">
+                  Review all
                 </Button>
-                <Button variant="outline" icon={WarningCircleIcon} disabled={!total.mistakesDue} onClick={() => start({ source: "mistakes", label: "Mistakes due" })}>
-                  Mistakes
-                </Button>
-                <Button variant="solid" size="lg" icon={PlayIcon} disabled={!dueTotal} onClick={() => start({ label: "Due today" })}>
-                  Review all due
-                </Button>
+                {total.mistakesDue > 0 && total.cardsDue > 0 && (
+                  <>
+                    <Button onClick={() => start({ source: "mistakes", label: "Mistakes due" })}>Only mistakes</Button>
+                    <Button onClick={() => start({ source: "flashcards", label: "Flashcards due" })}>Only flashcards</Button>
+                  </>
+                )}
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-6 border-t border-stroke bg-surface-2/40 px-6 py-4 sm:grid-cols-[1fr_1fr_2fr]">
-              <Stat label="Reviewed today" value={reviewedToday} />
-              <Stat label="Open items" value={open(total)} hint={`${total.cards} cards · ${total.mistakes} mistakes`} />
-              <div className="col-span-2 min-w-0 sm:col-span-1">
-                <div className="text-2xs font-semibold uppercase tracking-[0.08em] text-fg-4">Next 7 days</div>
-                <div className="mt-1.5 flex h-[42px] items-end gap-1.5">
-                  {forecast.map((n, i) => {
-                    const max = Math.max(1, ...forecast);
-                    const d = addDays(new Date(), i);
-                    return (
-                      <div key={i} className="flex flex-1 flex-col items-center gap-1" title={`${n} due ${i === 0 ? "today" : d.toLocaleDateString("en", { weekday: "long" })}`}>
-                        <div className="flex h-[28px] w-full items-end">
-                          <div className={cn("w-full rounded-[4px] transition-all", i === 0 ? "bg-accent" : "bg-fg/15")} style={{ height: `${Math.max(n ? 12 : 4, (n / max) * 100)}%` }} />
-                        </div>
-                        <span className={cn("text-[10px] leading-none", i === 0 ? "font-semibold text-fg-2" : "text-fg-4")}>{i === 0 ? "Today" : d.toLocaleDateString("en", { weekday: "narrow" })}</span>
-                      </div>
-                    );
-                  })}
-                </div>
+            <div className="w-[320px] max-w-full">
+              <Forecast days={forecast} />
+              <div className="mt-3.5 flex justify-between text-xs text-fg-3 tabular">
+                <span>{reviewedToday} reviewed today</span>
+                <span>{open(total)} open in total</span>
               </div>
             </div>
           </Card>
 
           {/* ---------- Presets ---------- */}
-          {(presets.length > 0 || !nothing) && (
+          {presets.length > 0 && (
             <section className="anim-rise" style={{ animationDelay: "60ms" }}>
-              <div className="mb-2.5 flex items-baseline justify-between px-1">
-                <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Presets</h2>
-                {presets.length === 0 && <span className="text-xs text-fg-4">Select lessons below, then “Save as preset”</span>}
-              </div>
-              {presets.length > 0 && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <h2 className="mb-2.5 px-1 text-[15px] font-semibold tracking-[-0.01em]">Presets</h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {presets.map((p) => (
                     <PresetCard
                       key={p.id}
@@ -408,8 +384,7 @@ export function ReviewHome() {
                       }}
                     />
                   ))}
-                </div>
-              )}
+              </div>
             </section>
           )}
 
@@ -417,7 +392,7 @@ export function ReviewHome() {
           <section className="anim-rise" style={{ animationDelay: "120ms" }}>
             <div className="mb-2.5 flex items-baseline justify-between px-1">
               <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Decks</h2>
-              <span className="text-xs text-fg-4">Tick lessons or chapters to review them together · due / open</span>
+              <span className="text-xs text-fg-3">Tick any to review them together or save as a preset</span>
             </div>
 
             {nothing ? (
@@ -435,14 +410,14 @@ export function ReviewHome() {
                 />
               </Card>
             ) : (
-              <div className="space-y-3">
+              <Card className="divide-y divide-stroke px-2">
                 {subjectRows.map((s: Subject) => {
                   const t = bySubject.get(s.id)!;
                   const isOpen = expanded.has(s.id);
                   const sState = subjectState(s.id);
                   return (
-                    <Card key={s.id} className={cn("overflow-hidden p-0", `tint-${s.color}`)}>
-                      <div className="group flex items-center gap-3 px-4 py-3">
+                    <div key={s.id} className="py-2">
+                      <div className="group flex items-center gap-3 rounded-xl px-3 py-2 transition-colors hover:bg-hover">
                         <Tick state={sState} label={`Select ${s.name}`} onClick={() => chaptersOf(s.id).forEach((c) => setChapter(c.id, sState !== "on"))} />
                         <button onClick={() => toggleExpand(s.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-expanded={isOpen}>
                           <SubjectBadge icon={s.icon} color={s.color} size={34} />
@@ -450,23 +425,22 @@ export function ReviewHome() {
                             <span className="block truncate text-[15px] font-semibold" dir="auto">
                               {s.name}
                             </span>
-                            <span className="mt-0.5 flex items-center gap-3">
-                              <Counts t={t} />
-                              <DueBar t={t} color={s.color} />
-                            </span>
+                            <DueText t={t} />
                           </span>
-                          <Icon icon={CaretRightIcon} size={14} className={cn("shrink-0 text-fg-4 transition-transform", isOpen && "rotate-90")} />
                         </button>
-                        <Button size="sm" variant="ghost" className="opacity-0 transition-opacity group-hover:opacity-100" onClick={() => start({ subject: s.id, all: true, label: s.name })}>
+                        <Button size="sm" variant="ghost" className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100" onClick={() => start({ subject: s.id, all: true, label: s.name })}>
                           Study all
                         </Button>
-                        <Button size="sm" variant={due(t) ? "solid" : "outline"} disabled={!due(t)} onClick={() => start({ subject: s.id, label: s.name })}>
-                          {due(t) ? `Review ${due(t)}` : "All done"}
-                        </Button>
+                        {due(t) > 0 && (
+                          <Button size="sm" variant="outline" className="tabular" onClick={() => start({ subject: s.id, label: s.name })}>
+                            Review {due(t)}
+                          </Button>
+                        )}
+                        <IconButton icon={CaretRightIcon} size="sm" label={isOpen ? "Hide chapters" : "Show chapters"} onClick={() => toggleExpand(s.id)} className={cn("transition-transform", isOpen && "rotate-90")} />
                       </div>
 
                       {isOpen && (
-                        <div className="anim-rise border-t border-stroke bg-surface-2/30 px-2 py-1.5">
+                        <div className="anim-rise pb-1 pl-[26px] pt-1">
                           {chaptersOf(s.id).map((c) => {
                             const ct = byChapter.get(c.id)!;
                             const cOpen = expanded.has(c.id);
@@ -540,23 +514,23 @@ export function ReviewHome() {
                           {chaptersOf(s.id).length === 0 && <div className="px-3 py-2 text-xs text-fg-4">Items here aren't linked to a chapter.</div>}
                         </div>
                       )}
-                    </Card>
+                    </div>
                   );
                 })}
 
                 {open(general) > 0 && (
-                  <Card className="flex items-center gap-3 px-4 py-3">
+                  <div className="flex items-center gap-3 px-3 py-4">
                     <span className="grid size-[34px] place-items-center rounded-[10px] bg-hover text-fg-3">
                       <Icon icon={CardsIcon} size={18} />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[15px] font-semibold">General</span>
-                      <Counts t={general} />
+                      <DueText t={general} />
                     </span>
-                    <span className="text-xs text-fg-4">Included in “Review all due”</span>
-                  </Card>
+                    <span className="text-xs text-fg-3">Included in “Review all”</span>
+                  </div>
                 )}
-              </div>
+              </Card>
             )}
           </section>
         </div>
@@ -564,7 +538,7 @@ export function ReviewHome() {
         {/* ---------- Selection bar ---------- */}
         {selCount > 0 && (
           <div className="pointer-events-none sticky bottom-5 z-20 flex justify-center px-6">
-            <div className="anim-pop pointer-events-auto flex max-w-full flex-wrap items-center gap-2 rounded-2xl bg-surface/95 p-2 pl-4 shadow-pop ring-1 ring-stroke backdrop-blur-xl">
+            <div className="anim-pop pointer-events-auto flex max-w-full flex-wrap items-center gap-2 glass rounded-2xl p-2 pl-4 shadow-pop">
               <div className="mr-1 min-w-0">
                 <div className="truncate text-sm font-semibold">{editing ? `Editing “${editing.name}”` : `${plural(selCount, "deck")} selected`}</div>
                 <div className="text-xs tabular text-fg-3">
@@ -593,7 +567,7 @@ export function ReviewHome() {
               <Button size="sm" variant="outline" disabled={!selOpen} onClick={() => start({ ...selectionScope(), source, all: true, label: describe(selectionScope()) })}>
                 Study all {selOpen}
               </Button>
-              <Button size="sm" variant="solid" icon={PlayIcon} disabled={!selDue} onClick={() => start({ ...selectionScope(), source, label: describe(selectionScope()) })}>
+              <Button size="sm" variant="solid" disabled={!selDue} onClick={() => start({ ...selectionScope(), source, label: describe(selectionScope()) })}>
                 Review {selDue} due
               </Button>
               <IconButton icon={XIcon} label="Clear selection" size="sm" onClick={clearSelection} />
@@ -683,7 +657,7 @@ function PresetCard({
         <span className="flex-1 text-xs tabular text-fg-3">
           <b className={cn("text-sm font-semibold", d ? "text-fg" : "text-fg-4")}>{d}</b> due · {open(tally)} open
         </span>
-        <Button size="sm" variant={d ? "solid" : "outline"} icon={PlayIcon} disabled={!open(tally)} onClick={() => onStart()}>
+        <Button size="sm" variant="outline" disabled={!open(tally)} onClick={() => onStart()}>
           {d ? "Review" : "Practice"}
         </Button>
       </div>

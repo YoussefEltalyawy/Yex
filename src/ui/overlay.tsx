@@ -112,7 +112,7 @@ export function Popover({ open, onClose, anchor, children, align = "start", side
   return createPortal(
     <div
       ref={ref}
-      className={cn("anim-pop fixed z-50 max-h-[calc(100%-16px)] max-w-[calc(100%-16px)] overflow-auto rounded-xl bg-surface p-1 shadow-pop", !pos && "invisible", className)}
+      className={cn("anim-pop fixed z-50 max-h-[calc(100%-16px)] max-w-[calc(100%-16px)] overflow-auto glass rounded-xl p-1 shadow-pop", !pos && "invisible", className)}
       style={pos ?? { top: 0, left: 0 }}
     >
       {children}
@@ -281,8 +281,8 @@ export function Dialog({ open, onClose, children, className, title }: { open: bo
   }, [open, onClose]);
   if (!open) return null;
   return createPortal(
-    <div className="anim-fade fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/25 px-4 pb-8 pt-[min(12vh,96px)] backdrop-blur-[2px] dark:bg-black/50" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={cn("anim-pop w-[520px] max-w-[calc(100vw-32px)] rounded-2xl bg-surface shadow-pop", className)} role="dialog">
+    <div className="anim-fade fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/25 px-4 pb-8 pt-[min(12vh,96px)] dark:bg-black/50" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={cn("anim-pop w-[520px] max-w-[calc(100vw-32px)] glass rounded-2xl shadow-pop", className)} role="dialog">
         {title && <div className="px-5 pt-4 font-display font-semibold text-lg">{title}</div>}
         {children}
       </div>
@@ -320,12 +320,33 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
 
 /* ---------------- Check (round, Craft-like) ---------------- */
 
-const PRIORITY_RING: Record<string, string> = {
-  high: "shadow-[inset_0_0_0_1.5px_rgb(var(--rose-rgb)/0.85)]",
-  medium: "shadow-[inset_0_0_0_1.5px_rgb(var(--fg-rgb)/0.28)]",
-  low: "shadow-[inset_0_0_0_1.5px_rgb(var(--fg-rgb)/0.28)]",
-  none: "shadow-[inset_0_0_0_1.5px_rgb(var(--fg-rgb)/0.28)]",
-};
+/** The app's only checkbox drawing. A single SVG keeps the outline even at the corners at every zoom level. */
+export function CheckBox({ state, high, size = 18, animate }: { state: "on" | "off" | "mixed"; high?: boolean; size?: number; animate?: boolean }) {
+  const tone = high ? "rgb(var(--rose-rgb))" : "rgb(var(--fg-rgb))";
+  return (
+    <svg viewBox="0 0 20 20" width={size} height={size} fill="none" className="block" aria-hidden>
+      {state === "off" ? (
+        <>
+          <rect x="1.8" y="1.8" width="16.4" height="16.4" rx="5.6" fill={tone} fillOpacity={high ? 0.07 : 0.02} stroke={tone} strokeOpacity={high ? 0.75 : 0.3} strokeWidth="1.5" className="transition-[fill-opacity,stroke-opacity] duration-150 group-hover/check:[fill-opacity:0.1] group-hover/check:[stroke-opacity:0.6]" />
+          <path d="M6 10.4 8.8 13.1 14 7.3" stroke={tone} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="opacity-0 transition-opacity duration-150 group-hover/check:opacity-35" />
+        </>
+      ) : (
+        <>
+          <rect x="1" y="1" width="18" height="18" rx="6.2" fill="var(--accent)" style={animate ? { transformOrigin: "center", animation: "check-fill 220ms var(--ease-spring)" } : undefined} />
+          <path
+            d={state === "on" ? "M6 10.4 8.8 13.1 14 7.3" : "M6.2 10h7.6"}
+            pathLength={1}
+            stroke="var(--accent-fg)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={animate ? { strokeDasharray: 1, animation: "check-draw 240ms 70ms var(--ease-out) both" } : undefined}
+          />
+        </>
+      )}
+    </svg>
+  );
+}
 
 export function Check({ checked, onChange, priority = "none", size = 18, className }: { checked: boolean; onChange: (v: boolean) => void; priority?: string; size?: number; className?: string }) {
   const [burst, setBurst] = useState(0);
@@ -340,25 +361,15 @@ export function Check({ checked, onChange, priority = "none", size = 18, classNa
         onChange(!checked);
       }}
       className={cn(
-        "group/check relative grid shrink-0 place-items-center rounded-[5px] transition-all duration-200 active:scale-90",
-        checked ? "bg-accent shadow-none" : PRIORITY_RING[priority] ?? PRIORITY_RING.none,
-        !checked && "hover:bg-hover",
+        "group/check relative grid shrink-0 place-items-center rounded-[6px] transition-transform duration-150 active:scale-90",
         className,
       )}
       style={{ width: size, height: size }}
     >
-      {checked ? (
-        <span key={burst} style={{ animation: "check-pop 320ms var(--ease-spring)" }} className="text-accent-fg">
-          <Icon icon={CheckIcon} size={size - 5} strokeWidth={2.8} />
-        </span>
-      ) : (
-        <span className="text-fg-3 opacity-0 transition-opacity group-hover/check:opacity-50">
-          <Icon icon={CheckIcon} size={size - 5} strokeWidth={2.4} />
-        </span>
-      )}
+      <CheckBox key={burst} state={checked ? "on" : "off"} high={priority === "high"} size={size} animate={burst > 0} />
       {burst > 0 && checked && (
         <span key={`b${burst}`} className="pointer-events-none absolute inset-0">
-          <span className="check-ring absolute inset-0 rounded-[5px]" />
+          <span className="check-ring absolute inset-0 rounded-[6px]" />
           {Array.from({ length: 8 }, (_, i) => (
             <span key={i} className="check-spark absolute left-1/2 top-1/2 size-[3px] rounded-full bg-accent" style={{ "--a": `${i * 45}deg` } as React.CSSProperties} />
           ))}

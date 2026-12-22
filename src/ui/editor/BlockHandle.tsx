@@ -281,7 +281,7 @@ export function BlockHandle({
               ref={menuRef}
               onMouseDown={(e) => e.preventDefault()}
               className={cn(
-                "anim-pop absolute top-7 z-40 w-48 rounded-xl bg-[rgb(var(--surface-rgb))] p-1 shadow-pop",
+                "anim-pop absolute top-7 z-40 w-48 rounded-xl glass p-1 shadow-pop",
                 block.dir === "rtl" ? "right-0" : "left-0",
               )}
             >

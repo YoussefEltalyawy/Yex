@@ -1,4 +1,4 @@
-import { ArrowDownRightIcon, ArrowUpRightIcon, BrainIcon, BrainIcon as BrainIc, CalendarBlankIcon, CaretRightIcon, ChartBarIcon, ChartLineIcon, ChartLineIcon as LineIc, ChartPieSliceIcon, ChartPieSliceIcon as PieIc, ClockIcon, FireIcon, ListChecksIcon, TargetIcon, TimerIcon, TimerIcon as TimerIc } from "@phosphor-icons/react";
+import { ArrowDownRightIcon, ArrowUpRightIcon, BrainIcon, BrainIcon as BrainIc, CalendarBlankIcon, CaretRightIcon, ChartBarIcon, ChartLineIcon, ChartLineIcon as LineIc, ChartPieSliceIcon, ChartPieSliceIcon as PieIc, ListChecksIcon, TimerIcon } from "@phosphor-icons/react";
 import { type ReactNode, useMemo, useState } from "react";
 import { subjectIcon } from "@/ui/icons";
 import { PageHeader } from "@/app/PageHeader";
@@ -53,15 +53,13 @@ function Delta({ value, unit = "%", hint, className }: { value: number | null; u
   );
 }
 
-function Stat({ label, value, sub, icon, delay, className }: { label: string; value: ReactNode; sub?: ReactNode; icon: IconType; delay: number; className?: string }) {
+function Stat({ label, value, sub, className }: { label: string; value: ReactNode; sub?: ReactNode; className?: string }) {
   return (
-    <Card className={cn("anim-rise min-w-0 p-4 lg:col-span-1", className ?? "col-span-2")} style={{ animationDelay: `${delay}ms` }}>
-      <div className="flex items-center gap-1.5 truncate text-xs font-medium text-fg-3">
-        <Icon icon={icon} size={13} /> {label}
-      </div>
-      <div className="mt-2 truncate font-display text-[26px] font-bold leading-none tracking-tight tabular">{value}</div>
-      {sub && <div className="mt-1.5 truncate text-xs text-fg-3">{sub}</div>}
-    </Card>
+    <div className={cn("min-w-0 px-5 py-4 lg:col-span-1", className ?? "col-span-2")}>
+      <div className="truncate text-sm text-fg-3">{label}</div>
+      <div className="mt-1 truncate text-[26px] font-semibold leading-tight tracking-[-0.02em] tabular">{value}</div>
+      {sub && <div className="truncate text-xs text-fg-3">{sub}</div>}
+    </div>
   );
 }
 
@@ -219,20 +217,18 @@ export default function AnalyticsPage(_: PageProps) {
             {loaded && <> · {focus.total ? `${fmtMinutes(focus.total)} of focus across ${plural(focus.active, "day")}` : `No focus logged in ${rangeLabel}`}</>}
           </p>
 
-          <div className="grid grid-cols-6 gap-4 lg:grid-cols-5">
-            <Stat label="Focus time" icon={TimerIc} delay={0} value={fmtMinutes(focus.total)} sub={focus.prev ? <Delta value={percentDelta(focus.total, focus.prev)} hint="vs prev" /> : `${plural(focus.active, "active day")}`} />
-            <Stat label="Daily average" icon={ClockIcon} delay={30} value={fmtMinutes(focus.total / R)} sub={focus.bestDay?.total ? `Best ${fmtMinutes(focus.bestDay.total)} · ${fmtMonthDay(focus.bestDay.date)}` : "No sessions yet"} />
-            <Stat label="Sessions" icon={FireIcon} delay={60} value={focus.count} sub={focus.count ? `≈ ${fmtMinutes(focus.total / focus.count)} each` : "Start a timer"} />
+          <Card className="anim-rise grid grid-cols-6 divide-stroke lg:grid-cols-5 lg:divide-x">
+            <Stat label="Focus time" value={fmtMinutes(focus.total)} sub={focus.prev ? <Delta value={percentDelta(focus.total, focus.prev)} hint="vs prev" /> : `${plural(focus.active, "active day")}`} />
+            <Stat label="Daily average" value={fmtMinutes(focus.total / R)} sub={focus.bestDay?.total ? `Best ${fmtMinutes(focus.bestDay.total)} · ${fmtMonthDay(focus.bestDay.date)}` : "No sessions yet"} />
+            <Stat label="Sessions" value={focus.count} sub={focus.count ? `≈ ${fmtMinutes(focus.total / focus.count)} each` : "Start a timer"} />
             <Stat
               className="col-span-3"
               label="Exam average"
-              icon={TargetIcon}
-              delay={90}
               value={exam.cur != null ? `${exam.cur}%` : "—"}
               sub={exam.delta != null ? <Delta value={exam.delta} unit=" pts" hint="vs prev" /> : exam.cur != null ? `${plural(exam.inRange, "exam")} in range` : "No graded exams"}
             />
-            <Stat className="col-span-3" label="Mistakes mastered" icon={BrainIcon} delay={120} value={`${mastered}/${mist.total}`} sub={mist.recent ? `+${mist.recent} logged in range` : `${mist.status.open ?? 0} still open`} />
-          </div>
+            <Stat className="col-span-3" label="Mistakes mastered" value={`${mastered}/${mist.total}`} sub={mist.recent ? `+${mist.recent} logged in range` : `${mist.status.open ?? 0} still open`} />
+          </Card>
 
           <div className="mt-4 grid grid-cols-12 gap-4">
             <Card className="anim-rise col-span-12 flex flex-col lg:col-span-8" style={{ animationDelay: "150ms" }}>

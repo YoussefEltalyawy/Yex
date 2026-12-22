@@ -133,7 +133,7 @@ export function DayFootprintCard({
         onClick={() => setExpanded((e) => !e)}
         className="flex w-full flex-wrap items-center gap-2 px-4 py-3 text-left transition-colors hover:bg-hover/60"
       >
-        <span className="mr-1 text-2xs font-bold uppercase tracking-[0.1em] text-fg-3">Day's footprint</span>
+        <span className="mr-1 text-sm font-semibold">Day's footprint</span>
 
         {fp.focusMinutes > 0 && (
           <span className="inline-flex h-5 items-center gap-1 rounded-md bg-selected px-2 text-xs font-medium text-fg-2 tabular">

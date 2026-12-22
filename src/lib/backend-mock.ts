@@ -327,6 +327,8 @@ export function createMockBackend(): Backend {
         start.setHours(0, 0, 0, 0);
         const weekStart = addDays(start, -6).toISOString();
         const sessions = list("focus_session", { filter: { kind: "focus", started_at: { gte: weekStart } } });
+        const dueCount = (e: "mistake" | "flashcard") =>
+          list(e, { filter: { status: { ne: "mastered" } } }).filter((r) => !r.next_review_at || String(r.next_review_at).slice(0, 10) <= today).length;
         const sum = (xs: Rec[]) => Math.floor(xs.reduce((a, s) => a + (s.duration_sec as number), 0) / 60);
         return {
           today,
@@ -335,6 +337,8 @@ export function createMockBackend(): Backend {
           upcoming_exams: list("exam", { filter: { status: "upcoming", date: { gte: today, lte: toDateStr(addDays(new Date(), 21)) } } }) as never,
           mistakes_due_for_review: list("mistake", { filter: { status: { ne: "mastered" }, next_review_at: { lte: today } }, order_by: "next_review_at", limit: 50 }) as never,
           flashcards_due_for_review: list("flashcard", { filter: { status: { ne: "mastered" }, next_review_at: { lte: today } }, order_by: "next_review_at", limit: 50 }) as never,
+          mistakes_due_count: dueCount("mistake"),
+          flashcards_due_count: dueCount("flashcard"),
           focus_minutes_today: sum(sessions.filter((s) => (s.started_at as string) >= start.toISOString())),
           focus_minutes_last_7_days: sum(sessions),
         };

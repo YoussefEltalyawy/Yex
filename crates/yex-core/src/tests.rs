@@ -234,4 +234,14 @@ fn flashcards_inheritance_validation_and_review_ladder() {
     // Overview includes due flashcards.
     let ov = overview::overview(&c).unwrap();
     assert!(ov["flashcards_due_for_review"].as_array().unwrap().len() >= 2);
+
+    // Lists are capped at 50, the counts are not; deleted and mastered rows never count.
+    let before = ov["flashcards_due_count"].as_i64().unwrap();
+    for i in 0..60 {
+        crud::create(&c, "flashcard", obj(json!({"format": "basic", "front": format!("Q{i}"), "back": "A"}))).unwrap();
+    }
+    crud::delete(&c, "flashcard", f2["id"].as_str().unwrap()).unwrap();
+    let ov = overview::overview(&c).unwrap();
+    assert_eq!(ov["flashcards_due_for_review"].as_array().unwrap().len(), 50);
+    assert_eq!(ov["flashcards_due_count"].as_i64().unwrap(), before + 59);
 }

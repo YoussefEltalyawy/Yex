@@ -19,7 +19,7 @@ export function CalloutNodeView({ node, updateAttributes, selected }: ReactNodeV
     >
       <div
         contentEditable={false}
-        className="yex-callout-dots pointer-events-none absolute -top-3.5 end-3 z-20 flex items-center gap-2 rounded-full bg-[rgb(var(--surface-rgb))] px-2.5 py-1.5 opacity-0 shadow-pop transition-opacity duration-150 after:absolute after:inset-x-0 after:top-full after:h-2 group-hover/callout:pointer-events-auto group-hover/callout:opacity-100 group-focus-within/callout:pointer-events-auto group-focus-within/callout:opacity-100"
+        className="yex-callout-dots pointer-events-none absolute -top-3.5 end-3 z-20 flex items-center gap-2 rounded-full glass px-2.5 py-1.5 opacity-0 shadow-pop transition-opacity duration-150 after:absolute after:inset-x-0 after:top-full after:h-2 group-hover/callout:pointer-events-auto group-hover/callout:opacity-100 group-focus-within/callout:pointer-events-auto group-focus-within/callout:opacity-100"
       >
         {TINT_KEYS.map((k) => (
           <button
@@ -192,7 +192,7 @@ export function InlineMathNodeView({ node, updateAttributes, deleteNode, selecte
           ref={popRef}
           dir="ltr"
           onMouseDown={(e: React.MouseEvent) => e.stopPropagation()}
-          className="anim-pop absolute start-0 top-full z-50 mt-1.5 block w-72 rounded-xl bg-[rgb(var(--surface-rgb))] p-2.5 text-start shadow-pop"
+          className="anim-pop absolute start-0 top-full z-50 mt-1.5 block w-72 rounded-xl glass p-2.5 text-start shadow-pop"
         >
           <div
             className="mb-2 flex min-h-[28px] items-center justify-center overflow-x-auto rounded-lg bg-surface-2 px-2 py-1 text-fg"

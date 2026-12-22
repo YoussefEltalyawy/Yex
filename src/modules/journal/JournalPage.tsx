@@ -246,8 +246,8 @@ function DayEditorPane({
         </div>
 
         {/* One-line highlight */}
-        <div className="mt-3 flex items-center gap-2 rounded-xl bg-surface px-3.5 py-2 shadow-card">
-          <span className="shrink-0 text-2xs font-bold uppercase tracking-[0.08em] text-fg-3">Highlight</span>
+        <div className="mt-3 flex items-center gap-2 rounded-xl bg-selected px-3.5 py-2.5">
+          <span className="shrink-0 text-sm font-medium text-fg-3">Highlight</span>
           <BareInput
             value={highlight}
             onChange={(e) => setHighlight(e.target.value)}

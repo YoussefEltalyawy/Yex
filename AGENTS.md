@@ -51,6 +51,12 @@ After every change/version, run `npm run app:build` — it builds the installer 
 - Review: MCQ is answered interactively (click / A–D); essays are attempted then self-checked against key points; both suggest a grade (Enter accepts).
 
 ## UI conventions
+- **Design language** (benchmarks: Home, subject and Focus pages; judge in light mode first):
+  - Card = `Card` from `src/ui/core.tsx` (16px radius, rim light + soft shadow via `shadow-card`). A card holds a group; rows live inside one card, one-liners and nested blocks use the flat `Well`. Never paint a background over a card edge, it hides the rim light.
+  - Controls use `shadow-raised` with ~10px radius. Anything floating uses `glass` + `shadow-pop` (never `bg-surface`, which is translucent under Mica/Acrylic; never put `backdrop-blur` on its parent).
+  - One serif (`font-quote`) moment per page or key number, one `solid` button per view (Home: one per card), colour reserved for subjects and status, sentence-case labels.
+  - The page create action is the `+` beside the title (`PageHeader onAdd`), never a second New button.
+  - Primary buttons are a solid fill with a lit glass edge, never a lighter glow inside (`.btn-glass`, via `variant="solid"`); labelled solid and outline buttons are capsules, icon-only buttons keep the control radius. Transport icons come from `src/ui/transport.tsx` (soft corners), only on real timer controls; other buttons need no play icon. Checkboxes draw through `CheckBox` in `src/ui/overlay.tsx`. No hover scaling on buttons.
 - Craft-inspired: warm paper canvas, white cards with soft shadows (no hard borders), colored icon tiles, raised white selection pills, soft tinted page covers (`tint-cover`, `home-cover`), bold sans titles (`font-display`), accent-colored primary buttons, pill segmented controls.
 - **Never use emoji as icons.** UI icons come from Phosphor (`@phosphor-icons/react`, MIT; import the `*Icon` names, render via `<Icon>` from `src/ui/core.tsx`, selected nav items use `weight="fill"`). Subject icons stay Hugeicons: keys from `src/ui/icons.tsx` (must match `SUBJECT_ICONS` in schema.rs).
 - Tokens in `src/styles/index.css`: `text-fg/-2/-3/-4`, `bg-canvas/surface/surface-2/hover/selected`, `shadow-card/pop/panel`, `accent`, pastel tints via `tint-<color>` + `tint-bg|tint-text|tint-solid`. Serif display font via `font-display`.

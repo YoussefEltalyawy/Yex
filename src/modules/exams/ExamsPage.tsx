@@ -7,7 +7,7 @@ import { useApp } from "@/lib/store";
 import type { Exam, Subject } from "@/lib/types";
 import { cn, EXAM_KINDS, pct, plural } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
-import { Button, Card, Empty, Icon } from "@/ui/core";
+import { Button, Card, Empty, Icon, Well } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
 import { Check, Segmented, Select } from "@/ui/overlay";
 import { ExamDetail } from "./ExamDetail";
@@ -109,7 +109,7 @@ function NextUp({ exam, subject, defaultMax, onOpen }: { exam: Exam; subject?: S
           </h2>
 
           {exam.scope && (
-            <div className="mt-2.5 rounded-lg bg-surface-2 px-3 py-2 text-sm leading-relaxed text-fg-2 shadow-[inset_0_0_0_1px_var(--color-stroke)]" dir="auto">
+            <div className="mt-2.5 rounded-lg bg-selected px-3 py-2 text-sm leading-relaxed text-fg-2" dir="auto">
               <span className="mr-1.5 text-xs font-semibold text-fg-3">Scope:</span>
               {exam.scope}
             </div>
@@ -118,7 +118,7 @@ function NextUp({ exam, subject, defaultMax, onOpen }: { exam: Exam; subject?: S
       </div>
 
       {tasks.length > 0 && (
-        <div className="mt-4 rounded-xl bg-surface-2/70 px-3 py-2 shadow-[inset_0_0_0_1px_var(--color-stroke)]" onClick={(e) => e.stopPropagation()}>
+        <div className="mt-4 rounded-xl bg-selected px-3 py-2" onClick={(e) => e.stopPropagation()}>
           <div className="mb-1 flex items-center justify-between px-1 text-xs font-medium text-fg-3">
             <span className="flex items-center gap-1.5">
               <Icon icon={ListChecksIcon} size={13} /> Prep checklist
@@ -275,7 +275,6 @@ export default function ExamsPage({ params }: PageProps) {
               size="sm"
               value={kind}
               onChange={setKind}
-              className="mx-1"
               options={[
                 { value: "all", label: "All" },
                 { value: "quiz", label: "Quizzes" },
@@ -283,9 +282,6 @@ export default function ExamsPage({ params }: PageProps) {
                 { value: "other", label: "Other" },
               ]}
             />
-            <Button variant="solid" size="sm" icon={PlusIcon} onClick={() => setParams({ ...(selectedId ? { exam: selectedId } : {}), new: "1" })}>
-              New
-            </Button>
           </>
         }
       />
@@ -314,7 +310,7 @@ export default function ExamsPage({ params }: PageProps) {
               ) : (
                 <>
                   {day && (
-                    <Card className="anim-rise mb-4 flex items-center gap-2 py-2 pl-4 pr-2">
+                    <Well className="anim-rise mb-4 flex items-center gap-2 py-2 pl-4 pr-2">
                       <Icon icon={CalendarBlankIcon} size={15} className="text-accent" />
                       <span className="flex-1 text-sm">
                         <span className="font-semibold">{relativeDay(day)}</span>
@@ -327,7 +323,7 @@ export default function ExamsPage({ params }: PageProps) {
                       <Button size="xs" variant="ghost" icon={XIcon} onClick={() => pickDay(null)}>
                         Clear
                       </Button>
-                    </Card>
+                    </Well>
                   )}
 
                   {hero ? (
