@@ -57,7 +57,8 @@ fn initialize_and_ping() {
     assert_eq!(r["result"]["protocolVersion"], "2025-03-26");
     assert_eq!(r["result"]["serverInfo"]["name"], "yex");
     assert_eq!(r["result"]["capabilities"]["tools"]["listChanged"], false);
-    assert!(r["result"]["instructions"].as_str().unwrap().contains("yex_schema"));
+    let intro = r["result"]["instructions"].as_str().unwrap();
+    assert!(["yex_schema", "subtasks", "repeat_days"].iter().all(|w| intro.contains(w)));
     let r = c.rpc("initialize", json!({"protocolVersion": "1999-01-01"}));
     assert_eq!(r["result"]["protocolVersion"], "2025-06-18");
     assert_eq!(c.rpc("ping", json!(null))["result"], json!({}));

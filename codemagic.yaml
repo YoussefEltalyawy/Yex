@@ -1,4 +1,5 @@
 # Backup for .github/workflows/ios.yml: builds the unsigned iPhone app on Codemagic's free Mac minutes.
+# No triggers here on purpose: .github/workflows/codemagic-backup.yml starts it only when GitHub had no Mac.
 workflows:
   ios-ipa:
     name: iPhone app (unsigned IPA)
@@ -9,5 +10,9 @@ workflows:
     scripts:
       - name: Build unsigned IPA
         script: bash ios/scripts/build-ipa.sh
+      - name: Unit tests
+        script: |
+          SIM=$(xcrun simctl list devices available | grep -m1 -E 'iPhone' | grep -oE '[0-9A-F-]{36}')
+          xcodebuild test -project ios/YEX.xcodeproj -scheme YEX -destination "id=$SIM" -only-testing:YEXTests
     artifacts:
       - ios/YEX-*-unsigned.ipa
