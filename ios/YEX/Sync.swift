@@ -128,6 +128,17 @@ extension Database {
 }
 
 extension Database {
+    /// An older version of the app drops fields it doesn't know but still moves its cursor past the row.
+    /// So when this version knows different fields than the last one that synced, pull everything again.
+    func refetchIfSchemaChanged() throws {
+        let fields = entities.flatMap { e in e.fields.map { "\(e.name).\($0.name)" } }.joined(separator: ",")
+        let current = WireCrypto.sha(Data(fields.utf8))
+        guard try config("synced_schema") != current else { return }
+        try transaction {
+            try setConfig("last_pull_seq", "0")
+            try setConfig("synced_schema", current)
+        }
+    }
     func pushBatch(key: SymmetricKey) throws -> [WireRow] {
         try query("SELECT entity,id FROM sync_dirty ORDER BY updated_at LIMIT 200").compactMap { d in
             let name = d.text("entity"), id = d.text("id")
@@ -169,7 +180,8 @@ extension Database {
             try upsert("kv", key: "key", row: ["key": id, "value": .text(try (e.data["value"] ?? .null).json()), "updated_at": time])
         } else if let def = entities.first(where: { $0.name == e.entity }) {
             let old = try raw(e.entity, id: e.id)?.text("updated_at") ?? ""
-            guard e.updated_at > old else { return }
+            // The same version is applied again: it can fill fields an older app version dropped.
+            guard e.updated_at >= old else { return }
             var values: Record = ["id": id, "created_at": .text(e.data.text("created_at", e.updated_at)),
                                   "updated_at": time, "deleted_at": .optional(e.deleted_at)]
             for f in def.fields {
@@ -350,6 +362,7 @@ struct Relay {
 func runSync(db: Database, relay: Relay, key: SymmetricKey, device: String,
              onChange: @escaping @Sendable (Set<String>) async -> Void) async throws {
     SyncMetrics.count("cycle")
+    try db.refetchIfSchemaChanged()
     var attSeq: Int?
     for _ in 0..<100 {
         try Task.checkCancellation()

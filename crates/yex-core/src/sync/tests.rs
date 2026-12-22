@@ -542,6 +542,32 @@ fn reset_cursor_reenqueues_all() {
 }
 
 #[test]
+fn fields_dropped_by_an_older_version_are_filled_after_the_update() {
+    let (a, b) = (setup(), setup());
+    let key = generate_key_b64();
+    a.execute("DELETE FROM sync_dirty", []).unwrap();
+    let t = crud::create(&a, "task", obj(json!({"title": "Lecture 36", "subtasks": ["Homework"], "repeat": "weekly", "repeat_days": ["sat", "tue"]}))).unwrap();
+    let id = t["id"].as_str().unwrap();
+    let rows = transfer(collect_push_batch(&a, &key, 200).unwrap(), "dev-a", &mut 0);
+    apply_remote_batch(&b, &key, &rows).unwrap();
+    // What an older version leaves behind: the row and cursor are current, the new fields are empty.
+    b.execute("UPDATE tasks SET subtasks = '[]', repeat_days = '[]' WHERE id = ?", [id]).unwrap();
+    set_status(&b, 99, None, None).unwrap();
+
+    refetch_if_schema_changed(&b).unwrap();
+    assert_eq!(get_config(&b).unwrap().last_pull_seq, 0);
+    apply_remote_batch(&b, &key, &rows).unwrap();
+    let got = crud::get(&b, "task", id).unwrap();
+    assert_eq!(got["subtasks"][0]["title"], "Homework");
+    assert_eq!(got["repeat_days"], json!(["sat", "tue"]));
+
+    // Only once per schema.
+    set_status(&b, 99, None, None).unwrap();
+    refetch_if_schema_changed(&b).unwrap();
+    assert_eq!(get_config(&b).unwrap().last_pull_seq, 99);
+}
+
+#[test]
 fn collect_push_batch_drops_purged_rows() {
     let c = setup();
     let t = crud::create(&c, "task", obj(json!({"title": "purge me"}))).unwrap();

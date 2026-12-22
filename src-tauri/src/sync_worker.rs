@@ -178,6 +178,7 @@ pub fn run_sync_once(app: &tauri::AppHandle, handle: &SyncHandle) -> std::result
 fn run_sync_inner() -> std::result::Result<(usize, usize), String> {
     let conn = db::open(&db::default_db_path()).map_err(|e| e.to_string())?;
     sync::ensure_initial_seed(&conn).map_err(|e| e.to_string())?;
+    sync::refetch_if_schema_changed(&conn).map_err(|e| e.to_string())?;
     let mut cfg = sync::get_config(&conn).map_err(|e| e.to_string())?;
     if !configured(&cfg) {
         return Err("configure the relay URL and generate keys first".into());

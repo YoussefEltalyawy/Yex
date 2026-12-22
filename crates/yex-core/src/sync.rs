@@ -264,6 +264,19 @@ pub fn ensure_initial_seed(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// An older version of the app drops fields it doesn't know but still moves its cursor past the row.
+/// So when this version knows different fields than the last one that synced, pull everything again.
+pub fn refetch_if_schema_changed(conn: &Connection) -> Result<()> {
+    let fields: Vec<String> =
+        ENTITIES.iter().flat_map(|e| e.fields.iter().map(move |f| format!("{}.{}", e.name, f.name))).collect();
+    let current = sha256_hex(fields.join(",").as_bytes());
+    if sync_config_get(conn, "synced_schema")?.as_deref() != Some(current.as_str()) {
+        sync_config_set(conn, "last_pull_seq", "0")?;
+        sync_config_set(conn, "synced_schema", &current)?;
+    }
+    Ok(())
+}
+
 /// Forget sync progress and re-upload everything (e.g. after relay data loss).
 pub fn reset_cursor(conn: &Connection) -> Result<()> {
     sync_config_set(conn, "last_pull_seq", "0")?;
@@ -507,7 +520,8 @@ fn apply_known_entity(tx: &Tx, env: &PlaintextEnvelope) -> Result<bool> {
     let existing: Option<String> = tx
         .query_row(&format!("SELECT updated_at FROM {} WHERE id = ?", e.table), [&env.id], |r| r.get(0))
         .optional()?;
-    if existing.as_deref().map_or(false, |ex| env.updated_at.as_str() <= ex) {
+    // The same version is applied again: it can fill fields an older app version dropped.
+    if existing.as_deref().map_or(false, |ex| env.updated_at.as_str() < ex) {
         return Ok(false);
     }
     let mut cols = vec!["id".to_string(), "created_at".into(), "updated_at".into(), "deleted_at".into()];

@@ -252,6 +252,26 @@ final class DatabaseTests: XCTestCase {
         XCTAssertEqual(Set(dirty), ["task:\(t.id)", "kv:profile.name"])
     }
 
+    func testFieldsDroppedByOlderVersionAreFilledAfterUpdate() throws {
+        let key = SymmetricKey(size: .bits256)
+        let a = try makeDB(), b = try makeDB()
+        let t = try a.save("task", ["title": .text("Math Lecture 36"), "repeat": .text("weekly"), "repeat_days": .array([.text("sat"), .text("tue")]),
+                                     "subtasks": Subtask.values([Subtask(title: "Homework")])])
+        let rows = try a.pushBatch(key: key)
+        try b.applyPage(rows, cursor: 99, key: key)
+        // What an older version leaves behind: the row and cursor are current, the new fields are empty.
+        try b.query("UPDATE tasks SET subtasks='[]', repeat_days='[]' WHERE id=?", [.text(t.id)])
+        try b.refetchIfSchemaChanged()
+        XCTAssertEqual(try b.config("last_pull_seq"), "0")
+        try b.applyPage(rows, cursor: 99, key: key)
+        let got = try XCTUnwrap(b.list("task").first)
+        XCTAssertEqual(Subtask.list(got.data.values("subtasks")).map(\.title), ["Homework"])
+        XCTAssertEqual(RepeatRule.days(of: got), ["sat", "tue"])
+        XCTAssertTrue(try b.query("SELECT 1 FROM sync_dirty").isEmpty)
+        try b.refetchIfSchemaChanged()
+        XCTAssertEqual(try b.config("last_pull_seq"), "99", "only once per schema")
+    }
+
     func testTwoDeviceEncryptedSyncRoundTrip() throws {
         let key = SymmetricKey(size: .bits256)
         let a = try makeDB(), b = try makeDB()

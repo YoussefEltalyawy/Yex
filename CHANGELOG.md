@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changed: everything that opens now closes with matching motion: side panels, menus, dialogs, search, messages, expanding sections and task rows.
 - Changed: the task panel is a floating card with grouped settings and a "Focus on this" button; exam and goal panels use the same card.
 - Changed: one toggle design everywhere, including the on/off settings.
+- Fixed: after an update that adds new fields, sync downloads everything once, so nothing an older version skipped stays missing.
+
+### iOS companion 1.6.1 (build 17)
+- Fixed: subtasks and repeat days set on desktop before the iPhone app was updated now appear after the update.
 
 ### iOS companion 1.6.0 (build 16)
 - Added: pick the days a task repeats on, synced with desktop.
