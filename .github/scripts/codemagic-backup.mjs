@@ -40,8 +40,13 @@ async function findApp() {
   if (CODEMAGIC_APP_ID) return CODEMAGIC_APP_ID;
   const { data } = await codemagic("/user/apps?page_size=100");
   const name = repo.split("/")[1].toLowerCase();
-  const app = data.find((a) => !a.archived && a.name.toLowerCase() === name);
-  if (!app) throw new Error(`No Codemagic app is named "${name}". Add the project on codemagic.io, or set the CODEMAGIC_APP_ID variable.`);
+  const active = data.filter((a) => !a.archived);
+  const app =
+    active.find((a) => a.name.toLowerCase() === name) ??
+    active.find((a) => a.name.toLowerCase().includes(name)) ??
+    (active.length === 1 ? active[0] : undefined);
+  // This log is public: say how many apps there are, not what they are called.
+  if (!app) throw new Error(`No Codemagic app matches "${name}" (${active.length} active, ${data.length} in total). Add it, or set CODEMAGIC_APP_ID.`);
   return app.id;
 }
 
