@@ -15,7 +15,8 @@ permissions:
 jobs:
   ipa:
     name: Build unsigned IPA
-    runs-on: macos-latest
+    # Intel: slower than macos-latest, but free far more often. Same Xcode.
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
 
