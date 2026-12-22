@@ -41,10 +41,7 @@ async function findApp() {
   const { data } = await codemagic("/user/apps?page_size=100");
   const name = repo.split("/")[1].toLowerCase();
   const active = data.filter((a) => !a.archived);
-  const app =
-    active.find((a) => a.name.toLowerCase() === name) ??
-    active.find((a) => a.name.toLowerCase().includes(name)) ??
-    (active.length === 1 ? active[0] : undefined);
+  const app = active.find((a) => a.name.toLowerCase() === name) ?? active.find((a) => a.name.toLowerCase().includes(name));
   // This log is public: say how many apps there are, not what they are called.
   if (!app) throw new Error(`No Codemagic app matches "${name}" (${active.length} active, ${data.length} in total). Add it, or set CODEMAGIC_APP_ID.`);
   return app.id;
@@ -87,8 +84,13 @@ try {
     fs.mkdirSync("codemagic", { recursive: true });
     fs.writeFileSync(`codemagic/${ipa.name.split("/").pop()}`, Buffer.from(await res.arrayBuffer()));
   }
+  const steps = await codemagic(`/builds/${data.id}/actions?page_size=100`).then((r) => r.data, () => []);
+  for (const s of steps) console.log(`  ${s.status ?? "not run"}: ${s.name}`);
+  if (build.failure_message) console.log(`Reason: ${build.failure_message}`);
   const ok = build.status === "finished" && Boolean(ipa);
-  await mark(ok ? "success" : "failure", ok ? "Built and tested on Codemagic" : `Codemagic build ${build.status}`);
+  // If none of our scripts ran, the trouble is on Codemagic's side or in its setup: leave room for another try.
+  const ran = steps.some((s) => s.type === "script" && ["success", "failed"].includes(s.status));
+  await mark(ok ? "success" : ran ? "failure" : "error", ok ? "Built and tested on Codemagic" : `Codemagic build ${build.status}`);
   console.log(`Codemagic build ${build.status}${ipa ? `, got ${ipa.name}` : ", no app file"}`);
   process.exitCode = ok ? 0 : 1;
 } catch (e) {
