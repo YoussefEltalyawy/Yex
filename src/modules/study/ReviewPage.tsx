@@ -11,9 +11,10 @@ import type { PageProps } from "@/modules/types";
 import { ReviewHome } from "./ReviewHome";
 import { AutoTextarea, Button, Empty, Icon, IconButton, Kbd, Progress } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
-import { Markdown } from "@/ui/Markdown";
-import { ConfettiBurst } from "@/ui/Motion";
+import { InlineMarkdown, Markdown } from "@/ui/Markdown";
+import { Collapse, ConfettiBurst } from "@/ui/Motion";
 import { Segmented } from "@/ui/overlay";
+import { ClozeSentence } from "./ClozeSentence";
 import { parseCloze, scoreClozeAnswer } from "./cloze";
 import { FLASHCARD_FORMAT_LABEL, FlashcardEditor } from "./flashcards";
 import { ChoiceList, KeyPoints, KIND_TINT, letter, MarksPill } from "./mistakes";
@@ -247,7 +248,7 @@ function ReviewSession({ params }: PageProps) {
   };
 
   const checkCloze = () => {
-    if (!interactiveCardCloze || revealed) return;
+    if (!interactiveCardCloze || revealed || !clozeInputs.some((v) => v?.trim())) return;
     setClozeChecked(true);
     setRevealed(true);
     const ratio = clozeExpected.reduce((a, exp, i) => a + scoreClozeAnswer(clozeInputs[i] ?? "", exp), 0) / clozeExpected.length;
@@ -275,9 +276,11 @@ function ReviewSession({ params }: PageProps) {
         }
         return;
       }
-      if (e.key === "Enter" && suggested) return grade(suggested);
-      const hit = GRADES.find((x) => x.key === digit);
-      if (hit) grade(hit.g);
+      const g = e.key === "Enter" && suggested ? suggested : GRADES.find((x) => x.key === digit)?.g;
+      if (!g) return;
+      // The next card may focus its blank at once; without this the key is typed into it.
+      e.preventDefault();
+      grade(g);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -414,7 +417,7 @@ function ReviewSession({ params }: PageProps) {
                     <div className="px-6 pb-6 pt-4">
                       {m.title && (
                         <div className="mb-2 font-display text-[22px] font-bold" dir="auto">
-                          {m.title}
+                          <InlineMarkdown source={m.title} />
                         </div>
                       )}
                       <Markdown source={m.question} compact={false} />
@@ -453,9 +456,7 @@ function ReviewSession({ params }: PageProps) {
                             {attempt.trim() && (
                               <div className="rounded-xl px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-stroke)]">
                                 <div className="text-xs font-bold uppercase tracking-wider text-fg-3">Your attempt</div>
-                                <div className="selectable mt-0.5 whitespace-pre-wrap text-base" dir="auto">
-                                  {attempt}
-                                </div>
+                                <Markdown source={attempt} className="mt-0.5 text-base" />
                               </div>
                             )}
                             {m.correct_answer && (
@@ -514,75 +515,39 @@ function ReviewSession({ params }: PageProps) {
                   <>
                     <div className="px-6 pb-6 pt-5">
                       {fc.format === "cloze" ? (
-                        <div className="text-[19px] leading-[2.1] text-fg" dir="auto">
-                          {clozeParts.map((part, i) =>
-                            part.kind === "text" ? (
-                              <span key={i}>{part.value}</span>
-                            ) : revealed ? (
-                              <span
-                                key={i}
-                                className={cn(
-                                  "mx-1 inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[16px] font-semibold tint-bg tint-text",
-                                  clozeChecked
-                                    ? clozeScores[part.index] >= 1
-                                      ? "tint-mint"
-                                      : clozeScores[part.index] > 0
-                                        ? "tint-butter"
-                                        : "tint-rose"
-                                    : "tint-sky",
-                                )}
-                              >
-                                {part.answer}
-                                {clozeChecked && clozeScores[part.index] < 1 && clozeInputs[part.index]?.trim() && (
-                                  <span className={cn("ml-1 text-xs font-normal opacity-75", clozeScores[part.index] === 0 && "line-through")} dir="auto">
-                                    {clozeInputs[part.index]}
-                                    {clozeScores[part.index] > 0 && ` · ${Math.round(clozeScores[part.index] * 100)}%`}
-                                  </span>
-                                )}
-                              </span>
-                            ) : (
-                              <input
-                                key={i}
-                                type="text"
-                                dir="auto"
-                                autoFocus={part.index === 0}
-                                value={clozeInputs[part.index] ?? ""}
-                                onChange={(e) =>
-                                  setClozeInputs((prev) => {
-                                    const next = [...prev];
-                                    next[part.index] = e.target.value;
-                                    return next;
-                                  })
-                                }
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") {
-                                    e.preventDefault();
-                                    checkCloze();
-                                  }
-                                }}
-                                style={{ width: `${Math.max(part.answer.length + 3, 7)}ch` }}
-                                placeholder="…"
-                                className="mx-1 inline-block rounded-lg bg-surface-2 px-2 py-0.5 text-center text-[16px] font-medium text-fg shadow-[inset_0_0_0_1.5px_rgb(var(--fg-rgb)/0.2)] outline-none transition-all focus:bg-surface focus:shadow-[inset_0_0_0_1.5px_var(--accent),0_0_0_3px_var(--color-accent-soft)]"
-                              />
-                            ),
-                          )}
-                        </div>
+                        <ClozeSentence
+                          front={fc.front}
+                          inputs={clozeInputs}
+                          scores={clozeScores}
+                          state={!revealed ? "typing" : clozeChecked ? "checked" : "shown"}
+                          onInput={(i, v) =>
+                            setClozeInputs((prev) => {
+                              const next = [...prev];
+                              next[i] = v;
+                              return next;
+                            })
+                          }
+                          onSubmit={checkCloze}
+                        />
                       ) : (
                         <Markdown source={fc.front} compact={false} className="text-[18px]" />
                       )}
 
-                      {fc.hint && !revealed && (
-                        <div className="mt-4">
-                          {hintShown ? (
-                            <div className="rounded-xl bg-surface-2 px-3.5 py-2 text-sm text-fg-2" dir="auto">
-                              Hint: {fc.hint}
-                            </div>
-                          ) : (
-                            <button type="button" onClick={() => setHintShown(true)} className="text-xs font-medium text-fg-3 hover:text-fg">
-                              Show hint
-                            </button>
-                          )}
-                        </div>
+                      {fc.hint && (
+                        <Collapse open={!revealed}>
+                          <div className="pt-4">
+                            <Collapse open={!hintShown}>
+                              <button type="button" onClick={() => setHintShown(true)} className="text-xs font-medium text-fg-3 transition-colors hover:text-fg">
+                                Show hint
+                              </button>
+                            </Collapse>
+                            <Collapse open={hintShown}>
+                              <div className="rounded-xl bg-surface-2 px-3.5 py-2 text-sm text-fg-2" dir="auto">
+                                Hint: <InlineMarkdown source={fc.hint} />
+                              </div>
+                            </Collapse>
+                          </div>
+                        </Collapse>
                       )}
 
                       {fc.format === "mcq" && fc.choices.length > 0 && (
@@ -622,7 +587,7 @@ function ReviewSession({ params }: PageProps) {
                       )}
                     </div>
 
-                    {revealed ? (
+                    {revealed && (!interactiveCardCloze || fc.explanation || (clozeChecked && clozeExpected.length > 1)) && (
                       <div className="anim-answer-reveal space-y-3 border-t border-stroke px-6 py-5">
                         {fc.format === "basic" && fc.back && (
                           <div className="rounded-xl px-4 py-3 tint-mint tint-bg">
@@ -640,13 +605,9 @@ function ReviewSession({ params }: PageProps) {
                             {pickedBool === fc.correct_bool ? "Correct." : `Not quite — it's ${fc.correct_bool ? "True" : "False"}.`}
                           </div>
                         )}
-                        {interactiveCardCloze && clozeChecked && (
-                          <div className={cn("rounded-xl px-4 py-3 text-base font-semibold tint-bg tint-text", clozeRatio >= 1 ? "tint-mint" : clozeRatio > 0 ? "tint-butter" : "tint-rose")}>
-                            {clozeRatio >= 1
-                              ? clozeExpected.length > 1 ? `All ${clozeExpected.length} correct` : "Correct"
-                              : clozeRatio > 0
-                                ? `Partly right — ${fmtScore(clozeTotal)} / ${clozeExpected.length}`
-                                : `0 / ${clozeExpected.length} correct`}
+                        {interactiveCardCloze && clozeChecked && clozeExpected.length > 1 && (
+                          <div className="text-sm font-medium text-fg-2">
+                            {clozeRatio >= 1 ? `All ${clozeExpected.length} right` : `${fmtScore(clozeTotal)} of ${clozeExpected.length} right`}
                           </div>
                         )}
                         {fc.explanation && (
@@ -656,22 +617,28 @@ function ReviewSession({ params }: PageProps) {
                           </div>
                         )}
                       </div>
-                    ) : interactiveCardCloze ? (
-                      <div className="flex items-center gap-2 border-t border-stroke px-6 py-3">
-                        <Button variant="solid" onClick={checkCloze}>
-                          Check answer
-                        </Button>
-                        <Button variant="ghost" icon={EyeIcon} onClick={reveal}>
-                          Reveal
-                        </Button>
-                        <div className="flex-1" />
-                        <span className="text-xs text-fg-4">Press Enter to check</span>
-                      </div>
-                    ) : fc.format === "basic" ? (
+                    )}
+                    {interactiveCardCloze && (
+                      <Collapse open={!revealed}>
+                        <div className="flex items-center gap-2 border-t border-stroke px-6 py-3">
+                          <Button variant="solid" onClick={checkCloze} disabled={!clozeInputs.some((v) => v?.trim())}>
+                            Check
+                          </Button>
+                          <Button variant="ghost" onClick={reveal}>
+                            Show answer
+                          </Button>
+                          <div className="flex-1" />
+                          <span className="flex items-center gap-1.5 text-xs text-fg-4">
+                            <Kbd>Enter</Kbd> {clozeExpected.length - clozeInputs.filter((v) => v?.trim()).length > 1 ? "next blank" : "check"}
+                          </span>
+                        </div>
+                      </Collapse>
+                    )}
+                    {fc.format === "basic" && !revealed && (
                       <button onClick={reveal} className="flex h-14 w-full items-center justify-center gap-2 rounded-b-2xl border-t border-stroke text-base font-medium text-fg-2 transition-colors hover:bg-hover hover:text-fg">
                         <Icon icon={EyeIcon} size={16} /> Show answer <Kbd className="ml-1">Space</Kbd>
                       </button>
-                    ) : null}
+                    )}
                   </>
                 )}
               </article>

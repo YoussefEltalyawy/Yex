@@ -239,8 +239,8 @@ enum MarkdownStyler {
     private static let color = rx(#"(<span\s+data-color=["'](#[0-9a-fA-F]{6}|[a-zA-Z]+)["']>)(.+?)(</span>)"#, [.caseInsensitive])
     private static let simple = rx(#"(<(u|sub|sup)>)(.+?)(</\2>)"#, [.caseInsensitive])
     private static let code = rx(#"`[^`\n]+`"#)
-    private static let math = rx(#"\$(?!\$)(?!\s)[^$\n]*?[^\s\\]\$(?!\d)"#)
-    private static let cloze = rx(#"\{\{[^}]+\}\}"#)
+    private static let math = rx(#"\$(?!\$)(?!\s)[^$\n]*?(?:[^\s\\]|[\\^_=][^$\n]*?\s+)\$(?!\d)"#)
+    private static let cloze = rx(#"\{\{(?:[^{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})+\}\}"#)
     private static let link = rx(#"\[([^\]\n]+)\]\(([^)\s]+)\)"#)
     private static let tags = rx(#"</?(details|summary)[^>]*>"#, [.caseInsensitive])
     /// Formatting left with nothing inside after a deletion, removed so no invisible syntax lingers.

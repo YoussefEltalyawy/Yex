@@ -8,7 +8,7 @@ import { Icon } from "./core";
 import { usePresence } from "./Motion";
 import { POP_OUT_MS } from "./overlay";
 import { CALLOUT_START_RE, detectDir, isHexColor, parseCallout, TEXT_COLORS, TINT_KEYS } from "./editor/dir";
-import { DISPLAY_MATH_BLOCK_RE, DISPLAY_MATH_SINGLE_RE, INLINE_MATH_RE, renderLatex } from "./editor/math";
+import { DISPLAY_MATH_BLOCK_RE, DISPLAY_MATH_SINGLE_RE, INLINE_DISPLAY_MATH_RE, INLINE_MATH_RE, renderLatex } from "./editor/math";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const safeHref = (h: string) => (/^(https?:|mailto:|#)/i.test(h) ? h : "#");
@@ -67,6 +67,11 @@ const supExt = {
   },
 };
 
+// Rendered formulas wait here while the rest is parsed, so their markup never affects text direction.
+const MATH_SLOT_RE = /\uE010(\d+)\uE011/g;
+let mathSlots: string[] = [];
+const mathSlot = (html: string) => `\uE010${mathSlots.push(html) - 1}\uE011`;
+
 const displayMathExt = {
   name: "yexDisplayMath",
   level: "block" as const,
@@ -81,7 +86,7 @@ const displayMathExt = {
     return undefined;
   },
   renderer(token: Tokens.Generic) {
-    return `<div class="yex-math-block my-2 rounded-xl bg-surface-2/60 px-4 py-3 text-center" dir="ltr">${renderLatex(String(token.latex ?? ""), true)}</div>`;
+    return mathSlot(`<div class="yex-math-block my-2 rounded-xl bg-surface-2/60 px-4 py-3 text-center" dir="ltr">${renderLatex(String(token.latex ?? ""), true)}</div>`);
   },
 };
 
@@ -89,17 +94,17 @@ const inlineMathExt = {
   name: "yexInlineMath",
   level: "inline" as const,
   start(src: string) {
-    const m = /\$(?!\$)(?!\s)/.exec(src);
+    const m = /\$(?!\s)/.exec(src);
     return m ? m.index : -1;
   },
   tokenizer(src: string) {
-    const m = INLINE_MATH_RE.exec(src);
+    const m = INLINE_DISPLAY_MATH_RE.exec(src) ?? INLINE_MATH_RE.exec(src);
     if (!m) return undefined;
     if (/^\d+(?:[.,]\d+)?\s+[a-z]+\s*$/i.test(m[1])) return undefined;
     return { type: "yexInlineMath", raw: m[0], latex: m[1].trim() };
   },
   renderer(token: Tokens.Generic) {
-    return `<span class="yex-inline-math" dir="ltr">${renderLatex(String(token.latex ?? ""), false)}</span>`;
+    return mathSlot(`<span class="yex-inline-math" dir="ltr">${renderLatex(String(token.latex ?? ""), false)}</span>`);
   },
 };
 
@@ -217,7 +222,7 @@ const md = new Marked({
   },
 });
 
-const stripTags = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ");
+const stripTags = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/[\uE000\uE010]\d+[\uE001\uE011]/g, " ").replace(/&[a-z#0-9]+;/gi, " ");
 
 function applyAutoDir(html: string): string {
   return html.replace(/<(ul|ol|li|blockquote|p|h[1-6]|td|th)>([\s\S]*?)(?=<\/\1>)/gi, (_m, tag: string, inner: string) => {
@@ -226,13 +231,30 @@ function applyAutoDir(html: string): string {
   });
 }
 
+const fillMath = (html: string) => html.replace(MATH_SLOT_RE, (_m, i: string) => mathSlots[Number(i)] ?? "");
+
 export function renderMarkdown(src: string) {
+  mathSlots = [];
   const raw = md.parse(src) as string;
   let out = raw.replace(/<(ul|ol|li|blockquote|p|h[1-6]|td|th)>/gi, (_m, tag: string) => `<${tag.toLowerCase()}>`);
   // Two passes ensure nested lists/paragraphs/quotes all receive accurate explicit dir attrs.
   out = applyAutoDir(out);
   out = applyAutoDir(out);
-  return out;
+  // Fill-in-the-blank cards leave a numbered marker where each blank is mounted.
+  return fillMath(out).replace(/\uE000(\d+)\uE001/g, '<span data-blank="$1"></span>');
+}
+
+/** One line of Markdown (math, bold, highlights), with no paragraphs around it. */
+export function renderInlineMarkdown(src: string) {
+  mathSlots = [];
+  return fillMath(md.parseInline(src) as string);
+}
+
+/** The first line worth showing in a list row: no heading or list marks, images named instead of drawn. */
+export function previewLine(src: string | null | undefined): string {
+  const lines = (src ?? "").replace(/!\[[^\]]*\]\([^)]*\)/g, " ").split("\n");
+  const line = lines.map((l) => l.replace(/^\s*(?:#{1,6}\s+|>\s*(?:\[![\w-]+\][+-]?\s*)?|[-*+]\s+)/, "").trim()).find((l) => l && l !== "$$");
+  return line ?? (src?.includes("![") ? "Image question" : "");
 }
 
 export function ImageLightbox({ src, onClose }: { src: string | null; onClose: () => void }) {
@@ -294,4 +316,10 @@ export const Markdown = memo(function Markdown({ source, className, compact = tr
       <ImageLightbox src={zoom} onClose={() => setZoom(null)} />
     </>
   );
+});
+
+/** Short text that may hold math: choices, hints, key points, titles, list rows. Use it instead of printing the string. */
+export const InlineMarkdown = memo(function InlineMarkdown({ source, className }: { source: string | null | undefined; className?: string }) {
+  const html = useMemo(() => renderInlineMarkdown(source ?? ""), [source]);
+  return <span dir="auto" className={cn("prose-inline", className)} dangerouslySetInnerHTML={{ __html: html }} />;
 });

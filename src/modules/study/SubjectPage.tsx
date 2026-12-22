@@ -13,6 +13,7 @@ import { PROGRESS_OPTIONS } from "./LessonPage";
 import { goToMistake, KIND_TINT } from "./mistakes";
 import { SubjectDialog } from "./SubjectDialog";
 import { SubjectBadge, subjectIcon } from "@/ui/icons";
+import { InlineMarkdown, previewLine } from "@/ui/Markdown";
 
 const NEXT_STATUS: Record<P, P> = { not_started: "in_progress", in_progress: "done", done: "revised", revised: "revised" };
 const STATUS_DOT: Record<P, string> = {
@@ -279,7 +280,7 @@ export default function SubjectPage({ params }: PageProps) {
                   <button key={m.id} onClick={() => goToMistake(m)} className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-hover">
                     <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full tint-solid", `tint-${KIND_TINT[m.kind]}`)} />
                     <span className="line-clamp-2 text-sm text-fg-2" dir="auto">
-                      {m.title || m.question}
+                      <InlineMarkdown source={m.title || previewLine(m.question)} />
                     </span>
                   </button>
                 ))}

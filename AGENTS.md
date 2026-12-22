@@ -65,6 +65,7 @@ After every change/version, run `npm run app:build` — it builds the installer 
 - Tokens in `src/styles/index.css`: `text-fg/-2/-3/-4`, `bg-canvas/surface/surface-2/hover/selected`, `shadow-card/pop/panel`, `accent`, pastel tints via `tint-<color>` + `tint-bg|tint-text|tint-solid`. Serif display font via `font-display`.
 - Pages: `<PageHeader crumbs actions/>` (draggable title bar region) then a scrollable body; titles in `font-display`.
 - All text inputs use `dir="auto"`; markdown blocks get per-block direction so Arabic renders RTL.
+- Study text (choices, hints, key points, titles, previews) may hold math: draw it with `Markdown` or `InlineMarkdown` (`src/ui/Markdown.tsx`; `InlineRow` on iOS), never as a bare string.
 - Never trust markdown HTML (agents can write notes): `src/ui/Markdown.tsx` escapes raw HTML and sanitizes links.
 
   - **Micro-interactions are part of every feature**, not polish: decide how each thing appears, leaves, moves and responds before writing it. Nothing may pop in or vanish. Use `Collapse`, `MotionList` and `usePresence` from `src/ui/Motion.tsx`; `Popover`, `Menu`, `Dialog` and `PanelSlot` already animate both ways. Closing content is `inert`.

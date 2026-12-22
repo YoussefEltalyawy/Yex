@@ -259,7 +259,9 @@ enum MDInline {
     private static let simpleTag = /(?i)<(u|sub|sup)>([\s\S]+?)<\/(?:u|sub|sup)>/
     /// Bold/italic wrapping inline HTML, highlights or math, which the system Markdown parser would see split apart.
     private static let emphasis = #/(\*\*|__|\*|_)(?=\S)([^\n]+?)\1(?![*_])/#
-    private static let math = /\$(?!\$)(?!\s)([^$\n]*?[^\s\\])\$(?!\d)/
+    /// A space before the closing `$` is fine when the content is clearly math (`$\cos 2\theta = $`); mirrors desktop INLINE_MATH_RE.
+    private static let math = #/\$(?!\$)(?!\s)([^$\n]*?(?:[^\s\\]|[\\^_=][^$\n]*?\s+))\$(?!\d)/#
+    private static let inlineDisplayMath = #/\$\$([^$\n]+?)\$\$/#
 
     static func text(_ s: String, theme: Theme) -> Text {
         let segments = segments(s, theme: theme)
@@ -341,6 +343,11 @@ enum MDInline {
                     out += inner
                     i = m.range.upperBound; continue
                 }
+            }
+            if ch == "$", let m = rest.prefixMatch(of: inlineDisplayMath) {
+                flush()
+                out.append(Segment(text: MathText.attributed(String(m.1).trimmingCharacters(in: .whitespaces), theme: theme), mark: nil))
+                i = m.range.upperBound; continue
             }
             if ch == "$", let m = rest.prefixMatch(of: math), String(m.1).wholeMatch(of: /(?i)\d+(?:[.,]\d+)?\s+[a-z]+\s*/) == nil {
                 flush()

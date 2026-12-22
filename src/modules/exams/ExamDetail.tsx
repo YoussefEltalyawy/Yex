@@ -10,6 +10,7 @@ import { SubjectBadge, subjectIcon } from "@/ui/icons";
 import { Check, DatePicker, Menu, Select, Switch, usePopover } from "@/ui/overlay";
 import { RichEditor } from "@/ui/RichEditor";
 import { CountdownPill, DateTile, DraftInput, fmtNum, needsScore, parseNum, parseTime, scoreTint, STATUS_LABEL, StatusBadge, usePrepare } from "./parts";
+import { InlineMarkdown, previewLine } from "@/ui/Markdown";
 
 const STATUS_TINT: Record<ExamStatus, string> = { upcoming: "sky", done: "mint", missed: "rose", cancelled: "sand" };
 
@@ -261,11 +262,11 @@ export function ExamDetail({ exam, subjects, onClose }: { exam: Exam; subjects: 
                   <span className={cn("mt-[5px] size-1.5 shrink-0 rounded-full", m.status === "mastered" ? "bg-[var(--mint)]" : m.status === "reviewing" ? "bg-[var(--butter)]" : "bg-[var(--rose)]")} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm" dir="auto">
-                      {m.title || m.question.split("\n")[0]}
+                      <InlineMarkdown source={m.title || previewLine(m.question)} />
                     </span>
                     {m.title && (
                       <span className="block truncate text-xs text-fg-3" dir="auto">
-                        {m.question.split("\n")[0]}
+                        <InlineMarkdown source={previewLine(m.question)} />
                       </span>
                     )}
                   </span>

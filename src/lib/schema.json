@@ -506,7 +506,7 @@
         "name": "front",
         "kind": "long_text",
         "required": true,
-        "doc": "Prompt / front of card (Markdown; for cloze wrap blanks in {{...}})"
+        "doc": "Prompt / front of card (Markdown, math in $...$; for cloze wrap blanks in {{...}}, e.g. $x = $ {{$\\frac{1}{2}$}})"
       },
       {
         "name": "back",
@@ -518,7 +518,7 @@
         "name": "hint",
         "kind": "text",
         "required": false,
-        "doc": "Optional short hint shown before revealing"
+        "doc": "Optional short hint shown before revealing (one line; math in $...$)"
       },
       {
         "name": "explanation",
@@ -531,7 +531,7 @@
         "kind": "json",
         "required": false,
         "default": "[]",
-        "doc": "MCQ: option texts in order (A, B, C, D…)"
+        "doc": "MCQ: option texts in order (A, B, C, D…; one line each, math in $...$)"
       },
       {
         "name": "correct_choice",

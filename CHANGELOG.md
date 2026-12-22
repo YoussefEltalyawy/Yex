@@ -11,9 +11,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Added: subtasks, for the parts of a lecture such as explanation video, classwork and homework. Repeating tasks start the next one with the same parts unticked.
 - Changed: everything that opens now closes with matching motion: side panels, menus, dialogs, search, messages, expanding sections and task rows.
 - Changed: the task panel is a floating card with grouped settings and a "Focus on this" button; exam and goal panels use the same card.
+- Changed: fill-in-the-blank cards are answered inside numbered highlighter marks in the sentence, like the iPhone app. Enter moves to the next blank, corrections appear in place, and a blank's length no longer gives the answer away. Math blanks have symbol keys, a live preview, and accept any equal form ("1/2 sin 2θ" or "sin(2θ)/2").
 - Changed: one toggle design everywhere, including the on/off settings.
 - Changed: the introduction AI agents read explains subtasks and repeat days.
+- Fixed: math renders in choices, hints, key points, mistake titles, lists and search, and when there is a space before the closing `$`.
+- Fixed: blanks whose answer contains braces, such as `{{$\frac{1}{2}$}}`, work.
+- Fixed: grading with a number key no longer types that number into the next card.
 - Fixed: after an update that adds new fields, sync downloads everything once, so nothing an older version skipped stays missing.
+
+### iOS companion 1.6.2 (build 18)
+- Fixed: math renders in choices, hints, key points and mistake titles, and when there is a space before the closing `$`.
+- Fixed: blanks whose answer is a formula work, and accept any equal form of the answer.
 
 ### iOS companion 1.6.1 (build 17)
 - Fixed: subtasks and repeat days set on desktop before the iPhone app was updated now appear after the update.

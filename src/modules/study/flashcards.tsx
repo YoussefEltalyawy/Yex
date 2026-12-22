@@ -22,7 +22,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
     </div>
   );
 }
-import { Markdown } from "@/ui/Markdown";
+import { InlineMarkdown, Markdown } from "@/ui/Markdown";
 import { Dialog, Segmented, Select } from "@/ui/overlay";
 import { RichEditor } from "@/ui/RichEditor";
 import { clozeBlanks, clozePreviewMarkdown } from "./cloze";
@@ -113,7 +113,7 @@ export function FlashcardCard({ card, onEdit }: { card: Flashcard; onEdit: (c: F
 
       {(card.hint || card.explanation) && (
         <div className="mt-2.5 space-y-1 border-t border-stroke/70 pt-2 text-xs text-fg-3">
-          {card.hint && <div dir="auto">Hint: {card.hint}</div>}
+          {card.hint && <div dir="auto">Hint: <InlineMarkdown source={card.hint} /></div>}
           {card.explanation && <Markdown source={card.explanation} className="text-xs text-fg-3" />}
         </div>
       )}
@@ -326,7 +326,7 @@ export function FlashcardEditor({
               {detectedBlanks.length > 0 ? (
                 detectedBlanks.map((b, i) => (
                   <span key={`${b}-${i}`} className="rounded-md bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent">
-                    Blank {i + 1}: {b}
+                    Blank {i + 1}: <InlineMarkdown source={b} />
                   </span>
                 ))
               ) : (

@@ -544,7 +544,7 @@ struct ChoiceList: View {
                                 else if state(i) == "wrong" { Image(systemName: "xmark").font(.system(size: 10, weight: .heavy)).foregroundStyle(.white) }
                                 else { Text(letter(i)).font(.caption.weight(.bold)).foregroundStyle(theme.ink.opacity(0.7)) }
                             }.frame(width: 24, height: 24)
-                            RowText(value: choices[i]).font(large ? .body : .subheadline).foregroundStyle(state(i) == "dim" ? theme.muted : theme.ink)
+                            InlineRow(value: choices[i]).font(large ? .body : .subheadline).foregroundStyle(state(i) == "dim" ? theme.muted : theme.ink)
                             if revealed && i == mine { Text(i == correct ? "You · correct" : "Your pick").font(.caption2.weight(.medium)).foregroundStyle(theme.muted) }
                         }
                         .padding(.horizontal, 12).padding(.vertical, large ? 12 : 9)
@@ -602,7 +602,7 @@ struct KeyPoints: View {
                         if onToggle != nil {
                             Image(systemName: checked?[i] == true ? "checkmark.square.fill" : "square").foregroundStyle(checked?[i] == true ? theme.accent : theme.muted)
                         } else { Circle().fill(theme.accent).frame(width: 5, height: 5).offset(y: -3) }
-                        RowText(value: points[i]).font(.subheadline)
+                        InlineRow(value: points[i]).font(.subheadline)
                     }.textDirection(points[i]).contentShape(Rectangle())
                 }.buttonStyle(.plain).disabled(onToggle == nil)
             }
@@ -655,7 +655,7 @@ struct MistakeCard: View {
                     .accessibilityLabel("Mistake options")
                 }
                 if !context.isEmpty { Text(context).font(.caption).foregroundStyle(theme.muted).lineLimit(1) }
-                if !m["title"].isEmpty { RowText(value: m["title"]).font(.body.weight(.semibold)) }
+                if !m["title"].isEmpty { InlineRow(value: m["title"]).font(.body.weight(.semibold)) }
                 if !m["question"].isEmpty { MarkdownView(text: m["question"]) }
                 if isMcq && !choices.isEmpty {
                     ChoiceList(choices: choices, correct: correct, mine: m.data["my_choice"]?.int, revealed: open)

@@ -12,6 +12,7 @@ import { Icon, Kbd } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
 import { usePresence } from "@/ui/Motion";
 import { POP_OUT_MS } from "@/ui/overlay";
+import { InlineMarkdown, previewLine } from "@/ui/Markdown";
 
 function useEntitySearch(q: string) {
   return useQuery({
@@ -45,7 +46,7 @@ function useEntitySearch(q: string) {
         ...exams.map((e) => ({ id: e.id, label: e.title, icon: CalendarBlankIcon, hint: relativeDay(e.date), group: "Exams", run: () => navigate("exams", { exam: e.id }) })),
         ...mistakes.map((m) => ({
           id: m.id,
-          label: m.title || m.question.slice(0, 80),
+          label: m.title || previewLine(m.question),
           icon: WarningCircleIcon,
           group: "Mistakes",
           run: () => (m.lesson_id ? navigate("lesson", { id: m.lesson_id, tab: "mistakes", focus: m.id }) : navigate("review")),
@@ -130,7 +131,7 @@ export function CommandPalette() {
                 >
                   <span className="grid w-5 place-items-center text-fg-3">{c.lead ? c.lead : c.icon ? <Icon icon={c.icon} size={16} /> : null}</span>
                   <span className="flex-1 truncate" dir="auto">
-                    {c.label}
+                    {c.group === "Mistakes" ? <InlineMarkdown source={c.label} /> : c.label}
                   </span>
                   {c.hint && <span className="text-xs text-fg-4">{c.hint}</span>}
                 </button>

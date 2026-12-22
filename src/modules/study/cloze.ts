@@ -1,8 +1,11 @@
+import { isMathAnswer, scoreMathAnswer } from "./mathAnswer";
+
 export type ClozePart =
   | { kind: "text"; value: string }
   | { kind: "blank"; answer: string; index: number };
 
-const CLOZE_RE = /\{\{([^}]+)\}\}/g;
+// Braces may nest inside an answer, as in {{$\frac{1}{2}$}}.
+const CLOZE_RE = /\{\{((?:[^{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})+)\}\}/g;
 
 /** Split a cloze prompt into literal text segments and {{blank}} targets. */
 export function parseCloze(src: string | null | undefined): ClozePart[] {
@@ -31,6 +34,26 @@ export function clozeBlanks(src: string | null | undefined): string[] {
   return parseCloze(src)
     .filter((p): p is { kind: "blank"; answer: string; index: number } => p.kind === "blank")
     .map((p) => p.answer);
+}
+
+/**
+ * Replace each blank, keeping the Markdown around it valid: a blank inside a formula ("$x = {{2}}$")
+ * closes the formula first and reopens it after, and its answer is handed over as math.
+ */
+export function fillCloze(src: string | null | undefined, fill: (answer: string, index: number) => string): string {
+  let out = "";
+  let inMath = false;
+  for (const p of parseCloze(src)) {
+    if (p.kind === "text") {
+      const dollars = p.value.replace(/\\\$/g, "").match(/\$/g)?.length ?? 0;
+      let text = p.value;
+      if (inMath) text = /^\s*\$/.test(text) ? text.replace(/^\s*\$/, "") : `$${text.trimStart()}`;
+      if (dollars % 2) inMath = !inMath;
+      if (inMath) text = /\$\s*$/.test(text) ? text.replace(/\$\s*$/, "") : `${text.trimEnd()}$ `;
+      out += text;
+    } else out += fill(inMath && !p.answer.includes("$") ? `$${p.answer}$` : p.answer, p.index);
+  }
+  return out;
 }
 
 /* ---------------- Forgiving answer scoring ---------------- */
@@ -122,6 +145,7 @@ function coverage(typed: string[], expected: string[]): number {
  * "جعل" for "جَعَلَ، اتَّخَذَ" scores 0.5.
  */
 export function scoreClozeAnswer(typed: string, expected: string): number {
+  if (isMathAnswer(expected)) return scoreMathAnswer(typed, expected);
   const t = normalizeAnswer(typed);
   const e = normalizeAnswer(expected);
   if (!t || !e) return 0;
@@ -148,5 +172,5 @@ export function matchClozeAnswer(typed: string, expected: string): boolean {
 
 /** Convert {{blank}} tokens into highlighted markdown for card-list previews. */
 export function clozePreviewMarkdown(src: string | null | undefined): string {
-  return (src ?? "").replace(CLOZE_RE, (_m, ans: string) => `==${ans.trim()}==`);
+  return fillCloze(src, (answer) => `==${answer}==`);
 }

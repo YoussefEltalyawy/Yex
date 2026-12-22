@@ -200,7 +200,7 @@ struct ReviewSession: View {
                         .padding(.horizontal, 12).padding(.vertical, 10)
                         .background(clozeChecked ? theme.tint(tint).opacity(0.12) : theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         if clozeChecked && !ok {
-                            Text("Answer: \(blanks[i])" + (score > 0 ? " · \(Int((score * 100).rounded()))%" : "")).font(.caption.weight(.semibold)).foregroundStyle(theme.tintInk("mint"))
+                            Text("Answer: \(MDInline.text(blanks[i], theme: theme))\(score > 0 ? " · \(Int((score * 100).rounded()))%" : "")").font(.caption.weight(.semibold)).foregroundStyle(theme.tintInk("mint"))
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 34).textDirection(blanks[i])
                         }
                     }
@@ -254,7 +254,7 @@ struct ReviewSession: View {
         }
         if !c["hint"].isEmpty {
             if hintShown || revealed {
-                AnswerBox(label: "Hint", tint: "butter") { RowText(value: c["hint"]) }
+                AnswerBox(label: "Hint", tint: "butter") { InlineRow(value: c["hint"]) }
             } else {
                 Button("Show hint", systemImage: "lightbulb") { withAnimation(.snappy) { hintShown = true } }.font(.subheadline).yexButton()
             }
@@ -269,7 +269,7 @@ struct ReviewSession: View {
         let isMcq = m["format"] != "essay"
         let choices = m.data.values("choices").map { $0.string ?? "" }
         let points = m.data.values("key_points").compactMap(\.string)
-        if !m["title"].isEmpty { RowText(value: m["title"]).font(.yexSerif(.title3, weight: .semibold)) }
+        if !m["title"].isEmpty { InlineRow(value: m["title"]).font(.yexSerif(.title3, weight: .semibold)) }
         if !m["question"].isEmpty { MarkdownView(text: m["question"]).font(.body) }
         if isMcq && !choices.isEmpty {
             ChoiceList(choices: choices, correct: m.data["correct_choice"]?.int, mine: picked, revealed: revealed, large: true,

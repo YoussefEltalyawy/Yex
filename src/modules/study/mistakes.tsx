@@ -7,7 +7,7 @@ import type { Id, Mistake, MistakeFormat, MistakeKind } from "@/lib/types";
 import { cn, MISTAKE_KINDS } from "@/lib/utils";
 import { Button, Icon, IconButton, Input } from "@/ui/core";
 import { Collapse } from "@/ui/Motion";
-import { Markdown } from "@/ui/Markdown";
+import { InlineMarkdown, Markdown } from "@/ui/Markdown";
 import { Dialog, Menu, Segmented, Select, usePopover } from "@/ui/overlay";
 import { RichEditor, type RichEditorHandle } from "@/ui/RichEditor";
 import { LessonPicker } from "./LessonPicker";
@@ -96,7 +96,7 @@ export function ChoiceList({
               {st === "correct" ? <Icon icon={CheckIcon} size={13} strokeWidth={2.6} /> : st === "wrong" ? <Icon icon={XIcon} size={12} strokeWidth={2.6} /> : letter(i)}
             </span>
             <span className={cn("min-w-0 flex-1", st === "dim" && "text-fg-3", st === "wrong" && "text-fg-2")} dir="auto">
-              {c}
+              <InlineMarkdown source={c} />
             </span>
             {revealed && i === mine && <span className="shrink-0 text-xs font-medium text-fg-3">{i === correct ? "You · correct" : "Your pick"}</span>}
           </button>
@@ -136,7 +136,7 @@ export function KeyPoints({ points, checked, onToggle }: { points: string[]; che
               <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-accent" />
             )}
             <span dir="auto" className={cn(checked?.[i] && "text-fg-2")}>
-              {p}
+              <InlineMarkdown source={p} />
             </span>
           </button>
         </li>
@@ -202,7 +202,7 @@ export function MistakeCard({ m, context, highlight }: { m: Mistake; context?: s
       <div className="px-5 pb-4 pt-3">
         {m.title && (
           <div className="mb-1 text-md font-semibold" dir="auto">
-            {m.title}
+            <InlineMarkdown source={m.title} />
           </div>
         )}
         <Markdown source={m.question} className="text-fg" />

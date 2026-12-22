@@ -255,11 +255,11 @@ pub static ENTITIES: &[Entity] = &[
             text("format", "Card format: basic = front/back, cloze = fill-in-the-blank using {{...}}, mcq = multiple choice, tf = true/false")
                 .opts(&["basic", "cloze", "mcq", "tf"])
                 .def("\"basic\""),
-            long("front", "Prompt / front of card (Markdown; for cloze wrap blanks in {{...}})").req(),
+            long("front", "Prompt / front of card (Markdown, math in $...$; for cloze wrap blanks in {{...}}, e.g. $x = $ {{$\\frac{1}{2}$}})").req(),
             long("back", "Answer / back of card (Markdown, used by basic; optional note for other formats)"),
-            text("hint", "Optional short hint shown before revealing"),
+            text("hint", "Optional short hint shown before revealing (one line; math in $...$)"),
             long("explanation", "Why / extra context shown after answering (Markdown)"),
-            json("choices", "MCQ: option texts in order (A, B, C, D…)").def("[]"),
+            json("choices", "MCQ: option texts in order (A, B, C, D…; one line each, math in $...$)").def("[]"),
             int("correct_choice", "MCQ: 0-based index of the correct option"),
             boolean("correct_bool", "True/False: whether the statement is true").def("true"),
             reference("lesson_id", "lesson", "Optional lesson this card belongs to").cascade(),

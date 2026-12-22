@@ -302,6 +302,15 @@ struct RowText: View {
     var value: String
     var body: some View { Text(value).frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading).textDirection(value) }
 }
+/// Short study text that may hold math or bold: choices, hints, key points, mistake titles.
+struct InlineRow: View {
+    @Environment(\.theme) private var theme
+    var value: String
+    var body: some View {
+        MDInline.text(value, theme: theme).textRenderer(HighlighterRenderer())
+            .frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading).textDirection(value)
+    }
+}
 struct Sheet<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
     var title: String

@@ -3,7 +3,8 @@ import SwiftUI
 /// Cloze helpers, mirroring src/modules/study/cloze.ts.
 enum Cloze {
     enum Part: Equatable { case text(String), blank(answer: String, index: Int) }
-    private static let re = /\{\{([^}]+)\}\}/
+    /// Braces may nest inside an answer, as in {{$\frac{1}{2}$}}.
+    private static let re = #/\{\{((?:[^{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})+)\}\}/#
 
     static func parse(_ src: String) -> [Part] {
         var parts: [Part] = []
@@ -93,6 +94,7 @@ enum Cloze {
     /// 0...1 score for a typed blank, forgiving about diacritics, separators, item order and small typos;
     /// half an answer earns half the marks. Port of desktop `scoreClozeAnswer`.
     static func score(_ typed: String, _ expected: String) -> Double {
+        if MathAnswer.isMath(expected) { return MathAnswer.score(typed, expected) }
         let t = normalize(typed), e = normalize(expected)
         guard !t.isEmpty, !e.isEmpty else { return 0 }
         if t == e || close(t, e) { return 1 }
@@ -106,12 +108,244 @@ enum Cloze {
         }
         return (best * 100).rounded() / 100
     }
+    /// Replaces each blank; one inside a formula ("$x = {{2}}$") closes the formula first and reopens it after (desktop `fillCloze`).
+    static func fill(_ src: String, _ replace: (String, Int) -> String) -> String {
+        var out = ""
+        var inMath = false
+        for part in parse(src) {
+            switch part {
+            case .text(let value):
+                let dollars = value.replacingOccurrences(of: "\\$", with: "").filter { $0 == "$" }.count
+                var text = value
+                if inMath {
+                    let trimmed = text.drop { $0.isWhitespace }
+                    text = trimmed.first == "$" ? String(trimmed.dropFirst()) : "$" + String(trimmed)
+                }
+                if dollars % 2 == 1 { inMath.toggle() }
+                if inMath {
+                    while text.last?.isWhitespace == true { text.removeLast() }
+                    if text.last == "$" { text.removeLast() } else { text += "$ " }
+                }
+                out += text
+            case .blank(let answer, let index):
+                out += replace(inMath && !answer.contains("$") ? "$\(answer)$" : answer, index)
+            }
+        }
+        return out
+    }
     /// `{{answer}}` → `==answer==` for card previews and revealed answers.
-    static func previewMarkdown(_ src: String) -> String { src.replacing(re) { "==\($0.1.trimmingCharacters(in: .whitespaces))==" } }
+    static func previewMarkdown(_ src: String) -> String { fill(src) { answer, _ in "==\(answer)==" } }
     /// `{{answer}}` → a numbered gap for the question side.
     static func promptMarkdown(_ src: String) -> String {
-        var n = 0
-        return src.replacing(re) { _ in n += 1; return "<mark data-tint=\"lilac\">\u{2003}\(n)\u{2003}</mark>" }
+        fill(src) { _, i in "<mark data-tint=\"lilac\">\u{2003}\(i + 1)\u{2003}</mark>" }
+    }
+}
+
+/// Typed math answers, compared by value instead of spelling ("1/2 sin 2θ" = \frac{1}{2}\sin 2\theta). Port of src/modules/study/mathAnswer.ts.
+enum MathAnswer {
+    typealias Fn = (Int) -> Double
+    private static let funcs: [String: (Double) -> Double] = [
+        "sin": { sin($0) }, "cos": { cos($0) }, "tan": { tan($0) }, "sec": { 1 / cos($0) }, "csc": { 1 / sin($0) }, "cosec": { 1 / sin($0) }, "cot": { 1 / tan($0) },
+        "arcsin": { asin($0) }, "arccos": { acos($0) }, "arctan": { atan($0) }, "ln": { log($0) }, "log": { log10($0) }, "exp": { exp($0) }, "sqrt": { sqrt($0) },
+    ]
+    private static let inverse: [String: (Double) -> Double] = ["sin": { asin($0) }, "cos": { acos($0) }, "tan": { atan($0) }]
+    private static let greek: [Character: String] = ["θ": "theta", "α": "alpha", "β": "beta", "γ": "gamma", "δ": "delta", "λ": "lambda", "μ": "mu", "π": "pi",
+                                                     "ρ": "rho", "σ": "sigma", "φ": "phi", "ϕ": "phi", "ω": "omega", "ε": "epsilon", "τ": "tau"]
+    private static let names: [String] = (Array(funcs.keys) + Array(Set(greek.values))).sorted { ($0.count, $0) > ($1.count, $1) }
+
+    static func isMath(_ s: String) -> Bool { s.contains("$") || s.range(of: #"\\[a-zA-Z]"#, options: .regularExpression) != nil }
+
+    /// LaTeX or typed text as one plain line.
+    static func plain(_ src: String) -> String {
+        func sub(_ s: String, _ pattern: String, _ template: String) -> String { s.replacingOccurrences(of: pattern, with: template, options: .regularExpression) }
+        let supers = Array("⁰¹²³⁴⁵⁶⁷⁸⁹")
+        var s = ""
+        var raised = false
+        for ch in src where ch != "$" {
+            let up: String? = ch == "⁻" ? "-" : supers.firstIndex(of: ch).map { String($0) }
+            if up != nil && !raised { s += "^(" }
+            if up == nil && raised { s += ")" }
+            raised = up != nil
+            if let up { s += up }
+            else if let g = greek[ch] { s += " \(g) " }
+            else if let u = ch.unicodeScalars.first?.value, (0x0660...0x0669).contains(u) { s += String(u - 0x0660) }
+            else { s.append(ch) }
+        }
+        if raised { s += ")" }
+        s = s.replacingOccurrences(of: "٫", with: ".").replacingOccurrences(of: "÷", with: "/").replacingOccurrences(of: "√", with: "sqrt")
+        s = sub(s, #"\\(?:left|right|[bB]igg?[lr]?|displaystyle|limits)(?![a-zA-Z])\.?"#, " ")
+        s = sub(s, #"\\(?:quad|qquad)(?![a-zA-Z])|\\[,;:! ]"#, " ")
+        s = sub(s, #"\\(?:cdot|times)(?![a-zA-Z])|[×·⋅∙]"#, "*")
+        s = sub(s, "[−–]", "-")
+        s = sub(s, #"\\[lr]?vert(?![a-zA-Z])"#, "|")
+        s = sub(s, #"\\var(?=epsilon|phi|theta)"#, " ")
+        s = sub(s, #"\^\s*(?:\{\s*\\circ\s*\}|\\circ(?![a-zA-Z]))"#, "°")
+        s = sub(s, #"\\[dtc]?frac\s*(\d)\s*(\d)"#, "(($1)/($2))")
+        var before = ""
+        while before != s {
+            before = s
+            s = sub(s, #"\\[dtc]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}"#, "(($1)/($2))")
+            s = sub(s, #"\\sqrt\s*\{([^{}]*)\}"#, "sqrt($1)")
+            s = sub(s, #"\\(?:text|mathrm|operatorname|mathbf|ce)\s*\{([^{}]*)\}"#, " $1 ")
+            s = sub(s, #"([\^_])\s*\{([^{}]*)\}"#, "$1($2)")
+        }
+        s = sub(s, #"[\\{}]"#, "")
+        return sub(s, #"\s+"#, " ").trimmingCharacters(in: .whitespaces).lowercased()
+    }
+
+    /// A fixed pseudo-random value per variable; odd points are negative so |x| and x differ.
+    private static func sample(_ name: String, _ k: Int) -> Double {
+        var h = 7
+        for u in name.unicodeScalars { h = (h * 31 + Int(u.value)) % 9973 }
+        let r = abs(sin(Double(h) * 12.9898 + Double(k / 2) * 78.233) * 43758.5453).truncatingRemainder(dividingBy: 1)
+        return (0.3 + r) * (k % 2 == 1 ? -1 : 1)
+    }
+
+    private static func tokens(_ src: String) -> [String]? {
+        var out: [String] = []
+        var rest = plain(src)[...]
+        while let c = rest.first {
+            if c.isWhitespace { rest = rest.dropFirst(); continue }
+            if let m = rest.prefixMatch(of: #/[0-9]+(?:\.[0-9]+)?|\.[0-9]+/#) { out.append(String(m.0)); rest = rest[m.range.upperBound...]; continue }
+            if "-+*/^_()|°".contains(c) { out.append(String(c)); rest = rest.dropFirst(); continue }
+            if let n = names.first(where: { rest.hasPrefix($0) }) { out.append(n); rest = rest.dropFirst(n.count); continue }
+            guard c.isASCII, c.isLetter else { return nil }
+            out.append(String(c)); rest = rest.dropFirst()
+        }
+        return out
+    }
+
+    private struct NotMath: Error {}
+    private struct Parser {
+        var tokens: [String]
+        var i = 0
+        var inAbs = false
+        var peek: String? { i < tokens.count ? tokens[i] : nil }
+        func isFunc(_ t: String?) -> Bool { t.map { MathAnswer.funcs[$0] != nil } ?? false }
+        func startsFactor(_ t: String?) -> Bool {
+            guard let t, let c = t.first else { return false }
+            return c.isLetter || c.isNumber || c == "." || c == "(" || c == "°" || (c == "|" && !inAbs)
+        }
+        mutating func take(_ t: String) -> Bool { if peek == t { i += 1; return true }; return false }
+
+        mutating func expr() throws -> Fn {
+            var negative = false
+            if take("-") { negative = true } else { _ = take("+") }
+            let first = try term()
+            var a: Fn = first
+            if negative { a = { -first($0) } }
+            while peek == "+" || peek == "-" {
+                let plus = peek == "+"
+                i += 1
+                let l = a, r = try term()
+                if plus { a = { l($0) + r($0) } } else { a = { l($0) - r($0) } }
+            }
+            return a
+        }
+        mutating func term() throws -> Fn {
+            var a = try factor()
+            while true {
+                let divide = peek == "/"
+                if divide || peek == "*" { i += 1 } else if !startsFactor(peek) { return a }
+                let l = a, r = try factor()
+                if divide { a = { l($0) / r($0) } } else { a = { l($0) * r($0) } }
+            }
+        }
+        mutating func factor() throws -> Fn {
+            let base = try atom()
+            let p = try exponent()
+            return power(base, p)
+        }
+        func power(_ base: @escaping Fn, _ p: Fn?) -> Fn {
+            guard let p else { return base }
+            return { pow(base($0), p($0)) }
+        }
+        mutating func exponent() throws -> Fn? {
+            guard take("^") else { return nil }
+            let negative = take("-")
+            let p = try atom()
+            if negative { return { -p($0) } }
+            return p
+        }
+        mutating func group(_ close: String) throws -> Fn {
+            let outer = inAbs
+            inAbs = close == "|"
+            i += 1
+            let e = try expr()
+            guard take(close) else { throw NotMath() }
+            inAbs = outer
+            return e
+        }
+        mutating func atom() throws -> Fn {
+            guard let t = peek, let c = t.first else { throw NotMath() }
+            if t == "(" { return try group(")") }
+            if t == "|" && !inAbs { let e = try group("|"); return { abs(e($0)) } }
+            if isFunc(t) { return try function() }
+            i += 1
+            if let n = Double(t) { return { _ in n } }
+            if t == "°" { return { _ in Double.pi / 180 } }
+            guard c.isLetter else { throw NotMath() }
+            var name = t
+            if take("_") {
+                let paren = take("(")
+                guard let sub = peek else { throw NotMath() }
+                i += 1
+                if paren, !take(")") { throw NotMath() }
+                name += "_" + sub
+            }
+            if name == "pi" { return { _ in Double.pi } }
+            if name == "e" { return { _ in M_E } }
+            let variable = name
+            return { MathAnswer.sample(variable, $0) }
+        }
+        mutating func function() throws -> Fn {
+            guard let name = peek, let plain = MathAnswer.funcs[name] else { throw NotMath() }
+            i += 1
+            let p = try exponent()
+            var arg: Fn
+            if peek == "(" || peek == "|" || isFunc(peek) { arg = try atom() }
+            else {
+                guard startsFactor(peek) else { throw NotMath() }
+                arg = try factor()
+                while name != "sqrt", startsFactor(peek), !isFunc(peek), peek != "(", peek != "|" {
+                    let a = arg, b = try factor()
+                    arg = { a($0) * b($0) }
+                }
+            }
+            let x = arg
+            if let p, p(0) == -1, let inv = MathAnswer.inverse[name] { return { inv(x($0)) } }
+            guard let p else { return { plain(x($0)) } }
+            return { pow(plain(x($0)), p($0)) }
+        }
+    }
+
+    private static func parse(_ src: String) -> Fn? {
+        guard let t = tokens(src), !t.isEmpty else { return nil }
+        var p = Parser(tokens: t)
+        guard let e = try? p.expr(), p.i == t.count else { return nil }
+        return e
+    }
+
+    private static func same(_ a: Fn, _ b: Fn, positive: Bool = false) -> Bool {
+        var hits = 0
+        for k in 0..<12 where !positive || k % 2 == 0 {
+            let x = a(k), y = b(k)
+            if !x.isFinite && !y.isFinite { continue }
+            guard abs(x - y) <= 1e-7 * max(1, abs(x), abs(y)) else { return false }
+            hits += 1
+        }
+        return hits >= 3
+    }
+
+    /// 1 when equal in value; 0.5 when only the "+ c" or the absolute-value bars are missing.
+    static func score(_ typed: String, _ expected: String) -> Double {
+        guard !typed.trimmingCharacters(in: .whitespaces).isEmpty else { return 0 }
+        func flat(_ s: String) -> String { plain(s).filter { !$0.isWhitespace && $0 != "(" && $0 != ")" } }
+        guard let t = parse(typed), let e = parse(expected) else { return flat(typed) == flat(expected) ? 1 : 0 }
+        if same(t, e) { return 1 }
+        if same(t, e, positive: true) { return 0.5 }
+        if flat(expected).hasSuffix("+c"), let withC = parse(typed + " + c"), same(withC, e, positive: true) { return 0.5 }
+        return 0
     }
 }
 
@@ -168,7 +402,7 @@ struct FlashcardCard: View {
             }
             if !c["hint"].isEmpty || !c["explanation"].isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    if !c["hint"].isEmpty { RowText(value: "Hint: \(c["hint"])") }
+                    if !c["hint"].isEmpty { InlineRow(value: "Hint: \(c["hint"])") }
                     if !c["explanation"].isEmpty { MarkdownView(text: c["explanation"], compact: true) }
                 }
                 .font(.caption).foregroundStyle(theme.muted)
@@ -230,7 +464,7 @@ struct FlashcardSheet: View {
                     } else {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 6) {
-                                ForEach(Array(blanks.enumerated()), id: \.offset) { i, b in Badge(title: "Blank \(i + 1): \(b)", color: "lilac") }
+                                ForEach(Array(blanks.enumerated()), id: \.offset) { i, b in Badge(title: "Blank \(i + 1): \(MDInline.plain(b))", color: "lilac") }
                             }
                         }
                     }

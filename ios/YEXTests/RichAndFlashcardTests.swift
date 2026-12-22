@@ -326,6 +326,25 @@ final class FlashcardTests: XCTestCase {
         XCTAssertFalse(Cloze.promptMarkdown("is {{Fe}}.").contains("Fe}"))
     }
 
+    func testClozeMathAnswers() {
+        let half = #"$\frac{1}{2}\sin 2\theta$"#
+        XCTAssertEqual(Cloze.blanks(#"$\sin\theta\cos\theta = $ {{$\frac{1}{2}\sin 2\theta$}}"#), [half])
+        XCTAssertEqual(Cloze.previewMarkdown("Then $x = {{2}}$ cm"), "Then $x =$ ==$2$== cm")
+        // Same cases as desktop mathAnswer.test.ts.
+        let right = [("1/2 sin 2θ", half), ("0.5sin(2theta)", half), ("(sin 2θ)/2", half), ("csc²θ", #"$\csc^2\theta$"#), ("1/cosθ", #"$\frac{1}{\cos\theta}$"#),
+                     ("c + tan x", #"$\tan x + c$"#), ("-cos(ax)/a + c", #"$-\frac{1}{a}\cos(ax) + c$"#), ("ln|sin x| + C", #"$\ln|\sin x| + c$"#),
+                     ("1/a ln|sec ax + tan ax| + c", #"$\frac{1}{a}\ln|\sec(ax) + \tan(ax)| + c$"#), ("√3/2", #"$\frac{\sqrt{3}}{2}$"#), ("H2O", #"$\ce{H2O}$"#)]
+        for (typed, expected) in right { XCTAssertEqual(Cloze.score(typed, expected), 1, typed) }
+        XCTAssertEqual(Cloze.score("1/2 cos 2θ", half), 0)
+        XCTAssertEqual(Cloze.score("1/a cos(ax) + c", #"$-\frac{1}{a}\cos(ax) + c$"#), 0)
+        XCTAssertEqual(Cloze.score("tan x", #"$\tan x + c$"#), 0.5)
+        XCTAssertEqual(Cloze.score("ln(sin x) + c", #"$\ln|\sin x| + c$"#), 0.5)
+        XCTAssertEqual(Cloze.score("((", half), 0)
+        XCTAssertEqual(MDInline.plain(#"$\alpha = $ x"#), "α = x", "a space before the closing dollar still renders")
+        XCTAssertEqual(MDInline.plain(#"so $$\beta$$ here"#), "so β here")
+        XCTAssertEqual(MDInline.plain("costs $5 and $6"), "costs $5 and $6")
+    }
+
     func testQueueScopesAndTallies() throws {
         let db = try makeDB()
         let (s, _, l) = try lesson(db)

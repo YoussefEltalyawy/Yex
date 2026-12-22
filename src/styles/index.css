@@ -604,6 +604,67 @@ button {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
 
+/* ---------- Fill-in-the-blank: write inside a highlighter mark, in the sentence (same look as iOS) ---------- */
+.cloze .prose-yex { line-height: 2.15; }
+.cloze-gap,
+.cloze-done { position: relative; margin-inline: 0.1em; max-width: 100%; vertical-align: baseline; }
+.cloze-gap { display: inline-grid; line-height: 1.5; }
+.cloze-gap > * { grid-area: 1 / 1; min-width: 4.5em; max-width: 100%; padding: 0 0.4em; font: inherit; font-weight: 550; text-align: center; }
+.cloze-size { visibility: hidden; white-space: pre; overflow: hidden; }
+.cloze-gap input { width: 0; min-width: 100%; background: none; border: 0; outline: none; color: var(--color-fg); caret-color: var(--accent); cursor: text; }
+.cloze-gap input::placeholder { color: var(--lilac-ink); opacity: 0.8; transition: opacity 160ms var(--ease-out); }
+.cloze-gap input:focus::placeholder { opacity: 0; }
+.cloze-gap > * { position: relative; }
+/* The marker sweeps in with the card, and its ink deepens where you are writing. */
+.cloze .cloze-gap.cloze-gap::before {
+  --mark: var(--lilac);
+  --mark-k: 0.6;
+  content: "";
+  position: absolute;
+  inset: 4% 0 8%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0.6;
+  pointer-events: none;
+  transition: opacity 200ms var(--ease-out);
+  animation: cloze-strike 320ms 120ms var(--ease-out) both;
+}
+.cloze .cloze-gap:hover::before { opacity: 0.8; }
+.cloze .cloze-gap:focus-within::before { opacity: 1; }
+.cloze-gap:dir(rtl)::before { animation-name: cloze-sweep-rtl; }
+@keyframes cloze-sweep-rtl { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+
+.cloze-done {
+  display: inline-block;
+  overflow: clip;
+  line-height: 1.75;
+  text-align: center;
+  animation: fade-in 220ms var(--ease-out) both;
+}
+.cloze .cloze-done .cloze-answer {
+  --mark-k: 0.42;
+  display: inline-block;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.05em 0.5em;
+  font-weight: 600;
+}
+.cloze .cloze-answer.tint-mint { --mark: var(--mint); }
+.cloze .cloze-answer.tint-butter { --mark: var(--butter); --mark-k: 1; }
+.cloze-typed { position: relative; display: inline-block; max-width: 100%; padding: 0.05em 0.3em; margin-inline-end: 0.3em; font-weight: 450; color: var(--tint-fg); }
+/* A pen stroke at a slant, so it never hides a minus sign. */
+.cloze-struck::after {
+  content: "";
+  position: absolute;
+  inset: 22% 0;
+  background: linear-gradient(to top right, transparent calc(50% - 1px), currentColor calc(50% - 0.6px) calc(50% + 0.6px), transparent calc(50% + 1px));
+  animation: cloze-strike 260ms 120ms var(--ease-out) both;
+}
+.cloze-typed + .cloze-answer { animation: rise-in 260ms 200ms var(--ease-out) both; }
+.cloze-tick { display: inline-block; color: var(--tint-fg); vertical-align: -0.08em; margin-inline-start: 0.35em; animation: check-pop 320ms 80ms var(--ease-spring) both; }
+@keyframes cloze-strike { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
 /* ---------- Rich text (editor + rendered markdown) ---------- */
 .prose-yex {
   font-size: var(--text-md);
@@ -642,6 +703,8 @@ button {
 .prose-yex img { max-width: 100%; border-radius: 10px; box-shadow: 0 0 0 1px rgb(var(--fg-rgb) / 0.08); }
 .prose-yex img.ProseMirror-selectednode { outline: 2px solid var(--accent); }
 .prose-yex mark,
+.cloze .cloze-gap::before,
+.cloze .cloze-answer,
 /* Real-highlighter marks: uneven chisel-tip ends, ink that pools at the start/end of the stroke, each wrapped line gets its own ends. */
 .prose-yex .yex-mark {
   --mark: var(--butter);
@@ -722,6 +785,7 @@ button {
 .prose-yex .yex-math-block .katex-display { margin: 0.2em 0; }
 .prose-yex .yex-math-block .katex { font-size: 1.24em; }
 .prose-yex .yex-inline-math .katex { font-size: 1.2em; }
+.prose-inline .katex { font-size: 1.12em; }
 .tint-bg .prose-yex .yex-math-block { background: transparent; padding-block: 0.2rem; }
 
 .prose-yex ul[data-type="taskList"] { list-style: none; padding-inline-start: 0.1em; }
