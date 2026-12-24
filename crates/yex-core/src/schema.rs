@@ -256,6 +256,7 @@ pub static ENTITIES: &[Entity] = &[
                 .opts(&["basic", "cloze", "mcq", "tf"])
                 .def("\"basic\""),
             long("front", "Prompt / front of card (Markdown, math in $...$; for cloze wrap blanks in {{...}}, e.g. $x = $ {{$\\frac{1}{2}$}})").req(),
+            boolean("any_order", "Cloze with 2+ blanks: true = the blanks are one unordered list, so each answer counts in whichever blank it is typed (each once). Keep false when a blank's place matters: steps in order, or words around the blank that point to one answer").def("false"),
             long("back", "Answer / back of card (Markdown, used by basic; optional note for other formats)"),
             text("hint", "Optional short hint shown before revealing (one line; math in $...$)"),
             long("explanation", "Why / extra context shown after answering (Markdown)"),

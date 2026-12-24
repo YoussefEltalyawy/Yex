@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Desktop
+- Added: "Any order" on fill-in-the-blank cards, for lists. An answer counts in whichever blank it is typed, each one once. Agents can set `any_order`.
 - Added: tasks repeat on any days you pick, such as every Tuesday and Saturday, and numbering counts up on each one. Quick add understands "every tue and sat". Agents can set `repeat_days`.
 - Added: subtasks, for the parts of a lecture such as explanation video, classwork and homework. Repeating tasks start the next one with the same parts unticked.
 - Changed: everything that opens now closes with matching motion: side panels, menus, dialogs, search, messages, expanding sections and task rows.
@@ -16,8 +17,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changed: the introduction AI agents read explains subtasks and repeat days.
 - Fixed: math renders in choices, hints, key points, mistake titles, lists and search, and when there is a space before the closing `$`.
 - Fixed: blanks whose answer contains braces, such as `{{$\frac{1}{2}$}}`, work.
+- Fixed: typed answers no longer lose marks for a missing "the" or "is", equations match either way round ("XL = XC"), and joined formulas ("X_L = X_C, thus Z = R") earn marks part by part.
+- Fixed: review sessions no longer stay in the original order after one stray click. Shuffle is on again, and its button now says "Shuffled" or "In order".
 - Fixed: grading with a number key no longer types that number into the next card.
 - Fixed: after an update that adds new fields, sync downloads everything once, so nothing an older version skipped stays missing.
+
+### iOS companion 1.6.3 (build 19)
+- Added: "Any order" on fill-in-the-blank cards, synced with desktop.
+- Fixed: typed answers no longer lose marks for a missing "the" or "is", and equations match either way round.
 
 ### iOS companion 1.6.2 (build 18)
 - Fixed: math renders in choices, hints, key points and mistake titles, and when there is a space before the closing `$`.

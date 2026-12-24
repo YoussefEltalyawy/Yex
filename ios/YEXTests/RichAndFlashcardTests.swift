@@ -326,6 +326,36 @@ final class FlashcardTests: XCTestCase {
         XCTAssertFalse(Cloze.promptMarkdown("is {{Fe}}.").contains("Fe}"))
     }
 
+    func testClozePhrasesAndEquations() {
+        // Same cases as desktop cloze.test.ts.
+        let both = "$X_L = X_C$, thus $Z = R$"
+        let cases: [(String, String, Double)] = [
+            ("impedance is minimum", "the impedance is minimum", 1), ("phase angle zero", "the phase angle is zero", 1),
+            ("impedance is minimum", "the current is maximum", 0), ("Vrms", "$V_{rms}$", 1), ("1/2x", #"$\frac{1}{2x}$"#, 0),
+            ("XL = XC", "$X_L = X_C$", 1), ("XC=XL", "$X_L = X_C$", 1), ("XL = R", "$X_L = X_C$", 0),
+            ("XL = XC, thus Z = R", both, 1), ("Z=R and XC = XL", both, 1), ("XL = XC", both, 0.5), ("y = 2x", "$y = x + x$", 1),
+            ("impedance Z is minimum", "the impedance $Z$ is minimum", 1), ("slope is x", "slope is $-x$", 0),
+        ]
+        for (typed, expected, score) in cases { XCTAssertEqual(Cloze.score(typed, expected), score, "\(typed) for \(expected)") }
+    }
+
+    func testClozeAnyOrder() {
+        // Same cases as desktop cloze.test.ts.
+        let exp = ["maximum current", "minimum impedance", "$X_L = X_C$", "in phase"]
+        let typed = ["in phase", "maximum current", "minimum impedance", "X_L = X_C"]
+        XCTAssertEqual(Cloze.order(typed, exp, anyOrder: false), [0, 1, 2, 3])
+        XCTAssertEqual(Cloze.order(typed, exp, anyOrder: true), [3, 0, 1, 2])
+        XCTAssertEqual(Cloze.order(["Zn", "", ""], ["Cu", "Fe", "Zn"], anyOrder: true), [2, 1, 0])
+        XCTAssertEqual(Cloze.order(["Fe", "", "Fe"], ["Fe", "Cu", "Fe"], anyOrder: true), [0, 1, 2])
+        func total(_ typed: [String], _ e: [String]) -> Double {
+            Cloze.order(typed, e, anyOrder: true).enumerated().reduce(0) { $0 + Cloze.score(typed[$1.offset], e[$1.element]) }
+        }
+        XCTAssertEqual(total(typed, exp), 4)
+        XCTAssertEqual(total(["Fe", "Fe", ""], ["Cu", "Fe", "Zn"]), 1, "a repeated answer counts once")
+        XCTAssertEqual(total(["a, b", "a"], ["a, b", "a, c"]), 1.5)
+        XCTAssertEqual(Cloze.previewMarkdown("{{a}} and {{b}}", order: [1, 0]), "==b== and ==a==")
+    }
+
     func testClozeMathAnswers() {
         let half = #"$\frac{1}{2}\sin 2\theta$"#
         XCTAssertEqual(Cloze.blanks(#"$\sin\theta\cos\theta = $ {{$\frac{1}{2}\sin 2\theta$}}"#), [half])

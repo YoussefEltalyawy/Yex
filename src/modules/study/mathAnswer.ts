@@ -222,7 +222,18 @@ function same(a: Node, b: Node, positive = false): boolean {
 /** 1 when equal in value; 0.5 when only the "+ c" or the absolute-value bars are missing. */
 export function scoreMathAnswer(typed: string, expected: string): number {
   if (!typed.trim()) return 0;
-  const flat = (s: string) => plainMath(s).replace(/[\s()]/g, "");
+  // An equation matches side by side, either way round.
+  const want = expected.split("=");
+  if (want.length > 1) {
+    const sides = typed.split("=");
+    if (sides.length !== want.length) return 0;
+    const score = (list: string[]) => Math.min(...list.map((side, i) => scoreMathAnswer(side, want[i])));
+    return Math.max(score(sides), score([...sides].reverse()));
+  }
+  // Subscripts are typed without the underscore: "XL" is X_L.
+  const spelled = (s: string) => plainMath(s).replace(/_\(([^()]*)\)/g, "$1").replace(/[\s_]/g, "");
+  if (spelled(typed) === spelled(expected)) return 1;
+  const flat = (s: string) => plainMath(s).replace(/[\s()_]/g, "");
   const t = parseMath(typed);
   const e = parseMath(expected);
   if (!t || !e) return flat(typed) === flat(expected) ? 1 : 0;

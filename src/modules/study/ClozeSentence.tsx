@@ -30,6 +30,8 @@ export function ClozeSentence({
   front,
   inputs,
   scores,
+  order,
+  anyOrder,
   state,
   onInput,
   onSubmit,
@@ -37,6 +39,9 @@ export function ClozeSentence({
   front: string;
   inputs: string[];
   scores: number[];
+  /** The answer each blank was marked against. */
+  order: number[];
+  anyOrder: boolean;
   state: ClozeState;
   onInput: (index: number, value: string) => void;
   onSubmit: () => void;
@@ -57,8 +62,12 @@ export function ClozeSentence({
   useLayoutEffect(() => setSlots([...host.current!.querySelectorAll<HTMLElement>("[data-blank]")]), [template]);
 
   const typing = state === "typing";
-  const mathFocus = typing && focused != null && isMathAnswer(answers[focused] ?? "");
-  const preview = mathFocus ? typedToLatex(inputs[focused] ?? "") : null;
+  // In any order, a blank must not hint at which answer it was written for.
+  const allMath = answers.every(isMathAnswer);
+  const mathBlank = (i: number) => (anyOrder ? allMath : isMathAnswer(answers[i] ?? ""));
+  const mathFocus = typing && focused != null && (anyOrder ? answers.some(isMathAnswer) : mathBlank(focused));
+  const typed = focused != null ? (inputs[focused] ?? "") : "";
+  const preview = mathFocus && (mathBlank(focused) || /[\d=+*/^_√²³|]/.test(typed)) ? typedToLatex(typed) : null;
 
   /** Enter walks to the next empty blank, then checks. */
   const next = (from: number) => {
@@ -87,7 +96,9 @@ export function ClozeSentence({
         return createPortal(
           <Blank
             ref={(el) => void (fields.current[i] = el)}
-            answer={answers[i] ?? ""}
+            answer={answers[typing ? i : (order[i] ?? i)] ?? ""}
+            math={typing ? mathBlank(i) : isMathAnswer(answers[order[i] ?? i] ?? "")}
+            numbered={!anyOrder}
             label={answers.length > 1 ? `Blank ${i + 1} of ${answers.length}` : "Your answer"}
             value={inputs[i] ?? ""}
             score={scores[i] ?? 0}
@@ -135,6 +146,8 @@ export function ClozeSentence({
 function Blank({
   ref,
   answer,
+  math,
+  numbered,
   label,
   value,
   score,
@@ -147,6 +160,8 @@ function Blank({
 }: {
   ref: (el: HTMLInputElement | null) => void;
   answer: string;
+  math: boolean;
+  numbered: boolean;
   label: string;
   value: string;
   score: number;
@@ -157,7 +172,6 @@ function Blank({
   onFocus: () => void;
   onEnter: () => void;
 }) {
-  const math = isMathAnswer(answer);
   const box = useRef<HTMLSpanElement>(null);
   const width = useRef(0);
   const typing = state === "typing";
@@ -188,7 +202,7 @@ function Blank({
           autoComplete="off"
           spellCheck={false}
           aria-label={label}
-          placeholder={String(order + 1)}
+          placeholder={numbered ? String(order + 1) : undefined}
           value={value}
           onChange={(e) => {
             onChange(e.target.value);

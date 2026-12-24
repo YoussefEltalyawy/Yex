@@ -9,13 +9,13 @@ import type { Flashcard, Mistake, ReviewGrade } from "@/lib/types";
 import { cn, MISTAKE_KINDS, plural } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
 import { ReviewHome } from "./ReviewHome";
-import { AutoTextarea, Button, Empty, Icon, IconButton, Kbd, Progress } from "@/ui/core";
+import { AutoTextarea, Button, Empty, Icon, Kbd, Progress } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
 import { InlineMarkdown, Markdown } from "@/ui/Markdown";
 import { Collapse, ConfettiBurst } from "@/ui/Motion";
 import { Segmented } from "@/ui/overlay";
 import { ClozeSentence } from "./ClozeSentence";
-import { parseCloze, scoreClozeAnswer } from "./cloze";
+import { clozeOrder, parseCloze, scoreClozeAnswer } from "./cloze";
 import { FLASHCARD_FORMAT_LABEL, FlashcardEditor } from "./flashcards";
 import { ChoiceList, KeyPoints, KIND_TINT, letter, MarksPill } from "./mistakes";
 
@@ -31,6 +31,9 @@ const GRADES: { g: ReviewGrade; label: string; key: string; cls: string }[] = [
   { g: "good", label: "Good", key: "3", cls: "tint-sky" },
   { g: "easy", label: "Easy", key: "4", cls: "tint-mint" },
 ];
+
+/** Replaces `yex-review-shuffle`, which an unlabelled icon could leave off unnoticed; starting over puts shuffle back on. */
+const ORDER_KEY = "yex-review-order";
 
 type SourceFilter = "all" | "flashcards" | "mistakes";
 type FormatFilter = "all" | "mcq" | "essay";
@@ -112,7 +115,7 @@ function ReviewSession({ params }: PageProps) {
   }, [params.lesson, params.subject, params.source, params.all, params.start, params.lessons, params.chapters]);
 
   // Shuffled by default: a fixed order lets the previous card cue the next; mixing topics/formats (interleaving) improves recall.
-  const [shuffle, setShuffleState] = useState(() => localStorage.getItem("yex-review-shuffle") !== "off");
+  const [shuffle, setShuffleState] = useState(() => localStorage.getItem(ORDER_KEY) !== "in-order");
   const baseOrder = useRef<QueueItem[]>([]);
   const shuffled = (items: QueueItem[]) => {
     const a = [...items];
@@ -123,7 +126,7 @@ function ReviewSession({ params }: PageProps) {
     return a;
   };
   const setShuffle = (on: boolean) => {
-    localStorage.setItem("yex-review-shuffle", on ? "on" : "off");
+    localStorage.setItem(ORDER_KEY, on ? "shuffled" : "in-order");
     setShuffleState(on);
     play("toggle");
     // Reorder only what's still ahead; the current card stays put.
@@ -167,9 +170,14 @@ function ReviewSession({ params }: PageProps) {
     [clozeParts],
   );
   // 0..1 per blank: forgiving about diacritics, separators, order and small typos; half an answer = half marks.
-  const clozeScores = useMemo(
-    () => clozeExpected.map((exp, i) => scoreClozeAnswer(clozeInputs[i] ?? "", exp)),
-    [clozeExpected, clozeInputs],
+  const anyOrder = !!fc?.any_order && clozeExpected.length > 1;
+  const markCloze = () => {
+    const order = clozeOrder(clozeInputs, clozeExpected, anyOrder);
+    return { order, scores: order.map((j, i) => scoreClozeAnswer(clozeInputs[i] ?? "", clozeExpected[j])) };
+  };
+  const { order: clozeAnswerOrder, scores: clozeScores } = useMemo(
+    () => (clozeChecked ? markCloze() : { order: clozeExpected.map((_, i) => i), scores: clozeExpected.map(() => 0) }),
+    [clozeExpected, clozeInputs, clozeChecked, anyOrder],
   );
   const clozeTotal = clozeScores.reduce((a, b) => a + b, 0);
   const clozeRatio = clozeExpected.length ? clozeTotal / clozeExpected.length : 0;
@@ -251,7 +259,7 @@ function ReviewSession({ params }: PageProps) {
     if (!interactiveCardCloze || revealed || !clozeInputs.some((v) => v?.trim())) return;
     setClozeChecked(true);
     setRevealed(true);
-    const ratio = clozeExpected.reduce((a, exp, i) => a + scoreClozeAnswer(clozeInputs[i] ?? "", exp), 0) / clozeExpected.length;
+    const ratio = markCloze().scores.reduce((a, b) => a + b, 0) / clozeExpected.length;
     setFeedback((f) => ({ kind: ratio >= 0.5 ? "correct" : "wrong", n: (f?.n ?? 0) + 1 }));
     play(ratio >= 1 ? "tick" : ratio > 0 ? "toggle" : "error");
   };
@@ -324,13 +332,17 @@ function ReviewSession({ params }: PageProps) {
                 ]}
               />
             )}
-            <IconButton
-              icon={shuffle ? ShuffleIcon : ListNumbersIcon}
-              label={shuffle ? "Shuffled — click for original order" : "In order — click to shuffle"}
-              size="sm"
-              className={cn(shuffle && "text-accent")}
-              onClick={() => setShuffle(!shuffle)}
-            />
+            <Button size="sm" variant="ghost" aria-pressed={shuffle} aria-label="Shuffle" title={shuffle ? "Click for the original order" : "Click to shuffle the cards ahead"} onClick={() => setShuffle(!shuffle)}>
+              {/* Both states share one cell, so they cross-fade and the bar never shifts. */}
+              <span className="grid">
+                {([true, false] as const).map((on) => (
+                  <span key={String(on)} aria-hidden className={cn("col-start-1 row-start-1 flex items-center gap-1.5 transition-opacity duration-200", on === shuffle ? "opacity-100" : "opacity-0", on && "text-accent")}>
+                    <Icon icon={on ? ShuffleIcon : ListNumbersIcon} size={15} />
+                    {on ? "Shuffled" : "In order"}
+                  </span>
+                ))}
+              </span>
+            </Button>
             <Button size="sm" variant="ghost" icon={PlusIcon} onClick={() => setAddingCard(true)}>
               New card
             </Button>
@@ -407,6 +419,7 @@ function ReviewSession({ params }: PageProps) {
                     <>
                       <span className="rounded-full bg-hover px-2 py-0.5 text-xs font-semibold text-fg-2">Flashcard</span>
                       <span className="rounded-full px-2 py-0.5 text-xs font-semibold tint-sky tint-bg tint-text">{FLASHCARD_FORMAT_LABEL[fc.format]}</span>
+                      {anyOrder && <span className="rounded-full px-2 py-0.5 text-xs font-semibold tint-lilac tint-bg tint-text">Any order</span>}
                     </>
                   ) : null}
                 </div>
@@ -519,6 +532,8 @@ function ReviewSession({ params }: PageProps) {
                           front={fc.front}
                           inputs={clozeInputs}
                           scores={clozeScores}
+                          order={clozeAnswerOrder}
+                          anyOrder={anyOrder}
                           state={!revealed ? "typing" : clozeChecked ? "checked" : "shown"}
                           onInput={(i, v) =>
                             setClozeInputs((prev) => {

@@ -159,6 +159,7 @@ struct ReviewSession: View {
                 Spacer(minLength: 0)
                 if item.entity == "flashcard" {
                     let f = format(row)
+                    if anyOrder(row) { Badge(title: "Any order", color: "lilac") }
                     Badge(title: flashcardFormatLabel[f] ?? f, color: flashcardFormatTint[f] ?? "sky", icon: "rectangle.on.rectangle.angled")
                 } else {
                     let kind = row["kind"].isEmpty ? "concept" : row["kind"]
@@ -170,6 +171,7 @@ struct ReviewSession: View {
         .textDirection(item.entity == "flashcard" ? row["front"] : row["title"] + row["question"])
     }
 
+    private func anyOrder(_ c: Row) -> Bool { format(c) == "cloze" && c.data.flag("any_order") && Cloze.blanks(c["front"]).count > 1 }
     private func format(_ c: Row) -> String { c["format"].isEmpty ? "basic" : c["format"] }
 
     @ViewBuilder private func flashcard(_ c: Row) -> some View {
@@ -178,12 +180,14 @@ struct ReviewSession: View {
         let blanks = Cloze.blanks(c["front"])
         switch f {
         case "cloze":
-            MarkdownView(text: revealed ? Cloze.previewMarkdown(c["front"]) : Cloze.promptMarkdown(c["front"])).font(.title3)
+            MarkdownView(text: revealed ? Cloze.previewMarkdown(c["front"], order: clozeChecked ? clozeOrder(c) : nil) : Cloze.promptMarkdown(c["front"])).font(.title3)
             if !blanks.isEmpty {
                 VStack(spacing: 8) {
-                    let scores = clozeScores(c)
+                    let order = clozeChecked ? clozeOrder(c) : Array(blanks.indices)
+                    let scores = clozeChecked ? clozeScores(c) : []
                     ForEach(blanks.indices, id: \.self) { i in
                         let score = clozeChecked ? scores[i] : 0
+                        let answer = blanks[order[i]]
                         let ok = score >= 1
                         let tint = ok ? "mint" : score > 0 ? "butter" : "rose"
                         HStack(spacing: 10) {
@@ -200,8 +204,8 @@ struct ReviewSession: View {
                         .padding(.horizontal, 12).padding(.vertical, 10)
                         .background(clozeChecked ? theme.tint(tint).opacity(0.12) : theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         if clozeChecked && !ok {
-                            Text("Answer: \(MDInline.text(blanks[i], theme: theme))\(score > 0 ? " · \(Int((score * 100).rounded()))%" : "")").font(.caption.weight(.semibold)).foregroundStyle(theme.tintInk("mint"))
-                                .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 34).textDirection(blanks[i])
+                            Text("Answer: \(MDInline.text(answer, theme: theme))\(score > 0 ? " · \(Int((score * 100).rounded()))%" : "")").font(.caption.weight(.semibold)).foregroundStyle(theme.tintInk("mint"))
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 34).textDirection(answer)
                         }
                     }
                     if clozeChecked {
@@ -393,7 +397,13 @@ struct ReviewSession: View {
         feedback(clozeScores(c).reduce(0, +) / Double(max(blanks.count, 1)) >= 0.5)
     }
     private func clozeScores(_ c: Row) -> [Double] {
-        Cloze.blanks(c["front"]).enumerated().map { Cloze.score(input($0.offset), $0.element) }
+        let blanks = Cloze.blanks(c["front"])
+        return clozeOrder(c).enumerated().map { Cloze.score(input($0.offset), blanks[$0.element]) }
+    }
+    /// The answer each blank is marked against; differs from its own only on "any order" cards.
+    private func clozeOrder(_ c: Row) -> [Int] {
+        let blanks = Cloze.blanks(c["front"])
+        return Cloze.order(blanks.indices.map(input), blanks, anyOrder: anyOrder(c))
     }
     private func grade(_ item: ReviewItem, _ g: String) {
         guard model.review(item.id, g, entity: item.entity) else { return }

@@ -94,19 +94,87 @@ enum Cloze {
     /// 0...1 score for a typed blank, forgiving about diacritics, separators, item order and small typos;
     /// half an answer earns half the marks. Port of desktop `scoreClozeAnswer`.
     static func score(_ typed: String, _ expected: String) -> Double {
-        if MathAnswer.isMath(expected) { return MathAnswer.score(typed, expected) }
+        MathAnswer.isMath(expected) ? formulas(typed, expected) : words(typed, expected)
+    }
+
+    /// Words that carry no knowledge, so leaving them out costs nothing.
+    private static let filler: Set<String> = ["the", "a", "an", "is", "are", "was", "were"]
+    private static let joiners: Set<String> = ["thus", "so", "and", "then", "hence", "therefore", "or", "و", "او"]
+    private static func withoutThe(_ s: String) -> String { s.split(separator: " ").filter { $0 != "the" }.joined(separator: " ") }
+
+    /// An answer with formulas in it: one formula, several joined ("X_L = X_C, thus Z = R"), or a phrase with symbols.
+    private static func formulas(_ typed: String, _ expected: String) -> Double {
+        let whole = MathAnswer.score(typed, expected)
+        let found = expected.matches(of: #/\$[^$]+\$/#).map { String($0.output) }
+        let rest = normalize(expected.replacing(#/\$[^$]+\$/#, with: " ")).split(separator: " ").map(String.init).filter { !joiners.contains($0) }
+        if whole >= 1 || (rest.isEmpty && found.count < 2) { return whole }
+        if rest.isEmpty {
+            var left = typed.split(separator: #/(?i)[,;،؛\n]|=>|[⇒→∴]|\s+(?:thus|so|and|then|hence|therefore|or|و|او|أو)\s+/#).map(String.init)
+            var sum = 0.0
+            for f in found {
+                let scores = left.map { MathAnswer.score($0, f) }
+                guard let best = scores.max(), best > 0, let i = scores.firstIndex(of: best) else { continue }
+                left.remove(at: i)
+                sum += best
+            }
+            return max(whole, (sum / Double(found.count) * 100).rounded() / 100)
+        }
+        // Word matching ignores signs and operators, so it may only judge formulas that are plain symbols.
+        func plain(_ s: String) -> String { MathAnswer.plain(s).replacingOccurrences(of: "_", with: "") }
+        let operators = Set<Character>("-+*/^=<>|")
+        if found.contains(where: { plain($0).contains(where: operators.contains) }) { return whole }
+        return max(whole, words(plain(typed), plain(expected)))
+    }
+
+    private static func words(_ typed: String, _ expected: String) -> Double {
         let t = normalize(typed), e = normalize(expected)
         guard !t.isEmpty, !e.isEmpty else { return 0 }
-        if t == e || close(t, e) { return 1 }
+        if t == e || close(t, e) || close(withoutThe(t), withoutThe(e)) { return 1 }
         var best = 0.0
         let expItems = items(expected)
         if expItems.count > 1 { best = coverage(items(typed), expItems) }
-        let expWords = e.split(separator: " ").map(String.init)
+        let allWords = e.split(separator: " ").map(String.init)
+        let content = allWords.filter { !filler.contains($0) }
+        let expWords = content.count > 1 ? content : allWords
         if expWords.count > 1 {
             let typedWords = t.split(separator: " ").map(String.init).flatMap { $0.count > 2 && $0.hasPrefix("و") ? [$0, String($0.dropFirst())] : [$0] }
             best = max(best, coverage(typedWords, expWords))
         }
         return (best * 100).rounded() / 100
+    }
+    /// Which answer each blank is marked against: its own, or with `anyOrder` the pairing with the best total,
+    /// each answer used once, staying in place on a tie. Port of desktop `clozeOrder`.
+    static func order(_ typed: [String], _ expected: [String], anyOrder: Bool) -> [Int] {
+        let own = Array(expected.indices)
+        guard anyOrder, expected.count > 1 else { return own }
+        let s: [[Double]] = own.map { i in expected.map { score(i < typed.count ? typed[i] : "", $0) } }
+        var pairs: [(i: Int, j: Int)] = []
+        for i in own { for j in own { pairs.append((i, j)) } }
+        pairs.sort { a, b in
+            let x = s[a.i][a.j], y = s[b.i][b.j]
+            if x != y { return x > y }
+            if (a.i == a.j) != (b.i == b.j) { return a.i == a.j }
+            return a.i != b.i ? a.i < b.i : a.j < b.j
+        }
+        var order = Array(repeating: -1, count: own.count)
+        var used = Set<Int>()
+        for p in pairs where order[p.i] < 0 && !used.contains(p.j) {
+            order[p.i] = p.j
+            used.insert(p.j)
+        }
+        // The best single pair can cost a better total; trade answers while that helps.
+        var better = true
+        while better {
+            better = false
+            for a in own {
+                for b in own where b > a {
+                    let traded = s[a][order[b]] + s[b][order[a]]
+                    let kept = s[a][order[a]] + s[b][order[b]]
+                    if traded > kept + 1e-9 { order.swapAt(a, b); better = true }
+                }
+            }
+        }
+        return order
     }
     /// Replaces each blank; one inside a formula ("$x = {{2}}$") closes the formula first and reopens it after (desktop `fillCloze`).
     static func fill(_ src: String, _ replace: (String, Int) -> String) -> String {
@@ -134,7 +202,12 @@ enum Cloze {
         return out
     }
     /// `{{answer}}` → `==answer==` for card previews and revealed answers.
-    static func previewMarkdown(_ src: String) -> String { fill(src) { answer, _ in "==\(answer)==" } }
+    static func previewMarkdown(_ src: String, order: [Int]? = nil) -> String {
+        guard let order else { return fill(src) { answer, _ in "==\(answer)==" } }
+        var answers: [String] = []
+        _ = fill(src) { answer, _ in answers.append(answer); return "" }
+        return fill(src) { answer, i in "==\(i < order.count && order[i] < answers.count ? answers[order[i]] : answer)==" }
+    }
     /// `{{answer}}` → a numbered gap for the question side.
     static func promptMarkdown(_ src: String) -> String {
         fill(src) { _, i in "<mark data-tint=\"lilac\">\u{2003}\(i + 1)\u{2003}</mark>" }
@@ -340,7 +413,20 @@ enum MathAnswer {
     /// 1 when equal in value; 0.5 when only the "+ c" or the absolute-value bars are missing.
     static func score(_ typed: String, _ expected: String) -> Double {
         guard !typed.trimmingCharacters(in: .whitespaces).isEmpty else { return 0 }
-        func flat(_ s: String) -> String { plain(s).filter { !$0.isWhitespace && $0 != "(" && $0 != ")" } }
+        // An equation matches side by side, either way round.
+        let want = expected.components(separatedBy: "=")
+        if want.count > 1 {
+            let sides = typed.components(separatedBy: "=")
+            guard sides.count == want.count else { return 0 }
+            func sideScore(_ list: [String]) -> Double { zip(list, want).map { score($0, $1) }.min() ?? 0 }
+            return max(sideScore(sides), sideScore(Array(sides.reversed())))
+        }
+        // Subscripts are typed without the underscore: "XL" is X_L.
+        func spelled(_ s: String) -> String {
+            plain(s).replacingOccurrences(of: #"_\(([^()]*)\)"#, with: "$1", options: .regularExpression).filter { !$0.isWhitespace && $0 != "_" }
+        }
+        if spelled(typed) == spelled(expected) { return 1 }
+        func flat(_ s: String) -> String { plain(s).filter { !$0.isWhitespace && $0 != "(" && $0 != ")" && $0 != "_" } }
         guard let t = parse(typed), let e = parse(expected) else { return flat(typed) == flat(expected) ? 1 : 0 }
         if same(t, e) { return 1 }
         if same(t, e, positive: true) { return 0.5 }
@@ -375,6 +461,7 @@ struct FlashcardCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Badge(title: flashcardFormatLabel[format] ?? format, color: flashcardFormatTint[format] ?? "sky")
+                if format == "cloze" && c.data.flag("any_order") { Badge(title: "Any order", color: "lilac") }
                 Badge(title: status.label, color: status.tint)
                 if showContext, let s = model.subject(c["subject_id"]) { Text(s["name"]).font(.caption).foregroundStyle(theme.muted).lineLimit(1) }
                 Spacer(minLength: 0)
@@ -434,6 +521,7 @@ struct FlashcardSheet: View {
     @State private var choices = ["", "", "", ""]
     @State private var correct = 0
     @State private var truth = true
+    @State private var anyOrder = false
     @State private var subject = ""
     @State private var lesson = ""
     @State private var loaded = false
@@ -466,6 +554,14 @@ struct FlashcardSheet: View {
                             HStack(spacing: 6) {
                                 ForEach(Array(blanks.enumerated()), id: \.offset) { i, b in Badge(title: "Blank \(i + 1): \(MDInline.plain(b))", color: "lilac") }
                             }
+                        }
+                    }
+                }
+                if format == "cloze" && blanks.count > 1 {
+                    Toggle(isOn: $anyOrder) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Any order")
+                            Text("For lists. An answer counts in whichever blank you type it.").font(.caption).foregroundStyle(theme.muted)
                         }
                     }
                 }
@@ -521,6 +617,7 @@ struct FlashcardSheet: View {
         choices = saved.isEmpty ? ["", "", "", ""] : saved
         correct = c.data["correct_choice"]?.int ?? 0
         truth = c.data["correct_bool"]?.bool != false
+        anyOrder = c.data.flag("any_order")
         subject = c["subject_id"]; lesson = c["lesson_id"]
     }
     private func save() -> Bool {
@@ -537,6 +634,7 @@ struct FlashcardSheet: View {
             "choices": .array(clean.map(Value.text)),
             "correct_choice": format == "mcq" ? .int(min(correct, max(0, clean.count - 1))) : .null,
             "correct_bool": .bool(format == "tf" ? truth : true),
+            "any_order": .bool(format == "cloze" && anyOrder && Cloze.blanks(f).count > 1),
         ]
         let lessonValue = lessonID ?? lesson
         if !lessonValue.isEmpty {

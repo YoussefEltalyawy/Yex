@@ -193,6 +193,8 @@ export type FlashcardStatus = "new" | "learning" | "mastered";
 export interface Flashcard extends Row {
   format: FlashcardFormat;
   front: string;
+  /** Cloze: the blanks are one unordered list. */
+  any_order: boolean;
   back: string | null;
   hint: string | null;
   explanation: string | null;

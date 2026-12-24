@@ -23,7 +23,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 import { InlineMarkdown, Markdown } from "@/ui/Markdown";
-import { Dialog, Segmented, Select } from "@/ui/overlay";
+import { Collapse } from "@/ui/Motion";
+import { Dialog, Segmented, Select, SwitchRow } from "@/ui/overlay";
 import { RichEditor } from "@/ui/RichEditor";
 import { clozeBlanks, clozePreviewMarkdown } from "./cloze";
 import { ChoiceList } from "./mistakes";
@@ -65,6 +66,9 @@ export function FlashcardCard({ card, onEdit }: { card: Flashcard; onEdit: (c: F
         <span className={cn("inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tint-bg tint-text", FORMAT_TINT[card.format])}>
           {FLASHCARD_FORMAT_LABEL[card.format]}
         </span>
+        {card.format === "cloze" && card.any_order && (
+          <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tint-bg tint-text tint-lilac">Any order</span>
+        )}
         <span className={cn("inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tint-bg tint-text", STATUS_TINT[card.status])}>
           {STATUS_LABEL[card.status]}
         </span>
@@ -149,6 +153,7 @@ export function FlashcardEditor({
   const [choices, setChoices] = useState<string[]>([...DEFAULT_CHOICES]);
   const [correctChoice, setCorrectChoice] = useState<number>(0);
   const [correctBool, setCorrectBool] = useState<boolean>(true);
+  const [anyOrder, setAnyOrder] = useState(false);
   const [pickedSubject, setPickedSubject] = useState<string>("");
   const [pickedLesson, setPickedLesson] = useState<string>("");
   const [formKey, setFormKey] = useState(0);
@@ -164,6 +169,7 @@ export function FlashcardEditor({
       setChoices(editing.choices?.length ? [...editing.choices] : [...DEFAULT_CHOICES]);
       setCorrectChoice(editing.correct_choice ?? 0);
       setCorrectBool(editing.correct_bool !== false);
+      setAnyOrder(!!editing.any_order);
       setPickedSubject(editing.subject_id ?? "");
       setPickedLesson(editing.lesson_id ?? "");
     } else {
@@ -175,6 +181,7 @@ export function FlashcardEditor({
       setChoices([...DEFAULT_CHOICES]);
       setCorrectChoice(0);
       setCorrectBool(true);
+      setAnyOrder(false);
       setPickedSubject(subjectId ?? "");
       setPickedLesson(lessonId ?? "");
     }
@@ -204,6 +211,7 @@ export function FlashcardEditor({
     setChoices([...DEFAULT_CHOICES]);
     setCorrectChoice(0);
     setCorrectBool(true);
+    setAnyOrder(false);
     setFormKey((k) => k + 1);
   };
 
@@ -227,6 +235,7 @@ export function FlashcardEditor({
     const payload: Partial<Flashcard> = {
       format,
       front: trimmedFront,
+      any_order: format === "cloze" && detectedBlanks.length > 1 && anyOrder,
       back: format === "basic" ? back.trim() || null : null,
       hint: hint.trim() || null,
       explanation: explanation.trim() || null,
@@ -334,6 +343,14 @@ export function FlashcardEditor({
               )}
             </div>
           )}
+          <Collapse open={format === "cloze" && detectedBlanks.length > 1}>
+            <div className="pt-2.5">
+              <SwitchRow label="Any order" checked={anyOrder} onChange={setAnyOrder} className="rounded-xl bg-surface-2 px-3.5 py-2.5">
+                <span className="block text-sm font-medium text-fg">Any order</span>
+                <span className="block text-xs text-fg-3">For lists. An answer counts in whichever blank you type it.</span>
+              </SwitchRow>
+            </div>
+          </Collapse>
         </Field>
 
         {format === "basic" && (

@@ -1,4 +1,4 @@
-import { isMathAnswer, scoreMathAnswer } from "./mathAnswer";
+import { isMathAnswer, plainMath, scoreMathAnswer } from "./mathAnswer";
 
 export type ClozePart =
   | { kind: "text"; value: string }
@@ -139,17 +139,50 @@ function coverage(typed: string[], expected: string[]): number {
   return hit / expected.length;
 }
 
+/** Words that carry no knowledge, so leaving them out costs nothing. */
+const FILLER = new Set(["the", "a", "an", "is", "are", "was", "were"]);
+const withoutThe = (s: string) => s.replace(/\bthe\b/g, "");
+
+const FORMULA = /\$[^$]+\$/g;
+const JOINERS = new Set(["thus", "so", "and", "then", "hence", "therefore", "or", "و", "او"]);
+const PIECES = /[,;،؛\n]|=>|[⇒→∴]|\s+(?:thus|so|and|then|hence|therefore|or|و|او|أو)\s+/i;
+
+/** An answer with formulas in it: one formula, several joined ("X_L = X_C, thus Z = R"), or a phrase with symbols. */
+function scoreFormulas(typed: string, expected: string): number {
+  const whole = scoreMathAnswer(typed, expected);
+  const formulas = expected.match(FORMULA) ?? [];
+  const words = normalizeAnswer(expected.replace(FORMULA, " ")).split(" ").filter((w) => w && !JOINERS.has(w));
+  if (whole >= 1 || (!words.length && formulas.length < 2)) return whole;
+  if (!words.length) {
+    const left = typed.split(PIECES).filter((p) => p.trim());
+    let sum = 0;
+    for (const f of formulas) {
+      const scores = left.map((p) => scoreMathAnswer(p, f));
+      const best = Math.max(0, ...scores);
+      if (best) left.splice(scores.indexOf(best), 1);
+      sum += best;
+    }
+    return Math.max(whole, Math.round((sum / formulas.length) * 100) / 100);
+  }
+  // Word matching ignores signs and operators, so it may only judge formulas that are plain symbols.
+  const plain = (s: string) => plainMath(s).replace(/_/g, "");
+  return formulas.some((f) => /[-+*/^=<>|]/.test(plain(f))) ? whole : Math.max(whole, scoreWords(plain(typed), plain(expected)));
+}
+
 /**
  * Score a typed cloze answer from 0 to 1. Forgiving about diacritics, letter variants, punctuation,
  * separators (، , و and), order of listed items and small typos, and gives partial credit:
  * "جعل" for "جَعَلَ، اتَّخَذَ" scores 0.5.
  */
 export function scoreClozeAnswer(typed: string, expected: string): number {
-  if (isMathAnswer(expected)) return scoreMathAnswer(typed, expected);
+  return isMathAnswer(expected) ? scoreFormulas(typed, expected) : scoreWords(typed, expected);
+}
+
+function scoreWords(typed: string, expected: string): number {
   const t = normalizeAnswer(typed);
   const e = normalizeAnswer(expected);
   if (!t || !e) return 0;
-  if (t === e || closeEnough(t, e)) return 1;
+  if (t === e || closeEnough(t, e) || closeEnough(withoutThe(t), withoutThe(e))) return 1;
 
   const expItems = splitItems(expected);
   const typedItems = splitItems(typed);
@@ -157,12 +190,44 @@ export function scoreClozeAnswer(typed: string, expected: string): number {
   if (expItems.length > 1) best = coverage(typedItems, expItems);
 
   // Word-level fallback: half an answer earns half the marks.
-  const expWords = e.split(" ");
+  const allWords = e.split(" ");
+  const content = allWords.filter((w) => !FILLER.has(w));
+  const expWords = content.length > 1 ? content : allWords;
   if (expWords.length > 1) {
     const typedWords = t.split(" ").flatMap((w) => (w.length > 2 && w.startsWith("و") ? [w, w.slice(1)] : [w]));
     best = Math.max(best, coverage(typedWords, expWords));
   }
   return Math.round(best * 100) / 100;
+}
+
+/**
+ * Which answer each blank is marked against. Normally its own; with `anyOrder` the typed answers are paired
+ * with the expected ones for the best total, each used once, staying in place on a tie. Port: `Cloze.order` on iOS.
+ */
+export function clozeOrder(inputs: string[], expected: string[], anyOrder: boolean): number[] {
+  const own = expected.map((_, i) => i);
+  if (!anyOrder || expected.length < 2) return own;
+  const s = own.map((i) => expected.map((e) => scoreClozeAnswer(inputs[i] ?? "", e)));
+  const pairs = own.flatMap((i) => own.map((j) => [i, j] as const));
+  pairs.sort(([a, b], [c, d]) => s[c][d] - s[a][b] || Number(c === d) - Number(a === b) || a - c || b - d);
+  const order: number[] = own.map(() => -1);
+  const used = new Set<number>();
+  for (const [i, j] of pairs) {
+    if (order[i] >= 0 || used.has(j)) continue;
+    order[i] = j;
+    used.add(j);
+  }
+  // The best single pair can cost a better total; trade answers while that helps.
+  for (let better = true; better; ) {
+    better = false;
+    for (const a of own)
+      for (const b of own.slice(a + 1))
+        if (s[a][order[b]] + s[b][order[a]] > s[a][order[a]] + s[b][order[b]] + 1e-9) {
+          [order[a], order[b]] = [order[b], order[a]];
+          better = true;
+        }
+  }
+  return order;
 }
 
 /** Back-compat boolean: is the typed answer fully correct? */
