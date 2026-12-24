@@ -256,9 +256,9 @@ enum MDInline {
     private static let highlight = #/==(?![\s=])([^\n]*?[^\s=])==(?!=)/#
     private static let markTag = #/(?i)<mark(?:\s+data-tint=["'](#[0-9a-f]{6}|[a-z]+)["'])?[^>]*>([\s\S]+?)<\/mark>/#
     private static let colorTag = #/(?i)<span\s+data-color=["'](#[0-9a-f]{6}|[a-z]+)["']>([\s\S]+?)<\/span>/#
-    private static let simpleTag = /(?i)<(u|sub|sup)>([\s\S]+?)<\/(?:u|sub|sup)>/
+    private static let simpleTag = /(?i)<(u|sub|sup|small)>([\s\S]+?)<\/(?:u|sub|sup|small)>/
     /// Bold/italic wrapping inline HTML, highlights or math, which the system Markdown parser would see split apart.
-    private static let emphasis = #/(\*\*|__|\*|_)(?=\S)([^\n]+?)\1(?![*_])/#
+    private static let emphasis = #/(\*\*|__|\*(?!\*)|_(?!_))(?=\S)([^\n]*?\S)\1(?![*_])/#
     /// A space before the closing `$` is fine when the content is clearly math (`$\cos 2\theta = $`); mirrors desktop INLINE_MATH_RE.
     private static let math = #/\$(?!\$)(?!\s)([^$\n]*?(?:[^\s\\]|[\\^_=][^$\n]*?\s+))\$(?!\d)/#
     private static let inlineDisplayMath = #/\$\$([^$\n]+?)\$\$/#
@@ -297,7 +297,20 @@ enum MDInline {
                 plain += s[i...close]; i = s.index(after: close); continue
             }
             let rest = s[i...]
-            if ch == "*" || ch == "_", let m = rest.prefixMatch(of: emphasis), m.2.last?.isWhitespace == false, m.2.contains(where: { "<=$".contains($0) }) {
+            if ch == "*" || ch == "_" {
+                // An underscore inside a word (`v_max`) is not emphasis.
+                let inWord = ch == "_" && i > s.startIndex && (s[s.index(before: i)].isLetter || s[s.index(before: i)].isNumber)
+                guard !inWord, let m = rest.prefixMatch(of: emphasis) else {
+                    // Take the whole run, or its second star would open emphasis of its own.
+                    let run = rest.prefix { $0 == ch }
+                    plain += run
+                    i = run.endIndex; continue
+                }
+                guard m.2.contains(where: { "<=$".contains($0) }) else {
+                    // The system parser handles it; stepping over it whole keeps its closing stars from opening the next one.
+                    plain += m.0
+                    i = m.range.upperBound; continue
+                }
                 flush()
                 var inner = segments(String(m.2), theme: theme)
                 let intent: InlinePresentationIntent = m.1.count == 2 ? .stronglyEmphasized : .emphasized
@@ -336,6 +349,7 @@ enum MDInline {
                     for k in inner.indices {
                         switch m.1.lowercased() {
                         case "u": inner[k].text.underlineStyle = Text.LineStyle.single
+                        case "small": inner[k].text.baselineOffset = 2; inner[k].text.font = Font.footnote.weight(.semibold)
                         case "sub": inner[k].text.baselineOffset = -3; inner[k].text.font = .caption
                         default: inner[k].text.baselineOffset = 6; inner[k].text.font = .caption
                         }

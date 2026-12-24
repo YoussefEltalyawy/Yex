@@ -278,7 +278,7 @@ struct LessonRow: View {
         HStack(spacing: 12) {
             Button {
                 let next = ["not_started": "in_progress", "in_progress": "done", "done": "revised", "revised": "not_started"][status] ?? "in_progress"
-                if model.save("lesson", lesson.id, ["status": .text(next)]) { Feedback.play(next == "done" || next == "revised" ? .chime : .pop) }
+                if model.save("lesson", lesson.id, ["status": .text(next)]) { Feedback.play(next == "done" || next == "revised" ? .chime : .tick) }
             } label: {
                 StatusDot(status: status).frame(width: 18, height: 30).contentShape(Rectangle())
                     .keyframeAnimator(initialValue: 1.0, trigger: status) { v, s in v.scaleEffect(s) } keyframes: { _ in

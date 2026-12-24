@@ -43,7 +43,6 @@
 		9837D1E35EF844511F049C9E /* PerfUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D127EE47B55D3AA910417FD3 /* PerfUITests.swift */; };
 		9C45E6D7789772CF8728C062 /* TasksPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83E4A97FC56E2F4AB0D922 /* TasksPage.swift */; };
 		9E294DF772B9D4D95A95B2BD /* Feedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = B357913631EF5347C96AA606 /* Feedback.swift */; };
-		A39A22C1D03A2319730DF34D /* pop.wav in Resources */ = {isa = PBXBuildFile; fileRef = 4F5EE8E394F35D6B6067D37F /* pop.wav */; };
 		A4A6EBE0080E10258BD533BF /* NotesEditUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29AFA9DFDF0B031C99F7830A /* NotesEditUITests.swift */; };
 		AB097FB563A0ADFA2C2C3EAC /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F97E574EB1822062B009654E /* AppModel.swift */; };
 		ABAA6281B1080AAADFF6D97E /* Flashcards.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0780F0403C29C69768D1705 /* Flashcards.swift */; };
@@ -125,7 +124,6 @@
 		29AFA9DFDF0B031C99F7830A /* NotesEditUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesEditUITests.swift; sourceTree = "<group>"; };
 		3A172AFC7D50133EA433ED84 /* YEXWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YEXWidgets.swift; sourceTree = "<group>"; };
 		4EFB3905B2F31A67C66D1A44 /* WidgetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetViews.swift; sourceTree = "<group>"; };
-		4F5EE8E394F35D6B6067D37F /* pop.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = pop.wav; sourceTree = "<group>"; };
 		521CA936DF14B5133825B8FC /* swish.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = swish.wav; sourceTree = "<group>"; };
 		55B61E4496DB45D21CE869A8 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		58D6110D63A488D7392B19C9 /* RichMarkdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RichMarkdown.swift; sourceTree = "<group>"; };
@@ -276,7 +274,6 @@
 			children = (
 				5B9119C637A2F51C1B73BA32 /* chime.wav */,
 				B791A94C0286E08093F9B378 /* correct.wav */,
-				4F5EE8E394F35D6B6067D37F /* pop.wav */,
 				7B35EF003DE16E61EC980258 /* success.wav */,
 				521CA936DF14B5133825B8FC /* swish.wav */,
 				FFA063F75474FEAC2BF1C865 /* tick.wav */,
@@ -478,7 +475,6 @@
 				4D7AC29885B41E603E15AC67 /* SourceSerif4-Semibold.ttf in Resources */,
 				E9F44011A36EBE404753D007 /* chime.wav in Resources */,
 				F955FD333F7F375B3EA30BD9 /* correct.wav in Resources */,
-				A39A22C1D03A2319730DF34D /* pop.wav in Resources */,
 				76DB651CEEC09BCAD05F41FF /* schema.json in Resources */,
 				FECE366880E5E388D59F9CA4 /* success.wav in Resources */,
 				64B97A60D54500A750386343 /* swish.wav in Resources */,
@@ -643,7 +639,7 @@
 				"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = YES;
 				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 20;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -657,7 +653,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.6.3;
+				MARKETING_VERSION = 1.6.4;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -705,7 +701,7 @@
 				"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = YES;
 				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 20;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -725,7 +721,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.6.3;
+				MARKETING_VERSION = 1.6.4;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

@@ -5,7 +5,9 @@ import UIKit
 /// Short UI sounds plus matching haptics. Sounds respect the silent switch and mix with other audio.
 @MainActor
 enum Feedback {
-    enum Sound: String, CaseIterable { case tick, pop, correct, wrong, swish, success, chime }
+    /// `correct` is two bright notes going up; `wrong` is two low wooden ones dropping a tritone (A4 Eb4), so it never sounds
+    /// like a reward. Keep every pitch steady: a glide sounds bubbly.
+    enum Sound: String, CaseIterable { case tick, correct, wrong, swish, success, chime }
 
     static var soundsOn: Bool { UserDefaults.standard.object(forKey: "feedback.sounds") as? Bool ?? true }
     static var hapticsOn: Bool { UserDefaults.standard.object(forKey: "feedback.haptics") as? Bool ?? true }
@@ -38,7 +40,7 @@ enum Feedback {
         }
         guard hapticsOn else { return }
         switch sound {
-        case .tick, .pop: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        case .tick: UIImpactFeedbackGenerator(style: .light).impactOccurred()
         case .swish: UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         case .correct, .success, .chime: UINotificationFeedbackGenerator().notificationOccurred(.success)
         case .wrong: UINotificationFeedbackGenerator().notificationOccurred(.error)

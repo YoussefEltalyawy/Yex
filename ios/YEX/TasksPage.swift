@@ -128,7 +128,7 @@ struct TaskRow: View {
     /// Completing plays the tick and draws the strike first, then saves so the row can leave.
     private func toggle() {
         if task.data.flag("done") {
-            Feedback.play(.pop)
+            Feedback.play(.tick)
             model.save("task", task.id, ["done": .bool(false)])
         } else if !completing {
             Feedback.play(.tick)

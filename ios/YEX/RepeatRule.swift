@@ -77,7 +77,7 @@ struct RepeatDaysField: View {
                 ForEach(RepeatRule.week, id: \.key) { day in
                     let on = days.contains(day.key)
                     Button {
-                        Feedback.play(.pop)
+                        Feedback.play(.tick)
                         withAnimation(.snappy(duration: 0.2)) {
                             if on { days.removeAll { $0 == day.key } } else { days.append(day.key) }
                         }

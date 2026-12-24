@@ -324,6 +324,22 @@ final class FlashcardTests: XCTestCase {
         XCTAssertEqual(Cloze.score("3.6", "3.5"), 0)
         XCTAssertEqual(Cloze.previewMarkdown("is {{ Fe }}."), "is ==Fe==.")
         XCTAssertFalse(Cloze.promptMarkdown("is {{Fe}}.").contains("Fe}"))
+        let theme = Theme()
+        let number = MDInline.segments(Cloze.promptMarkdown("is {{Fe}}."), theme: theme).first { String($0.text.characters) == "1" }
+        XCTAssertEqual(number?.text.foregroundColor, theme.tintInk("lilac"), "the blank's number uses the highlighter's ink")
+        XCTAssertNotNil(number?.mark)
+    }
+
+    func testEmphasisAroundMath() {
+        let card = "The rod acts like a **battery/emf source** with $emf = Blv$. Its own resistance is the **internal resistance** in series."
+        XCTAssertEqual(MDInline.plain(card), "The rod acts like a battery/emf source with emf = Blv. Its own resistance is the internal resistance in series.")
+        let segments = MDInline.segments(card, theme: Theme())
+        let bold = segments.flatMap { s in s.text.runs.filter { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true }.map { String(s.text[$0.range].characters) } }
+        XCTAssertEqual(bold, ["battery/emf source", "internal resistance"])
+        XCTAssertFalse(segments.contains { $0.text.runs.contains { $0.inlinePresentationIntent?.contains(.emphasized) == true } })
+        XCTAssertEqual(MDInline.plain("**Slope $m$** and *then* $x$, **end**"), "Slope m and then x, end")
+        XCTAssertEqual(MDInline.plain("***both*** then $x$ and **b**"), "both then x and b")
+        XCTAssertEqual(MDInline.plain("v_max = 2 and v_min"), "v_max = 2 and v_min")
     }
 
     func testClozePhrasesAndEquations() {

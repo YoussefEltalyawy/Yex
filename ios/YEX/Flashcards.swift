@@ -210,7 +210,7 @@ enum Cloze {
     }
     /// `{{answer}}` → a numbered gap for the question side.
     static func promptMarkdown(_ src: String) -> String {
-        fill(src) { _, i in "<mark data-tint=\"lilac\">\u{2003}\(i + 1)\u{2003}</mark>" }
+        fill(src) { _, i in "<mark data-tint=\"lilac\">\u{2003}<span data-color=\"lilac\"><small>\(i + 1)</small></span>\u{2003}</mark>" }
     }
 }
 

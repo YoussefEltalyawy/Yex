@@ -36,7 +36,7 @@ struct SubtasksSection: View {
             ForEach($items) { $item in
                 HStack(spacing: 12) {
                     Button {
-                        Feedback.play(item.done ? .pop : .tick)
+                        Feedback.play(.tick)
                         item.done.toggle()
                     } label: {
                         Image(systemName: item.done ? "checkmark.circle.fill" : "circle")

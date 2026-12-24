@@ -22,6 +22,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Fixed: grading with a number key no longer types that number into the next card.
 - Fixed: after an update that adds new fields, sync downloads everything once, so nothing an older version skipped stays missing.
 
+### iOS companion 1.6.4 (build 20)
+- Changed: replaced the two bubbly sounds. A wrong answer plays two low wooden notes with an unresolved drop, and taps use the clean tick.
+- Fixed: bold text no longer shows its asterisks when a formula sits between two bold phrases.
+- Changed: slimmer Check, Show answer and Done buttons in review.
+- Changed: the number inside a blank's highlight is smaller and purple, like on desktop.
+
 ### iOS companion 1.6.3 (build 19)
 - Added: "Any order" on fill-in-the-blank cards, synced with desktop.
 - Fixed: typed answers no longer lose marks for a missing "the" or "is", and equations match either way round.

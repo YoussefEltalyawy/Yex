@@ -365,13 +365,13 @@ struct ReviewSession: View {
             }
             .padding(6).yexGlass()
         } else if item.entity == "flashcard" && format(row) == "cloze" && !Cloze.blanks(row["front"]).isEmpty {
-            Button { checkCloze(row) } label: { Text("Check").font(.headline).frame(maxWidth: .infinity).frame(height: 50) }.yexButton(prominent: true)
+            Button { checkCloze(row) } label: { Text("Check").font(.headline).frame(maxWidth: .infinity).frame(height: 34) }.yexButton(prominent: true)
         } else if needsButton(item, row) {
             Button {
-                Feedback.play(.pop)
+                Feedback.play(.tick)
                 withAnimation(.snappy) { revealed = true; covered = Array(repeating: false, count: row.data.values("key_points").count) }
             } label: {
-                Text("Show answer").font(.headline).frame(maxWidth: .infinity).frame(height: 50)
+                Text("Show answer").font(.headline).frame(maxWidth: .infinity).frame(height: 34)
             }.yexButton(prominent: true)
         }
     }
@@ -450,7 +450,7 @@ struct ReviewSession: View {
                 .frame(maxWidth: 260)
             Spacer(minLength: 0)
             Button { dismiss() } label: {
-                Text("Done").font(.headline).frame(maxWidth: .infinity).frame(height: 50)
+                Text("Done").font(.headline).frame(maxWidth: .infinity).frame(height: 34)
             }
             .yexButton(prominent: true)
         }
