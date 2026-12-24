@@ -11,64 +11,32 @@ struct YEXApp: App {
 private struct AppContainer: View {
     @State private var model: AppModel?
     @State private var startupError: String?
+    @State private var stage = SplashStage()
     @State private var splash = true
-    @State private var splashFading = false
+    @State private var leaving = false
 
     var body: some View {
         ZStack {
             if let model { RootView().environment(model) }
             else if let startupError { ContentUnavailableView("Could not open YEX", systemImage: "externaldrive.badge.exclamationmark", description: Text(startupError)) }
             if splash {
-                SplashView()
-                    .compositingGroup()
-                    .opacity(splashFading ? 0 : 1)
-                    .scaleEffect(splashFading ? 1.03 : 1)
-                    .animation(.easeInOut(duration: 0.55), value: splashFading)
-                    .allowsHitTesting(!splashFading)
+                SplashView(stage: stage, leaving: leaving) { splash = false }
+                    .ignoresSafeArea()
+                    .allowsHitTesting(!leaving)
                     .zIndex(1)
             }
         }
         .task {
             guard model == nil, startupError == nil else { return }
-            let started = Date()
-            do {
-                let directory = URL.applicationSupportDirectory.appendingPathComponent("YEX", isDirectory: true)
-                model = try AppModel(db: Database(directory: directory))
-            } catch { startupError = error.localizedDescription }
-            // Let the wordmark land so the hand-off from the launch screen doesn't flash.
-            let shown = Date().timeIntervalSince(started)
-            if shown < 0.75 { try? await Task.sleep(for: .seconds(0.75 - shown)) }
-            splashFading = true
-            try? await Task.sleep(for: .milliseconds(620))
-            splash = false
+            async let loading = AppModel.load(directory: URL.applicationSupportDirectory.appendingPathComponent("YEX", isDirectory: true))
+            // Building Home is heavy, so it waits until the splash is playing.
+            await stage.shown()
+            do { model = try await loading } catch { startupError = error.localizedDescription }
+            // Fade only when Home has really been drawn underneath, however long that takes.
+            await FrameWaiter.wait(3)
+            try? await Task.sleep(for: stage.remaining())
+            leaving = true
         }
-    }
-}
-
-/// Continues the static launch screen (same navy and centered mark), then adds the stars and wordmark.
-struct SplashView: View {
-    @State private var appeared = false
-    var body: some View {
-        ZStack {
-            Color("LaunchBackground")
-            StarrySky(progress: 0.35).opacity(appeared ? 1 : 0)
-            Image("LaunchLogo")
-                .scaleEffect(appeared ? 0.92 : 1)
-            VStack(spacing: 6) {
-                Text("YEX").font(.yexSerif(size: 30, weight: .semibold)).serifTracking(2)
-                Text(countdownLines[Calendar.current.ordinality(of: .day, in: .era, for: Date()).map { $0 % countdownLines.count } ?? 0])
-                    .font(.yexSerif(size: 15, italic: true)).multilineTextAlignment(.center).opacity(0.7)
-                    .padding(.horizontal, 40)
-            }
-            .foregroundStyle(Color(hex: 0xF2EED8))
-            .offset(y: 104)
-            .opacity(appeared ? 1 : 0)
-            .offset(y: appeared ? 0 : 8)
-        }
-        .ignoresSafeArea()
-        .onAppear { withAnimation(.easeOut(duration: 0.5)) { appeared = true } }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("YEX")
     }
 }
 

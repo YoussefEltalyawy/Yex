@@ -6,6 +6,30 @@ import Observation
     var rows: [Row] = []
 }
 
+/// Everything the app needs from disk to start. Reading it takes a moment, so it can be made off the main thread.
+struct StartData: @unchecked Sendable {
+    let db: Database
+    let syncDB: Database
+    let deviceID: String
+    let enabled: Bool
+    let relayURL: String
+    let paired: Bool
+    let settings: Record
+    let rows: [String: [Row]]
+
+    init(db: Database) throws {
+        self.db = db
+        syncDB = try Database(directory: db.directory)
+        deviceID = try db.config("device_id") ?? uuid7()
+        try db.setConfig("device_id", deviceID)
+        enabled = try db.config("enabled") == "1"
+        relayURL = try db.config("relay_url") ?? ""
+        paired = ((try? Vault.load(url: relayURL)) ?? nil) != nil
+        settings = try db.settings()
+        rows = try Dictionary(uniqueKeysWithValues: db.entities.map { ($0.name, try db.list($0.name)) })
+    }
+}
+
 @MainActor @Observable
 final class AppModel {
     var error: String?
@@ -43,18 +67,26 @@ final class AppModel {
         }
     }
 
-    init(db: Database) throws {
-        self.db = db
-        syncDB = try Database(directory: db.directory)
-        let id = try db.config("device_id") ?? uuid7()
-        deviceID = id
-        try db.setConfig("device_id", id)
-        enabled = try db.config("enabled") == "1"
-        relayURL = try db.config("relay_url") ?? ""
-        paired = ((try? Vault.load(url: relayURL)) ?? nil) != nil
-        syncStatus = enabled && paired ? "Waiting for sync" : paired ? "Sync off" : "Not paired"
-        for e in db.entities { tables[e.name] = Table() }
-        try reloadAll()
+    init(_ start: StartData) {
+        db = start.db
+        syncDB = start.syncDB
+        deviceID = start.deviceID
+        enabled = start.enabled
+        relayURL = start.relayURL
+        paired = start.paired
+        settings = start.settings
+        syncStatus = start.enabled && start.paired ? "Waiting for sync" : start.paired ? "Sync off" : "Not paired"
+        for (name, rows) in start.rows {
+            let table = Table()
+            table.rows = rows
+            tables[name] = table
+        }
+    }
+    convenience init(db: Database) throws { try self.init(StartData(db: db)) }
+    /// Opens the database and reads every table without holding up the screen.
+    static func load(directory: URL) async throws -> AppModel {
+        let start = try await Task.detached(priority: .userInitiated) { try StartData(db: Database(directory: directory)) }.value
+        return AppModel(start)
     }
 
     func records(_ name: String) -> [Row] { tables[name]?.rows ?? [] }
@@ -68,7 +100,7 @@ final class AppModel {
         var widgetData = false
         for name in names {
             if name == "kv" {
-                let next = try Dictionary(uniqueKeysWithValues: db.query("SELECT * FROM kv").map { ($0.text("key"), try Value.parse($0.text("value"))) })
+                let next = try db.settings()
                 if next != settings { settings = next; widgetData = true }
             } else if let table = tables[name] {
                 let next = try db.list(name)

@@ -38,6 +38,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Fixed: grading with a number key no longer types that number into the next card.
 - Fixed: after an update that adds new fields, sync downloads everything once, so nothing an older version skipped stays missing.
 
+### iOS companion 1.6.6 (build 22)
+- Fixed: the opening screen plays every time the app starts, without stutters or a flash. Data now loads in the background, the animation starts once the app is on screen, and it fades only when Home is ready underneath.
+
 ### iOS companion 1.6.5 (build 21)
 - Added: "Hide answer" in review, for an answer opened by accident.
 - Changed: more ambitious lines on the countdown card and widgets.

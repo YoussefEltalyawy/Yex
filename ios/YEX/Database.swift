@@ -322,6 +322,9 @@ final class Database: @unchecked Sendable {
             }
         }
     }
+    func settings() throws -> Record {
+        try Dictionary(uniqueKeysWithValues: query("SELECT * FROM kv").map { ($0.text("key"), try Value.parse($0.text("value"))) })
+    }
     func setting(_ key: String) throws -> Value? {
         try query("SELECT value FROM kv WHERE key=?", [.text(key)]).first.map { try Value.parse($0.text("value")) }
     }

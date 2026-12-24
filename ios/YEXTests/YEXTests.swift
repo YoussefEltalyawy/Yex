@@ -312,6 +312,67 @@ final class DatabaseTests: XCTestCase {
 }
 
 @MainActor
+final class SplashTests: XCTestCase {
+    func testLoadingInTheBackgroundReadsTheSameData() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let before = try AppModel(db: Database(directory: dir))
+        XCTAssertTrue(before.save("subject", nil, ["name": .text("Physics")]))
+        XCTAssertTrue(before.save("task", nil, ["title": .text("مراجعة"), "due_date": .text(Dates.day())]))
+        before.setting("profile.name", .text("Test"))
+
+        let loaded = try await AppModel.load(directory: dir)
+        for e in before.db.entities { XCTAssertEqual(loaded.records(e.name), before.records(e.name), e.name) }
+        XCTAssertEqual(loaded.settings, before.settings)
+        XCTAssertEqual(loaded.deviceID, before.deviceID)
+        XCTAssertTrue(loaded.save("subject", nil, ["name": .text("Math")]))
+        XCTAssertEqual(loaded.records("subject").count, 2)
+    }
+
+    func testTheSplashKeepsItsMomentHoweverLongLoadingTakes() async {
+        let stage = SplashStage()
+        XCTAssertEqual(stage.remaining(), SplashStage.minimum)
+        let waiting = Task { await stage.shown() }
+        await Task.yield()
+        stage.markShown()
+        await waiting.value
+        await stage.shown()
+        let at = stage.shownAt!
+        stage.markShown()
+        XCTAssertEqual(stage.shownAt, at)
+        XCTAssertEqual(stage.remaining(now: at), SplashStage.minimum)
+        XCTAssertEqual(stage.remaining(now: at.advanced(by: .milliseconds(350))), .milliseconds(500))
+        XCTAssertEqual(stage.remaining(now: at.advanced(by: .seconds(4))), .zero)
+    }
+
+    func testItPlaysOnceOnScreenAndLeavesOnlyAfterFading() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let shown = expectation(description: "shown"), gone = expectation(description: "gone")
+        let view = SplashUIView { shown.fulfill() }
+        XCTAssertNotNil(UIImage(named: "LaunchLogo"))
+        XCTAssertNotNil(UIFont(name: "SourceSerif4-Semibold", size: 30))
+        XCTAssertNotNil(UIFont(name: "SourceSerif4-It", size: 15))
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIViewController()
+        window.isHidden = false
+        defer { window.isHidden = true }
+        view.frame = window.bounds
+        window.rootViewController?.view.addSubview(view)
+        await fulfillment(of: [shown], timeout: 10)
+        let content = try XCTUnwrap(view.subviews.first)
+        XCTAssertEqual(content.center, CGPoint(x: view.bounds.midX, y: view.bounds.midY))
+        XCTAssertEqual(content.alpha, 1)
+        XCTAssertTrue(content.subviews.allSatisfy { $0.alpha == 1 && $0.bounds.width > 0 && $0.bounds.height > 0 })
+        let started = ContinuousClock.now
+        view.leave { gone.fulfill() }
+        view.leave { XCTFail("left twice") }
+        await fulfillment(of: [gone], timeout: 10)
+        XCTAssertGreaterThan(ContinuousClock.now - started, .milliseconds(300))
+        XCTAssertEqual(content.alpha, 0)
+    }
+}
+
+@MainActor
 final class ReminderTests: XCTestCase {
     func testScheduleCoversExamsReviewsAndTasks() throws {
         ["notify.exams", "notify.reviews", "notify.tasks", "notify.reviewTime", "notify.taskTime"].forEach { UserDefaults.standard.removeObject(forKey: $0) }
