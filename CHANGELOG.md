@@ -10,6 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Added: "Any order" on fill-in-the-blank cards, for lists. An answer counts in whichever blank it is typed, each one once. Agents can set `any_order`.
 - Added: tasks repeat on any days you pick, such as every Tuesday and Saturday, and numbering counts up on each one. Quick add understands "every tue and sat". Agents can set `repeat_days`.
 - Added: subtasks, for the parts of a lecture such as explanation video, classwork and homework. Repeating tasks start the next one with the same parts unticked.
+- Added: three tab styles in Settings: Pebble, Ink and Folio (the default). Tabs fit their names, grow in, shrink away, and one highlight glides between them.
+- Added: ten focus backgrounds: Andromeda, Saturn, Liftoff, Waterfall and Golden field in ASCII, and Above the clouds, Winter cabin, Lighthouse, Night train and Deep sea in pixel art.
+- Added: a setting to hide the search bar. Tabs then move up into the top bar beside the window buttons, or the bar slims when tabs are off. Ctrl+K still opens search.
+- Changed: the flip clock is made of folding YEX cards with serif numbers, and the progress bar clock is centred.
+- Changed: more ambitious quotes on Home and the countdown card.
+- Changed: messages such as "Task deleted" match the theme instead of being dark in light mode.
 - Changed: everything that opens now closes with matching motion: side panels, menus, dialogs, search, messages, expanding sections and task rows.
 - Changed: the task panel is a floating card with grouped settings and a "Focus on this" button; exam and goal panels use the same card.
 - Changed: fill-in-the-blank cards are answered inside numbered highlighter marks in the sentence, like the iPhone app. Enter moves to the next blank, corrections appear in place, and a blank's length no longer gives the answer away. Math blanks have symbol keys, a live preview, and accept any equal form ("1/2 sin 2θ" or "sin(2θ)/2").
@@ -19,8 +25,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Fixed: blanks whose answer contains braces, such as `{{$\frac{1}{2}$}}`, work.
 - Fixed: typed answers no longer lose marks for a missing "the" or "is", equations match either way round ("XL = XC"), and joined formulas ("X_L = X_C, thus Z = R") earn marks part by part.
 - Fixed: review sessions no longer stay in the original order after one stray click. Shuffle is on again, and its button now says "Shuffled" or "In order".
+- Fixed: an answer opened by accident in review can be closed again with Space, Enter or "Hide answer", before anything is graded. A second Enter or a held key no longer grades an essay "Again".
+- Changed: the selected page in the sidebar is one highlight that flows to the next page.
+- Changed: tabs in the top bar sit lower, level with the back and forward arrows.
+- Changed: Review buttons on decks and presets are navy, with a dot before the number ("Review · 49").
+- Changed: the Focus card on Home no longer names the timer type.
+- Fixed: YEX could stop responding for several seconds after moving tabs or switching pages.
+- Fixed: the glass edge on main buttons is even at every zoom level.
+- Fixed: focus clocks: times over an hour fit inside the gauge, the gauge and bar turn over with the minute, and flip tiles never flash the next number early.
+- Fixed: a tab name no longer shows dots while its tab widens, and play and skip icons are larger with a clear shape.
+- Fixed: review cards keep their width when a long answer opens or closes.
 - Fixed: grading with a number key no longer types that number into the next card.
 - Fixed: after an update that adds new fields, sync downloads everything once, so nothing an older version skipped stays missing.
+
+### iOS companion 1.6.5 (build 21)
+- Added: "Hide answer" in review, for an answer opened by accident.
+- Changed: more ambitious lines on the countdown card and widgets.
 
 ### iOS companion 1.6.4 (build 20)
 - Changed: replaced the two bubbly sounds. A wrong answer plays two low wooden notes with an unresolved drop, and taps use the clean tick.

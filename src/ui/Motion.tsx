@@ -112,7 +112,7 @@ export function Odometer({ value, className }: { value: string; className?: stri
   return (
     <span className={cn("inline-flex tabular", className)} aria-label={value}>
       {value.split("").map((ch, i) => (
-        <span key={i} className="relative inline-block overflow-hidden">
+        <span key={i} className="relative inline-block [overflow-clip-margin:0.1em] [overflow:clip]">
           <span key={ch} className="inline-block" style={{ animation: "digit-in 360ms var(--ease-spring)" }}>
             {ch}
           </span>

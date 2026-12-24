@@ -14,7 +14,7 @@ function glyph(name: string, children: ReactNode) {
   return G as PhosphorIcon;
 }
 
-export const PlayIcon = glyph("PlayIcon", <path d="M94 74v108l88-54z" strokeWidth={52} />);
+export const PlayIcon = glyph("PlayIcon", <path d="M66 54v148l126-74z" strokeWidth={36} />);
 export const PauseIcon = glyph(
   "PauseIcon",
   <>
@@ -26,7 +26,7 @@ export const StopIcon = glyph("StopIcon", <rect x={52} y={52} width={152} height
 export const SkipForwardIcon = glyph(
   "SkipForwardIcon",
   <>
-    <path d="M68 78v100l80-50z" strokeWidth={48} />
+    <path d="M60 62v132l108-66z" strokeWidth={34} />
     <rect x={186} y={52} width={32} height={152} rx={16} />
   </>,
 );

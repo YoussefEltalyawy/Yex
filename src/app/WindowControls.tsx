@@ -20,7 +20,7 @@ export function WindowControls({ className }: { className?: string }) {
   }, []);
 
   if (!isTauri) return null;
-  const btn = "no-drag grid h-full w-[46px] place-items-center text-fg-2 transition-colors duration-100";
+  const btn = "grid h-full w-[46px] place-items-center text-fg-2 transition-colors duration-100";
   return (
     <div className={cn("flex h-9 items-stretch", className)}>
       <button className={cn(btn, "hover:bg-hover hover:text-fg")} onClick={() => win?.minimize()} aria-label="Minimize">

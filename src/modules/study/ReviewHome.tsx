@@ -432,8 +432,8 @@ export function ReviewHome() {
                           Study all
                         </Button>
                         {due(t) > 0 && (
-                          <Button size="sm" variant="outline" className="tabular" onClick={() => start({ subject: s.id, label: s.name })}>
-                            Review {due(t)}
+                          <Button size="sm" variant="solid" className="tabular" onClick={() => start({ subject: s.id, label: s.name })}>
+                            Review · {due(t)}
                           </Button>
                         )}
                         <IconButton icon={CaretRightIcon} size="sm" label={isOpen ? "Hide chapters" : "Show chapters"} onClick={() => toggleExpand(s.id)} className={cn("transition-transform", isOpen && "rotate-90")} />
@@ -484,7 +484,7 @@ export function ReviewHome() {
                                             </Button>
                                           )}
                                           <Button size="xs" variant="ghost" icon={BrainIcon} onClick={() => start({ lesson: l.id })}>
-                                            {due(lt) ? `Review ${due(lt)}` : "Practice"}
+                                            {due(lt) ? `Review · ${due(lt)}` : "Practice"}
                                           </Button>
                                         </div>
                                       );
@@ -568,7 +568,7 @@ export function ReviewHome() {
                 Study all {selOpen}
               </Button>
               <Button size="sm" variant="solid" disabled={!selDue} onClick={() => start({ ...selectionScope(), source, label: describe(selectionScope()) })}>
-                Review {selDue} due
+                Review · {selDue} due
               </Button>
               <IconButton icon={XIcon} label="Clear selection" size="sm" onClick={clearSelection} />
             </div>
@@ -657,7 +657,7 @@ function PresetCard({
         <span className="flex-1 text-xs tabular text-fg-3">
           <b className={cn("text-sm font-semibold", d ? "text-fg" : "text-fg-4")}>{d}</b> due · {open(tally)} open
         </span>
-        <Button size="sm" variant="outline" disabled={!open(tally)} onClick={() => onStart()}>
+        <Button size="sm" variant={d ? "solid" : "outline"} disabled={!open(tally)} onClick={() => onStart()}>
           {d ? "Review" : "Practice"}
         </Button>
       </div>

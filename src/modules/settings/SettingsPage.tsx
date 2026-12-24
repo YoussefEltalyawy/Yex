@@ -5,7 +5,7 @@ import { PageHeader } from "@/app/PageHeader";
 import SyncSection from "@/modules/settings/SyncSection";
 import { backend, isTauri } from "@/lib/backend";
 import { useSetting } from "@/lib/query";
-import { type ColorPalette, type ThemePref, useApp, type WindowMaterial } from "@/lib/store";
+import { type ColorPalette, type TabLook, type ThemePref, useApp, type WindowMaterial } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import { play, soundPrefs } from "@/lib/sound";
 import { applyArabicScale, type ArabicScale, getArabicScale } from "@/lib/arabicFont";
@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { DEFAULT_SETTINGS, timer, useTimer } from "@/modules/focus/timer";
 import type { PageProps } from "@/modules/types";
 import { Button, Card, Icon, type IconType, Input, Kbd } from "@/ui/core";
+import { Collapse } from "@/ui/Motion";
 import { DatePicker, Segmented, Switch } from "@/ui/overlay";
 import { parseDate } from "@/lib/dates";
 import { DEFAULT_EXAM_DATE, DEFAULT_START_DATE } from "@/modules/home/Countdown";
@@ -39,6 +40,28 @@ function Row({ label, hint, children }: { label: string; hint?: React.ReactNode;
       </div>
       <div className="flex shrink-0 items-center gap-2">{children}</div>
     </div>
+  );
+}
+
+/** The open tab of each style, in miniature. */
+function TabLookIcon({ look }: { look: TabLook }) {
+  return (
+    <svg viewBox="0 0 18 12" width={18} height={12} fill="none" aria-hidden>
+      {look === "pebble" && <rect x="1.5" y="2" width="15" height="8" rx="4" stroke="currentColor" strokeOpacity="0.55" />}
+      {look === "ink" && (
+        <>
+          <rect x="1.5" y="1.5" width="15" height="9" rx="2.5" stroke="currentColor" strokeOpacity="0.55" />
+          <path d="M5 10.5h8" stroke="var(--accent)" strokeWidth="2" />
+        </>
+      )}
+      {look === "folio" && (
+        <>
+          <path d="M0 10.5h18" stroke="currentColor" strokeOpacity="0.35" />
+          <path d="M3.5 10V4A2.5 2.5 0 0 1 6 1.5h6A2.5 2.5 0 0 1 14.5 4v6" stroke="currentColor" strokeOpacity="0.55" />
+          <path d="M3 10.5h12" stroke="var(--accent)" strokeWidth="2" />
+        </>
+      )}
+    </svg>
   );
 }
 
@@ -87,7 +110,7 @@ const SHORTCUTS: [string, string][] = [
   ["Ctrl Shift Space", "Start / pause the focus timer"],
   ["Ctrl \\", "Toggle sidebar"],
   ["Alt ← / →", "Back / forward"],
-  ["Space", "Start/pause (Focus) · reveal answer (Review)"],
+  ["Space", "Start/pause (Focus) · show/hide answer (Review)"],
   ["1 – 4", "Grade a review card"],
   ["Ctrl Enter", "Save a mistake"],
 ];
@@ -118,6 +141,8 @@ export default function SettingsPage({ params }: PageProps) {
   const colorPalette = useApp((s) => s.colorPalette);
   const zoom = useApp((s) => s.zoom);
   const tabsEnabled = useApp((s) => s.tabsEnabled);
+  const tabLook = useApp((s) => s.tabLook);
+  const searchBar = useApp((s) => s.searchBar);
   const [name, setName] = useSetting("profile.name", "");
   const [draft, setDraft] = useState(name);
   const ts = useTimer((s) => s.settings);
@@ -200,9 +225,29 @@ export default function SettingsPage({ params }: PageProps) {
                 </Button>
               )}
             </Row>
+            <Row label="Search bar" hint="Show the search box at the top. Ctrl+K opens search either way; without the box, tabs move up into its place">
+              <Switch label="Search bar" checked={searchBar} onChange={(v) => useApp.getState().setSearchBar(v)} />
+            </Row>
             <Row label="Tabs" hint="Keep several pages open, like a browser — Ctrl+T new tab, Ctrl+W close, Ctrl+Tab switch, Ctrl/middle-click a sidebar item to open it in a new tab">
               <Switch label="Tabs" checked={tabsEnabled} onChange={(v) => useApp.getState().setTabsEnabled(v)} />
             </Row>
+            <Collapse open={tabsEnabled}>
+              <Row label="Tab style" hint="How the open tab stands out">
+                <Segmented<TabLook>
+                  value={tabLook}
+                  onChange={(l) => useApp.getState().setTabLook(l)}
+                  options={(["pebble", "ink", "folio"] as const).map((look) => ({
+                    value: look,
+                    label: (
+                      <span className="inline-flex items-center gap-1.5">
+                        <TabLookIcon look={look} />
+                        {look[0].toUpperCase() + look.slice(1)}
+                      </span>
+                    ),
+                  }))}
+                />
+              </Row>
+            </Collapse>
             <Row label="Arabic text size" hint="Arabic script looks smaller than Latin at the same size — this enlarges only Arabic letters, everywhere">
               <Segmented<ArabicScale>
                 size="sm"

@@ -14,6 +14,7 @@ import { subjectIcon } from "@/ui/icons";
 import { Collapse } from "@/ui/Motion";
 import { Menu, useContextMenu } from "@/ui/overlay";
 import { PlayIcon, PauseIcon } from "@/ui/transport";
+import { NavHighlight } from "./NavHighlight";
 
 function NavRow({ active, icon, label, badge, onClick, collapsed, shortcut, tabRoute }: { active: boolean; icon: IconType; label: string; badge?: number | null; onClick: () => void; collapsed: boolean; shortcut?: string; tint?: string; tabRoute?: string }) {
   // With tabs on: Ctrl+click opens in a new tab, middle-click opens in a background tab.
@@ -25,12 +26,13 @@ function NavRow({ active, icon, label, badge, onClick, collapsed, shortcut, tabR
   };
   return (
     <button
+      data-nav-active={active || undefined}
       onClick={(e) => ((e.ctrlKey || e.metaKey) && inTab(false)) || onClick()}
       onAuxClick={(e) => e.button === 1 && inTab(true)}
       title={collapsed ? label : shortcut ? `${label} (${shortcut})` : undefined}
       className={cn(
         "group flex h-8 w-full items-center gap-2.5 rounded-lg px-2 text-base transition-colors duration-150",
-        active ? "bg-selected text-fg" : "text-fg/85 hover:bg-hover hover:text-fg",
+        active ? "text-fg" : "text-fg/85 hover:bg-hover hover:text-fg",
         collapsed && "justify-center px-0",
       )}
     >
@@ -52,9 +54,10 @@ function LessonNode({ lesson: l, route }: { lesson: Lesson; route: R }) {
   return (
     <>
       <button
+        data-nav-active={on || undefined}
         onClick={() => navigate("lesson", { id: l.id })}
         onContextMenu={ctx.onContextMenu}
-        className={cn("flex h-7 w-full items-center gap-2 rounded-md pl-5 pr-2 text-left text-sm transition-colors", on ? "bg-selected text-fg" : "text-fg-2 hover:bg-hover hover:text-fg")}
+        className={cn("flex h-7 w-full items-center gap-2 rounded-md pl-5 pr-2 text-left text-sm transition-colors", on ? "text-fg" : "text-fg-2 hover:bg-hover hover:text-fg")}
       >
         <span className={cn("size-1.5 shrink-0 rounded-full", l.status === "done" ? "bg-[var(--mint-fg)]" : l.status === "revised" ? "bg-[var(--sky-fg)]" : l.status === "in_progress" ? "bg-[var(--butter-fg)]" : "bg-fg-4")} />
         <span className="truncate" dir="auto">
@@ -125,8 +128,9 @@ function SubjectTree({ subject, chapters, lessons, route }: { subject: Subject; 
   return (
     <div>
       <div
+        data-nav-active={active || undefined}
         onContextMenu={ctx.onContextMenu}
-        className={cn("group flex h-8 items-center rounded-lg pr-1 transition-colors", active ? "bg-selected" : "hover:bg-hover")}
+        className={cn("group flex h-8 items-center rounded-lg pr-1 transition-colors", !active && "hover:bg-hover")}
       >
         <button onClick={() => toggle(subject.id)} className="grid h-8 w-6 shrink-0 place-items-center text-fg-4 hover:text-fg-2" aria-label={open ? "Collapse" : "Expand"}>
           <Icon icon={CaretRightIcon} size={12} className={cn("transition-transform duration-150", open && "rotate-90")} />
@@ -211,7 +215,8 @@ export function Sidebar() {
   };
 
   return (
-    <aside className={cn("flex h-full shrink-0 flex-col transition-[width] duration-200 ease-out", collapsed ? "w-[60px]" : "w-[248px]")}>
+    <aside className={cn("relative isolate flex h-full shrink-0 flex-col transition-[width] duration-200 ease-out", collapsed ? "w-[60px]" : "w-[248px]")}>
+      <NavHighlight />
       <div className={cn("flex h-10 shrink-0 items-center gap-2.5 px-4", collapsed && "justify-center px-0")}>
         <img src="/yex.png" alt="" className="pointer-events-none size-[22px] rounded-[6px]" draggable={false} />
         {!collapsed && <span className="text-[14px] font-semibold tracking-[-0.01em]">YEX</span>}
@@ -238,7 +243,8 @@ export function Sidebar() {
         ))}
       </nav>
 
-      <div className="mt-4 min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      <div data-nav-part className="mt-4 min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+        <div data-nav-part>
         {!collapsed ? (
           <>
             <div className="group flex h-7 items-center justify-between pl-2 pr-1">
@@ -270,6 +276,7 @@ export function Sidebar() {
             ))}
           </div>
         )}
+        </div>
       </div>
 
       <MiniTimer collapsed={collapsed} />

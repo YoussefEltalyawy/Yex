@@ -1,17 +1,19 @@
 import { Suspense, useEffect } from "react";
 import { backend, isTauri } from "@/lib/backend";
 import { invalidateAll } from "@/lib/query";
-import { navigate, useApp } from "@/lib/store";
+import { navigate, useApp, useTabsInBar } from "@/lib/store";
 import { TimerEngine } from "@/modules/focus/hooks";
 import { initFocusStateSync, useFocusRemote } from "@/modules/focus/remote";
 import { timer } from "@/modules/focus/timer";
 import { navItems, pages } from "@/modules/registry";
 import { MistakeEditor } from "@/modules/study/mistakes";
+import { cn } from "@/lib/utils";
 import { Empty } from "@/ui/core";
 import { Toaster } from "@/ui/Toaster";
 import { CommandPalette } from "./CommandPalette";
 import { PageHeader } from "./PageHeader";
 import { Sidebar } from "./Sidebar";
+import { Collapse } from "@/ui/Motion";
 import { TabStrip } from "./TabStrip";
 import { TopBar } from "./TopBar";
 
@@ -131,6 +133,8 @@ function PageHost() {
 export function Shell() {
   const mistakeDialog = useApp((s) => s.mistakeDialog);
   const tabsEnabled = useApp((s) => s.tabsEnabled);
+  const tabsInBar = useTabsInBar();
+  const collapsed = useApp((s) => s.sidebarCollapsed);
   useThemeSync();
   useShortcuts();
   useFocusRemote();
@@ -148,8 +152,13 @@ export function Shell() {
       <TopBar />
       <div className="flex min-h-0 flex-1">
         <Sidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
-          {tabsEnabled && <TabStrip />}
+        <div className={cn("flex min-w-0 flex-1 flex-col transition-[margin] duration-[240ms] ease-out", tabsInBar && "-mt-[43px]")}>
+          {/* In the bar, the strip clears the window buttons (plus a strip to drag the window by) and, over a narrow sidebar, the back buttons. */}
+          <div className={cn("shrink-0 transition-[margin] duration-200 ease-out", tabsInBar && "relative z-10 mr-[178px]", tabsInBar && collapsed && "ml-[34px]")}>
+            <Collapse open={tabsEnabled}>
+              <TabStrip />
+            </Collapse>
+          </div>
           <main className="relative isolate flex min-w-0 flex-1 flex-col overflow-hidden rounded-tl-[14px]">
             <PageHost />
           </main>

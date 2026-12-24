@@ -272,7 +272,7 @@ export default function SubjectPage({ params }: PageProps) {
                   Recent mistakes
                   {openMistakes.length > 0 && (
                     <Button size="xs" variant="ghost" onClick={() => navigate("review", { subject: subject.id })}>
-                      Review {openMistakes.length}
+                      Review · {openMistakes.length}
                     </Button>
                   )}
                 </div>

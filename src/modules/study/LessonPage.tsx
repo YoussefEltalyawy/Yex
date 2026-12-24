@@ -231,7 +231,7 @@ export default function LessonPage({ params }: PageProps) {
                   <div className="flex-1" />
                   {due > 0 && (
                     <Button size="sm" variant="ghost" icon={BrainIcon} onClick={() => navigate("review", { lesson: lesson.id })}>
-                      Review {due}
+                      Review · {due}
                     </Button>
                   )}
                   <Button size="sm" variant="solid" icon={PlusIcon} onClick={() => setAdding(true)}>

@@ -9,17 +9,17 @@ export const DEFAULT_EXAM_DATE = "2027-06-05";
 export const DEFAULT_START_DATE = "2026-09-26";
 
 const LINES = [
-  "Do it for future you.",
-  "Do it for younger you.",
-  "Do it for your mom.",
-  "Do it for your dad.",
   "It's always darkest before dawn.",
   "Per aspera ad astra.",
-  "One page at a time.",
-  "The pain of discipline, or the pain of regret.",
-  "Nobody is coming. It's on you — and you can.",
-  "Someday, these will be the good old days.",
-  "The dawn is already on its way.",
+  "Aim where nobody thinks you can reach.",
+  "The summit is taken, never given.",
+  "Make this the year they tell stories about.",
+  "You were not built for average.",
+  "Outwork every doubt they ever had.",
+  "Burn now. Shine for a lifetime.",
+  "Let your result do the talking.",
+  "Someone has to be first. Why not you?",
+  "Leave nothing on the page but greatness.",
 ];
 
 type Star = { x: number; y: number; r: number; phase: number; speed: number };

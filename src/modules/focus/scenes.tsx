@@ -4,6 +4,8 @@
  * ASCII scenes render crisp character grids. Pauses automatically when hidden.
  */
 import { useEffect, useRef } from "react";
+import { clamp, DENSITY, lerp, mix, ridge, rng, type SceneImpl } from "./scene-kit";
+import { cabin, clouds, deepsea, galaxy, liftoff, lighthouse, saturn, train, waterfall, wheat } from "./scenes-extra";
 
 export type BuiltinSceneKey =
   | "paper"
@@ -18,7 +20,17 @@ export type BuiltinSceneKey =
   | "astra"
   | "rain"
   | "city"
-  | "meadow";
+  | "meadow"
+  | "galaxy"
+  | "saturn"
+  | "liftoff"
+  | "waterfall"
+  | "wheat"
+  | "clouds"
+  | "cabin"
+  | "lighthouse"
+  | "train"
+  | "deepsea";
 
 export type SceneCategory = "ascii" | "atmosphere";
 
@@ -30,41 +42,27 @@ export const SCENES: Record<BuiltinSceneKey, { label: string; dark: boolean; hin
   sumi: { label: "Ink peaks", dark: true, hint: "ASCII mountain mist", category: "ascii" },
   waves: { label: "Moonlit sea", dark: true, hint: "ASCII ocean swells", category: "ascii" },
   aurora: { label: "Aurora", dark: true, hint: "ASCII northern lights", category: "ascii" },
+  galaxy: { label: "Andromeda", dark: true, hint: "ASCII spiral galaxy", category: "ascii" },
+  saturn: { label: "Saturn", dark: true, hint: "ASCII ringed planet", category: "ascii" },
+  liftoff: { label: "Liftoff", dark: true, hint: "ASCII rocket climb", category: "ascii" },
+  waterfall: { label: "Waterfall", dark: true, hint: "ASCII falls & mist", category: "ascii" },
+  wheat: { label: "Golden field", dark: false, hint: "ASCII wheat & wind", category: "ascii" },
   lake: { label: "Sunset lake", dark: true, hint: "Pixel twilight", category: "atmosphere" },
   sakura: { label: "Lantern shrine", dark: true, hint: "Pixel sakura dusk", category: "atmosphere" },
   astra: { label: "Ad astra", dark: true, hint: "Deep space", category: "atmosphere" },
   rain: { label: "Rain on glass", dark: true, hint: "Bokeh & raindrops", category: "atmosphere" },
   city: { label: "Night city", dark: true, hint: "Pixel skyline", category: "atmosphere" },
   meadow: { label: "Meadow", dark: false, hint: "Pixel daylight", category: "atmosphere" },
+  clouds: { label: "Above the clouds", dark: false, hint: "Pixel sunrise flight", category: "atmosphere" },
+  cabin: { label: "Winter cabin", dark: true, hint: "Pixel snowfall", category: "atmosphere" },
+  lighthouse: { label: "Lighthouse", dark: true, hint: "Pixel night beacon", category: "atmosphere" },
+  train: { label: "Night train", dark: true, hint: "Pixel viaduct", category: "atmosphere" },
+  deepsea: { label: "Deep sea", dark: true, hint: "Pixel jellyfish", category: "atmosphere" },
 };
-
-const rng = (seed: number) => () => {
-  seed |= 0;
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
-
-const ridge = (x: number, seed: number, amp: number, base: number) =>
-  base + amp * (Math.sin(x * 0.021 + seed) * 0.5 + Math.sin(x * 0.053 + seed * 2.1) * 0.3 + Math.sin(x * 0.13 + seed * 3.7) * 0.2);
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
-const mix = (c1: number[], c2: number[], t: number) => `rgb(${c1.map((v, i) => Math.round(lerp(v, c2[i], clamp(t)))).join(",")})`;
-
-type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number, t: number) => void;
-interface SceneImpl {
-  pixel?: [number, number];
-  fps?: number;
-  setup?: (w: number, h: number) => void;
-  draw: Draw;
-}
 
 /* ============================================================================
  * ASCII SCENES
  * ========================================================================== */
-
-const DENSITY = " .·:-=+*#%@";
 
 /* 1. ASCII Gargantua — Relativistic lensed black hole & accretion disk */
 function blackhole(): SceneImpl {
@@ -852,9 +850,19 @@ const factories: Partial<Record<BuiltinSceneKey, () => SceneImpl>> = {
   rain,
   city,
   meadow,
+  galaxy,
+  saturn,
+  liftoff,
+  waterfall,
+  wheat,
+  clouds,
+  cabin,
+  lighthouse,
+  train,
+  deepsea,
 };
 
-const PIXEL = new Set<BuiltinSceneKey>(["lake", "sakura", "city", "meadow"]);
+const PIXEL = new Set<BuiltinSceneKey>(["lake", "sakura", "city", "meadow", "clouds", "cabin", "lighthouse", "train", "deepsea"]);
 
 export function SceneCanvas({ scene, imageUrl, preview }: { scene: BuiltinSceneKey | "custom"; imageUrl?: string | null; preview?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);

@@ -7,7 +7,7 @@ import type { Exam, Subject, Task } from "@/lib/types";
 import { cn, EXAM_KINDS, plural } from "@/lib/utils";
 import { useNow, useTimerView } from "@/modules/focus/hooks";
 import { TaskPicker } from "@/modules/focus/parts";
-import { MODE_LABEL, PHASE_LABEL, timer } from "@/modules/focus/timer";
+import { PHASE_LABEL, timer } from "@/modules/focus/timer";
 import type { PageProps } from "@/modules/types";
 import { QuickAdd } from "@/modules/tasks/QuickAdd";
 import { TaskRow } from "@/modules/tasks/TaskRow";
@@ -51,11 +51,12 @@ function FocusCard() {
     <DocCard delay={60} className="pb-5">
       <CardTitle
         sub={
-          <span className="flex items-center gap-1.5">
-            {running && <span className="size-1.5 rounded-full bg-accent" style={{ animation: "breathe 1.6s ease-in-out infinite" }} />}
-            {MODE_LABEL[t.mode]}
-            {t.mode === "pomodoro" ? ` · Round ${t.cycle + 1}` : ""}
-          </span>
+          t.status !== "idle" && (
+            <span className="anim-fade flex items-center gap-1.5">
+              {running && <span className="size-1.5 rounded-full bg-accent" style={{ animation: "breathe 1.6s ease-in-out infinite" }} />}
+              {t.mode === "pomodoro" && `Round ${t.cycle + 1}`}
+            </span>
+          )
         }
         action={
           <Button size="sm" variant="ghost" iconRight={CaretRightIcon} onClick={() => navigate("focus")}>

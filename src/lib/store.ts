@@ -8,6 +8,8 @@ export interface Route {
 
 export type ThemePref = "system" | "light" | "dark";
 export type WindowMaterial = "solid" | "mica" | "acrylic";
+/** Pebble: floating capsule. Ink: raised tab with a line under its name. Folio: tab resting on a line across the page. */
+export type TabLook = "pebble" | "ink" | "folio";
 export type ColorPalette = "classic" | "yex" | "navy-accent";
 
 function parseHash(): Route {
@@ -70,6 +72,9 @@ interface AppState {
   mistakeDialog: { lessonId?: string } | null;
   paletteOpen: boolean;
   setPalette: (open: boolean) => void;
+  /** The search pill in the top bar; Ctrl+K works either way. */
+  searchBar: boolean;
+  setSearchBar: (on: boolean) => void;
   sidebarCollapsed: boolean;
   toggleSidebar: () => void;
   expanded: Record<string, boolean>;
@@ -77,6 +82,8 @@ interface AppState {
   /** Optional browser-style tabs. route/back/forward always mirror the active tab. */
   tabsEnabled: boolean;
   setTabsEnabled: (on: boolean) => void;
+  tabLook: TabLook;
+  setTabLook: (look: TabLook) => void;
   tabs: Tab[];
   activeTab: string;
   openTab: (route?: Route, opts?: { background?: boolean }) => void;
@@ -152,6 +159,11 @@ export const useApp = create<AppState>((set, get) => ({
   mistakeDialog: null,
   paletteOpen: false,
   setPalette: (paletteOpen) => set({ paletteOpen }),
+  searchBar: localStorage.getItem("yex-search-bar") !== "off",
+  setSearchBar(searchBar) {
+    localStorage.setItem("yex-search-bar", searchBar ? "on" : "off");
+    set({ searchBar });
+  },
   sidebarCollapsed: localStorage.getItem("yex-sidebar") === "collapsed",
   toggleSidebar() {
     const v = !get().sidebarCollapsed;
@@ -162,6 +174,11 @@ export const useApp = create<AppState>((set, get) => ({
   setTabsEnabled(on) {
     localStorage.setItem("yex-tabs", on ? "on" : "off");
     set({ tabsEnabled: on });
+  },
+  tabLook: (["pebble", "ink", "folio"] as const).find((l) => l === localStorage.getItem("yex-tab-look")) ?? "folio",
+  setTabLook(tabLook) {
+    localStorage.setItem("yex-tab-look", tabLook);
+    set({ tabLook });
   },
   ...initialTabs,
   openTab(route, opts) {
@@ -240,3 +257,6 @@ window.addEventListener("hashchange", () => {
 });
 
 export const navigate = (name: string, params?: Record<string, string>) => useApp.getState().navigate(name, params);
+
+/** Without the search box the tabs move up into the top bar, like a browser's. */
+export const useTabsInBar = () => useApp((s) => s.tabsEnabled && !s.searchBar);

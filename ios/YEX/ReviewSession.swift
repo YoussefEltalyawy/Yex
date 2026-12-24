@@ -84,7 +84,7 @@ struct ReviewSession: View {
                         if let row = model.row(item.entity, item.id) {
                             ScrollView { card(item, row).padding(18).padding(.bottom, 24) }
                                 .scrollDismissesKeyboard(.interactively)
-                                .safeAreaInset(edge: .bottom) { bottomBar(item, row).padding(.horizontal, 18).padding(.bottom, 8) }
+                                .safeAreaInset(edge: .bottom) { VStack(spacing: 8) { bottomBar(item, row) }.padding(.horizontal, 18).padding(.bottom, 8) }
                                 .id("\(index)-\(item.id)")
                                 .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
                         } else {
@@ -330,6 +330,7 @@ struct ReviewSession: View {
             let points = row.data.values("key_points")
             if row["format"] == "essay", !points.isEmpty {
                 let r = Double(covered.filter { $0 }.count) / Double(points.count)
+                if r == 0 { return nil }
                 return r == 1 ? "easy" : r >= 0.75 ? "good" : r >= 0.4 ? "hard" : "again"
             }
             return nil
@@ -349,6 +350,18 @@ struct ReviewSession: View {
     @ViewBuilder private func bottomBar(_ item: ReviewItem, _ row: Row) -> some View {
         if revealed {
             let s = suggested(item, row)
+            // An answer that was only opened can be closed again; a picked or checked one counts.
+            if picked == nil && pickedBool == nil && !clozeChecked {
+                Button {
+                    Feedback.play(.tick)
+                    withAnimation(.snappy) { revealed = false; covered = [] }
+                } label: {
+                    Label("Hide answer", systemImage: "eye.slash").font(.subheadline.weight(.medium)).foregroundStyle(theme.ink)
+                        .padding(.horizontal, 16).frame(height: 44).yexGlass()
+                }
+                .buttonStyle(.plain)
+                .transition(.opacity)
+            }
             HStack(spacing: 6) {
                 ForEach(grades, id: \.id) { g in
                     let d = ReviewQueue.days(reviewCount: row.data.int("review_count"), grade: g.id)

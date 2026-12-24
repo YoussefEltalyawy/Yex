@@ -55,11 +55,11 @@ After every change/version, run `npm run app:build` — it builds the installer 
 - **Design language** (benchmarks: Home, subject and Focus pages; judge in light mode first):
   - Card = `Card` from `src/ui/core.tsx` (16px radius, rim light + soft shadow via `shadow-card`). A card holds a group; rows live inside one card, one-liners and nested blocks use the flat `Well`. Never paint a background over a card edge, it hides the rim light.
   - Controls use `shadow-raised` with ~10px radius. Anything floating uses `glass` + `shadow-pop` (never `bg-surface`, which is translucent under Mica/Acrylic; never put `backdrop-blur` on its parent).
-  - One serif (`font-quote`) moment per page or key number, one `solid` button per view (Home: one per card), colour reserved for subjects and status, sentence-case labels.
+  - One serif (`font-quote`) moment per page or key number, one `solid` button per view (Home: one per card; Review: every deck and preset with cards due, written `Review · 49`), colour reserved for subjects and status, sentence-case labels.
   - The page create action is the `+` beside the title (`PageHeader onAdd`), never a second New button.
   - Details panels beside a list use `SidePanel` (floating card) inside a `PanelSlot`, which slides it in and out; its settings are very lightly tinted groups (2.5%, lighter than `Well`) of label-left, value-right lines.
   - On/off is always `Switch` or `SwitchRow` from `src/ui/overlay.tsx` (Radix behaviour, drawn as one SVG so the knob stays centred at every zoom), never an On/Off segmented control.
-  - Primary buttons are a solid fill with a lit glass edge, never a lighter glow inside (`.btn-glass`, via `variant="solid"`); labelled solid and outline buttons are capsules, icon-only buttons keep the control radius. Transport icons come from `src/ui/transport.tsx` (soft corners), only on real timer controls; other buttons need no play icon. Checkboxes draw through `CheckBox` in `src/ui/overlay.tsx`. No hover scaling on buttons.
+  - Primary buttons are a solid fill with a lit glass edge, never a lighter glow inside (`.btn-glass`, via `variant="solid"`; the edge is the button's own border, since a separate layer breaks at 105% zoom, so check UI there too); labelled solid and outline buttons are capsules, icon-only buttons keep the control radius. Transport icons come from `src/ui/transport.tsx` (soft corners), only on real timer controls; other buttons need no play icon. Checkboxes draw through `CheckBox` in `src/ui/overlay.tsx`. No hover scaling on buttons.
 - Craft-inspired: warm paper canvas, white cards with soft shadows (no hard borders), colored icon tiles, raised white selection pills, soft tinted page covers (`tint-cover`, `home-cover`), bold sans titles (`font-display`), accent-colored primary buttons, pill segmented controls.
 - **Never use emoji as icons.** UI icons come from Phosphor (`@phosphor-icons/react`, MIT; import the `*Icon` names, render via `<Icon>` from `src/ui/core.tsx`, selected nav items use `weight="fill"`). Subject icons stay Hugeicons: keys from `src/ui/icons.tsx` (must match `SUBJECT_ICONS` in schema.rs).
 - Tokens in `src/styles/index.css`: `text-fg/-2/-3/-4`, `bg-canvas/surface/surface-2/hover/selected`, `shadow-card/pop/panel`, `accent`, pastel tints via `tint-<color>` + `tint-bg|tint-text|tint-solid`. Serif display font via `font-display`.
@@ -69,6 +69,8 @@ After every change/version, run `npm run app:build` — it builds the installer 
 - Never trust markdown HTML (agents can write notes): `src/ui/Markdown.tsx` escapes raw HTML and sanitizes links.
 
   - **Micro-interactions are part of every feature**, not polish: decide how each thing appears, leaves, moves and responds before writing it. Nothing may pop in or vanish. Use `Collapse`, `MotionList` and `usePresence` from `src/ui/Motion.tsx`; `Popover`, `Menu`, `Dialog` and `PanelSlot` already animate both ways. Closing content is `inert`.
+
+- Window dragging uses `data-tauri-drag-region` only. Never use CSS `app-region`: WebView2 recalculates those areas on the window's own thread whenever anything near them moves, and animated tabs froze the app for up to 20 seconds.
 
 ## Versioning & releases
 - `package.json` `version` is the single source of truth for the desktop app. `src-tauri/tauri.conf.json` points at it (`"version": "../package.json"`); `scripts/version.mjs` mirrors it into the Cargo workspace, `package-lock.json`, `Cargo.lock` and `sync-relay/package.json`.

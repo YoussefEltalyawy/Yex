@@ -3,17 +3,17 @@ import Foundation
 let defaultExamDate = "2027-06-05"
 let defaultStartDate = "2026-09-26"
 let countdownLines = [
-    "Do it for future you.",
-    "Do it for younger you.",
-    "Do it for your mom.",
-    "Do it for your dad.",
     "It's always darkest before dawn.",
     "Per aspera ad astra.",
-    "One page at a time.",
-    "The pain of discipline, or the pain of regret.",
-    "Nobody is coming. It's on you — and you can.",
-    "Someday, these will be the good old days.",
-    "The dawn is already on its way.",
+    "Aim where nobody thinks you can reach.",
+    "The summit is taken, never given.",
+    "Make this the year they tell stories about.",
+    "You were not built for average.",
+    "Outwork every doubt they ever had.",
+    "Burn now. Shine for a lifetime.",
+    "Let your result do the talking.",
+    "Someone has to be first. Why not you?",
+    "Leave nothing on the page but greatness.",
 ]
 
 func fmtMinutes(_ m: Double) -> String {

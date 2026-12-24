@@ -1,4 +1,4 @@
-import { BrainIcon, CaretRightIcon, CheckCircleIcon, EyeIcon, FireIcon, LeafIcon, ListNumbersIcon, MedalIcon, PlusIcon, ShuffleIcon, XCircleIcon } from "@phosphor-icons/react";
+import { BrainIcon, CaretRightIcon, CheckCircleIcon, EyeIcon, EyeSlashIcon, FireIcon, LeafIcon, ListNumbersIcon, MedalIcon, PlusIcon, ShuffleIcon, XCircleIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { today } from "@/lib/dates";
@@ -24,6 +24,22 @@ const stage = (n: number) => LADDER[Math.min(Math.max(n, 0), LADDER.length - 1)]
 const intervalDays = (reviewCount: number, g: ReviewGrade) =>
   g === "again" ? 1 : g === "hard" ? Math.min(stage(reviewCount), 3) : g === "good" ? stage(reviewCount) : stage(reviewCount + 1);
 const fmtDays = (d: number) => (d === 1 ? "1 day" : d < 30 ? `${d} days` : d < 60 ? "1 month" : "2 months");
+
+/** Opens and closes the answer from the same spot, so an accidental reveal is undone the way it happened. */
+function AnswerToggle({ shown, last, label, onClick }: { shown: boolean; /** Nothing follows it in the card, so it takes the card's corners. */ last: boolean; label: string; onClick: () => void }) {
+  return (
+    <button data-answer-toggle aria-expanded={shown} aria-label={shown ? "Hide answer" : label} onClick={onClick} className={cn("flex h-14 w-full items-center justify-center gap-2 border-t border-stroke text-base font-medium text-fg-2 transition-colors hover:bg-hover hover:text-fg focus-visible:!-outline-offset-3", last && "rounded-b-2xl")}>
+      {/* Both labels share one cell, so they cross-fade in place. */}
+      <span className="grid">
+        {([false, true] as const).map((on) => (
+          <span key={String(on)} aria-hidden className={cn("col-start-1 row-start-1 flex items-center justify-center gap-2 transition-opacity duration-200", on === shown ? "opacity-100" : "opacity-0")}>
+            <Icon icon={on ? EyeSlashIcon : EyeIcon} size={16} /> {on ? "Hide answer" : label} <Kbd className="ml-1">Space</Kbd>
+          </span>
+        ))}
+      </span>
+    </button>
+  );
+}
 
 const GRADES: { g: ReviewGrade; label: string; key: string; cls: string }[] = [
   { g: "again", label: "Again", key: "1", cls: "tint-rose" },
@@ -194,6 +210,8 @@ function ReviewSession({ params }: PageProps) {
       if (interactiveMistakeMcq && picked != null) return picked === m.correct_choice ? "good" : "again";
       if (m.format === "essay" && m.key_points.length) {
         const r = covered.filter(Boolean).length / m.key_points.length;
+        // Nothing ticked yet is not a grade: a stray second Enter must not mark the card "Again".
+        if (!r) return null;
         return r === 1 ? "easy" : r >= 0.75 ? "good" : r >= 0.4 ? "hard" : "again";
       }
       return null;
@@ -218,9 +236,15 @@ function ReviewSession({ params }: PageProps) {
     setFeedback(null);
   };
 
-  const reveal = () => {
-    if (revealed) return;
-    setRevealed(true);
+  // Once an answer is picked or checked it counts; an answer that was only opened can be closed again.
+  const answered = picked != null || pickedBool != null || clozeChecked;
+  const canHide = revealed && !answered;
+  // Whether a flashcard has anything to say under the question once its answer is open.
+  const cardAnswerOpen = revealed && !!fc && (fc.format === "basic" || !!fc.explanation || (answered && (!interactiveCardCloze || clozeExpected.length > 1)));
+  const toggleAnswer = () => {
+    if (revealed && !canHide) return;
+    setRevealed(!revealed);
+    setCovered([]);
     play("flip");
   };
 
@@ -271,6 +295,12 @@ function ReviewSession({ params }: PageProps) {
       // Physical keys (e.code) so shortcuts work on any layout — with Arabic active, T types "ف" and F types "ب".
       const letter = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
       const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1] ?? (/^\d$/.test(e.key) ? e.key : null);
+      const opener = e.code === "Space" || e.key === "Enter";
+      // A held key must not flip the answer back and forth, or run on into a grade.
+      if (e.repeat) {
+        if (opener) e.preventDefault();
+        return;
+      }
       if (!revealed) {
         if ((interactiveMistakeMcq || interactiveCardMcq) && /^[a-h]$/.test(letter)) {
           const choices = m?.choices ?? fc?.choices ?? [];
@@ -278,10 +308,18 @@ function ReviewSession({ params }: PageProps) {
           if (i < choices.length) pickMcq(i);
         } else if (interactiveCardTf && (letter === "t" || letter === "f")) {
           pickTf(letter === "t");
-        } else if (e.code === "Space" || e.key === "Enter") {
+        } else if (opener) {
           e.preventDefault();
-          reveal();
+          toggleAnswer();
         }
+        return;
+      }
+      if (opener && canHide && !(e.key === "Enter" && suggested)) {
+        // Space still ticks a focused key point or presses a focused button.
+        const control = (e.target as HTMLElement).closest("button, a, [role='checkbox']");
+        if (control && !control.hasAttribute("data-answer-toggle")) return;
+        e.preventDefault();
+        toggleAnswer();
         return;
       }
       const g = e.key === "Enter" && suggested ? suggested : GRADES.find((x) => x.key === digit)?.g;
@@ -349,7 +387,7 @@ function ReviewSession({ params }: PageProps) {
           </div>
         }
       />
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
         <div className="flex min-h-full w-full flex-col px-10 pb-16 pt-6">
           {!isLoading && queue && queue.length === 0 && (
             <Empty
@@ -437,18 +475,25 @@ function ReviewSession({ params }: PageProps) {
                       {m.format === "mcq" && m.choices.length > 0 && (
                         <div className="mt-5">
                           <ChoiceList choices={m.choices} correct={m.correct_choice} mine={interactiveMistakeMcq ? picked : m.my_choice} revealed={revealed} onPick={interactiveMistakeMcq ? pickMcq : undefined} size="lg" wide />
-                          {!revealed && interactiveMistakeMcq && <div className="mt-3 text-xs text-fg-4">Pick an answer — click or press {m.choices.map((_, i) => letter(i)).join(" / ")}</div>}
+                          {interactiveMistakeMcq && (
+                            <Collapse open={!revealed}>
+                              <div className="pt-3 text-xs text-fg-4">Pick an answer — click or press {m.choices.map((_, i) => letter(i)).join(" / ")}</div>
+                            </Collapse>
+                          )}
                         </div>
                       )}
-                      {m.format === "essay" && !revealed && (
-                        <div className="mt-5 rounded-xl bg-surface-2 px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-stroke)] focus-within:bg-surface focus-within:shadow-[inset_0_0_0_1px_var(--color-accent),0_0_0_3px_var(--color-accent-soft)]">
-                          <AutoTextarea value={attempt} onChange={(e) => setAttempt(e.target.value)} placeholder="Write your answer from memory (optional) — then compare with the model answer." className="min-h-[72px] text-base leading-relaxed" />
-                        </div>
+                      {m.format === "essay" && (
+                        <Collapse open={!revealed}>
+                          <div className="mt-5 rounded-xl bg-surface-2 px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-stroke)] focus-within:bg-surface focus-within:shadow-[inset_0_0_0_1px_var(--color-accent),0_0_0_3px_var(--color-accent-soft)]">
+                            <AutoTextarea value={attempt} onChange={(e) => setAttempt(e.target.value)} placeholder="Write your answer from memory (optional) — then compare with the model answer." className="min-h-[72px] text-base leading-relaxed" />
+                          </div>
+                        </Collapse>
                       )}
                     </div>
 
-                    {revealed ? (
-                      <div className="anim-answer-reveal space-y-3 border-t border-stroke px-6 py-5">
+                    <Collapse open={!interactiveMistakeMcq || canHide}><AnswerToggle shown={revealed} last={!revealed} label={m.format === "essay" ? "Show model answer" : "Show answer"} onClick={toggleAnswer} /></Collapse>
+                    <Collapse open={revealed}>
+                      <div className="space-y-3 border-t border-stroke px-6 py-5">
                         {interactiveMistakeMcq && picked != null && (
                           <div className={cn("rounded-xl px-4 py-3 text-base font-semibold tint-bg tint-text", picked === m.correct_choice ? "tint-mint" : "tint-rose")}>
                             {picked === m.correct_choice
@@ -513,13 +558,7 @@ function ReviewSession({ params }: PageProps) {
                           </div>
                         )}
                       </div>
-                    ) : (
-                      !interactiveMistakeMcq && (
-                        <button onClick={reveal} className="flex h-14 w-full items-center justify-center gap-2 rounded-b-2xl border-t border-stroke text-base font-medium text-fg-2 transition-colors hover:bg-hover hover:text-fg">
-                          <Icon icon={EyeIcon} size={16} /> {m.format === "essay" ? "Show model answer" : "Show answer"} <Kbd className="ml-1">Space</Kbd>
-                        </button>
-                      )
-                    )}
+                    </Collapse>
                   </>
                 )}
 
@@ -568,7 +607,11 @@ function ReviewSession({ params }: PageProps) {
                       {fc.format === "mcq" && fc.choices.length > 0 && (
                         <div className="mt-5">
                           <ChoiceList choices={fc.choices} correct={fc.correct_choice} mine={picked} revealed={revealed} onPick={interactiveCardMcq ? pickMcq : undefined} size="lg" wide />
-                          {!revealed && interactiveCardMcq && <div className="mt-3 text-xs text-fg-4">Pick an answer — click or press {fc.choices.map((_, i) => letter(i)).join(" / ")}</div>}
+                          {interactiveCardMcq && (
+                            <Collapse open={!revealed}>
+                              <div className="pt-3 text-xs text-fg-4">Pick an answer — click or press {fc.choices.map((_, i) => letter(i)).join(" / ")}</div>
+                            </Collapse>
+                          )}
                         </div>
                       )}
 
@@ -602,8 +645,9 @@ function ReviewSession({ params }: PageProps) {
                       )}
                     </div>
 
-                    {revealed && (!interactiveCardCloze || fc.explanation || (clozeChecked && clozeExpected.length > 1)) && (
-                      <div className="anim-answer-reveal space-y-3 border-t border-stroke px-6 py-5">
+                    <Collapse open={fc.format === "basic" || canHide}><AnswerToggle shown={revealed} last={!cardAnswerOpen} label="Show answer" onClick={toggleAnswer} /></Collapse>
+                    <Collapse open={cardAnswerOpen}>
+                      <div className="space-y-3 border-t border-stroke px-6 py-5">
                         {fc.format === "basic" && fc.back && (
                           <div className="rounded-xl px-4 py-3 tint-mint tint-bg">
                             <div className="text-xs font-bold uppercase tracking-wider tint-text">Answer</div>
@@ -632,14 +676,14 @@ function ReviewSession({ params }: PageProps) {
                           </div>
                         )}
                       </div>
-                    )}
+                    </Collapse>
                     {interactiveCardCloze && (
                       <Collapse open={!revealed}>
                         <div className="flex items-center gap-2 border-t border-stroke px-6 py-3">
                           <Button variant="solid" onClick={checkCloze} disabled={!clozeInputs.some((v) => v?.trim())}>
                             Check
                           </Button>
-                          <Button variant="ghost" onClick={reveal}>
+                          <Button variant="ghost" onClick={toggleAnswer}>
                             Show answer
                           </Button>
                           <div className="flex-1" />
@@ -649,38 +693,33 @@ function ReviewSession({ params }: PageProps) {
                         </div>
                       </Collapse>
                     )}
-                    {fc.format === "basic" && !revealed && (
-                      <button onClick={reveal} className="flex h-14 w-full items-center justify-center gap-2 rounded-b-2xl border-t border-stroke text-base font-medium text-fg-2 transition-colors hover:bg-hover hover:text-fg">
-                        <Icon icon={EyeIcon} size={16} /> Show answer <Kbd className="ml-1">Space</Kbd>
-                      </button>
-                    )}
                   </>
                 )}
               </article>
 
-              {revealed && (
-                <>
-                  <div className="anim-rise mx-auto mt-5 grid w-full max-w-[920px] grid-cols-4 gap-2">
-                    {GRADES.map(({ g, label, key, cls }) => (
-                      <button
-                        key={g}
-                        onClick={() => grade(g)}
-                        className={cn(
-                          "flex flex-col items-center gap-0.5 rounded-2xl py-3 tint-bg transition-all hover:-translate-y-0.5 active:translate-y-0",
-                          cls,
-                          suggested === g && "shadow-[inset_0_0_0_2px_var(--tint-fg)]",
-                          suggested && suggested !== g && "opacity-60 hover:opacity-100",
-                        )}
-                      >
-                        <span className="text-base font-bold tint-text">{label}</span>
-                        <span className="text-xs text-fg-3">{fmtDays(intervalDays(current.item.review_count, g))}</span>
-                        <Kbd className="mt-1">{key}</Kbd>
-                      </button>
-                    ))}
-                  </div>
-                  {suggested && <div className="mt-2 text-center text-xs text-fg-4">Enter accepts the suggestion</div>}
-                </>
-              )}
+              <Collapse open={revealed}>
+                <div className="mx-auto mt-5 grid w-full max-w-[920px] grid-cols-4 gap-2">
+                  {GRADES.map(({ g, label, key, cls }) => (
+                    <button
+                      key={g}
+                      onClick={() => grade(g)}
+                      className={cn(
+                        "flex flex-col items-center gap-0.5 rounded-2xl py-3 tint-bg transition-all hover:-translate-y-0.5 active:translate-y-0",
+                        cls,
+                        suggested === g && "shadow-[inset_0_0_0_2px_var(--tint-fg)]",
+                        suggested && suggested !== g && "opacity-60 hover:opacity-100",
+                      )}
+                    >
+                      <span className="text-base font-bold tint-text">{label}</span>
+                      <span className="text-xs text-fg-3">{fmtDays(intervalDays(current.item.review_count, g))}</span>
+                      <Kbd className="mt-1">{key}</Kbd>
+                    </button>
+                  ))}
+                </div>
+                <Collapse open={!!suggested}>
+                  <div className="pt-2 text-center text-xs text-fg-4">Enter accepts the suggestion</div>
+                </Collapse>
+              </Collapse>
 
               {current.item.lesson_id && (
                 <button

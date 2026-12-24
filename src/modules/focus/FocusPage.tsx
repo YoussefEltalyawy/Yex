@@ -119,9 +119,9 @@ function ClockStylePreview({ style }: { style: ClockStyle }) {
     return (
       <div className="flex items-center gap-1">
         {["25", "00"].map((v) => (
-          <span key={v} className="relative grid h-7 w-7 place-items-center rounded-md bg-[#1c1d22] text-[11px] font-bold text-white tabular">
+          <span key={v} className="relative grid h-7 w-7 place-items-center rounded-md bg-surface font-quote text-[14px] text-fg shadow-raised tabular">
             {v}
-            <span className="absolute inset-x-0 top-1/2 h-px bg-black/70" />
+            <span className="absolute inset-x-0 top-1/2 h-px bg-fg/15" />
           </span>
         ))}
       </div>
@@ -138,7 +138,7 @@ function ClockStylePreview({ style }: { style: ClockStyle }) {
     return (
       <svg width="34" height="26" viewBox="0 0 34 26">
         <path d="M 5 22 A 13 13 0 1 1 29 22" fill="none" stroke="currentColor" strokeOpacity="0.18" strokeWidth="3" strokeLinecap="round" />
-        <path d="M 5 22 A 13 13 0 1 1 25 8" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+        <path d="M 5 22 A 13 13 0 0 1 25.4 7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
       </svg>
     );
   if (style === "pie")

@@ -343,27 +343,25 @@ html[data-material="acrylic"].dark {
   background: rgb(var(--surface-2-rgb) / 0.88);
 }
 
-/* Primary button: solid fill with a glass edge that catches light at two corners. Nothing lightens the inside. */
+/* Primary button: solid fill with a glass edge that catches light at two corners. Nothing lightens the inside.
+   The edge is the button's own border: as a separate layer it lands on other pixels than the fill at 105% zoom. */
+@property --rim { syntax: "<number>"; inherits: true; initial-value: 0.7; }
 .btn-glass {
   --b: var(--fg-rgb);
   --rim: 0.7;
+  --shade: 0;
   position: relative;
   color: var(--fg-contrast);
-  background: rgb(var(--b));
+  border: 1px solid transparent;
+  background:
+    linear-gradient(rgb(var(--b)) 0 0) padding-box,
+    linear-gradient(transparent 55%, rgb(20 40 90 / var(--shade))) border-box,
+    linear-gradient(120deg, rgb(255 255 255 / var(--rim)), rgb(255 255 255 / 0.18) 32%, rgb(255 255 255 / 0.12) 62%, rgb(255 255 255 / calc(var(--rim) * 0.75))) border-box,
+    linear-gradient(rgb(var(--b)) 0 0) border-box;
   box-shadow:
     0 1px 2px rgb(var(--b) / 0.3),
     0 5px 12px -3px rgb(var(--b) / 0.38);
-  transition: box-shadow 200ms ease-out, scale 160ms ease-out, opacity 150ms;
-}
-.btn-glass::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  padding: 1px;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(120deg, rgb(255 255 255 / var(--rim)), rgb(255 255 255 / 0.18) 32%, rgb(255 255 255 / 0.12) 62%, rgb(255 255 255 / calc(var(--rim) * 0.75)));
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  transition: --rim 200ms ease-out, box-shadow 200ms ease-out, scale 160ms ease-out, opacity 150ms;
 }
 .btn-glass:hover {
   --rim: 0.95;
@@ -378,15 +376,14 @@ html[data-material="acrylic"].dark {
 .dark .btn-glass,
 .btn-glass.btn-glass-light {
   --rim: 1;
+  --shade: 0.3;
   box-shadow:
-    inset 0 -1px 1px rgb(20 40 90 / 0.22),
     0 1px 2px rgb(0 0 0 / 0.4),
     0 5px 18px -4px rgb(var(--b) / 0.3);
 }
 .dark .btn-glass:hover,
 .btn-glass.btn-glass-light:hover {
   box-shadow:
-    inset 0 -1px 1px rgb(20 40 90 / 0.22),
     0 1px 2px rgb(0 0 0 / 0.4),
     0 6px 24px -4px rgb(var(--b) / 0.45);
 }
@@ -395,15 +392,43 @@ html[data-material="acrylic"].dark {
   color: #000;
 }
 
-/* Track behind the tabs: a faint tint only, the raised active tab does the work. */
-.track {
-  background: rgb(var(--fg-rgb) / 0.03);
-  box-shadow: inset 0 0 0 1px rgb(var(--fg-rgb) / 0.025);
+/* ---------- Tabs: Pebble, Ink or Folio (Settings > Appearance). One highlight glides behind the open tab. ---------- */
+@property --tab-cut { syntax: "<length>"; inherits: true; initial-value: 0px; }
+.tabs { --tab-h: 28px; --tab-r: 14px; --tab-line: 0; height: 34px; transition: box-shadow 220ms var(--ease-out); }
+.tabs[data-look="ink"] { --tab-h: 30px; --tab-r: 10px; --tab-line: 1; }
+.tabs[data-look="folio"] { --tab-h: 32px; --tab-r: 10px; --tab-line: 1; align-items: flex-end; box-shadow: inset 0 -1px 0 var(--color-stroke); }
+/* In the title bar the line fades out before the window buttons instead of stopping. */
+.tabs[data-look="folio"][data-tauri-drag-region] { box-shadow: none; background: linear-gradient(to right, var(--color-stroke) 70%, transparent) bottom / 100% 1px no-repeat; }
+.tab { height: var(--tab-h); border-radius: var(--tab-r); transition: height 220ms var(--ease-out), border-radius 220ms var(--ease-out), background-color 150ms, color 150ms; }
+.tab-highlight {
+  position: absolute;
+  bottom: calc((34px - var(--tab-h)) / 2);
+  height: var(--tab-h);
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: var(--tab-r);
+  background: rgb(var(--surface-rgb));
+  box-shadow: var(--shadow-raised);
+  transition: height 220ms var(--ease-out), bottom 220ms var(--ease-out), border-radius 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
 }
-.dark .track {
-  background: rgb(var(--fg-rgb) / 0.03);
-  box-shadow: inset 0 0 0 1px rgb(var(--fg-rgb) / 0.025);
+.tab-highlight::after {
+  content: "";
+  position: absolute;
+  inset: auto 12px 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+  opacity: var(--tab-line);
+  transition: left 220ms var(--ease-out), right 220ms var(--ease-out), opacity 220ms var(--ease-out);
 }
+.tabs[data-look="folio"] .tab, .tabs[data-look="folio"] .tab-highlight { border-radius: var(--tab-r) var(--tab-r) 0 0; }
+.tabs[data-look="folio"] .tab-highlight { bottom: 0; box-shadow: 0 0 0 1px rgb(var(--fg-rgb) / 0.06), 0 -1px 3px rgb(var(--fg-rgb) / 0.06); }
+.tabs[data-look="folio"] .tab-highlight::after { left: 0; right: 0; border-radius: 0; }
+/* The close button lies over the end of the name, which fades to make room, so names need no empty gap. */
+.tab-name { mask-image: linear-gradient(to left, transparent var(--tab-cut), #000 calc(var(--tab-cut) * 2.4)); transition: --tab-cut 150ms var(--ease-out); }
+.tab[data-resizing] .tab-name { flex-shrink: 0; }
+.tab[data-resizing] { mask-image: linear-gradient(to left, transparent, #000 14px); }
+.tab[data-closable]:hover .tab-name, .tab[data-closable]:focus-within .tab-name { --tab-cut: 9px; }
 
 body {
   margin: 0;
@@ -465,14 +490,6 @@ button {
 
 .tabular {
   font-variant-numeric: tabular-nums;
-}
-
-.drag {
-  -webkit-app-region: drag;
-}
-
-.no-drag {
-  -webkit-app-region: no-drag;
 }
 
 @keyframes fade-in {
@@ -553,13 +570,14 @@ button {
   to { background-position: 200% 0; }
 }
 @keyframes flap-top {
-  0% { transform: perspective(520px) rotateX(0deg); }
-  100% { transform: perspective(520px) rotateX(-90deg); }
+  from { transform: perspective(900px) rotateX(0deg); }
+  to { transform: perspective(900px) rotateX(-90deg); }
 }
 @keyframes flap-bottom {
-  0% { transform: perspective(520px) rotateX(90deg); }
-  100% { transform: perspective(520px) rotateX(0deg); }
+  from { transform: perspective(900px) rotateX(90deg); }
+  to { transform: perspective(900px) rotateX(0deg); }
 }
+@keyframes flap-shade { from { opacity: 0; } to { opacity: 0.5; } }
 .check-ring { animation: ring-out 520ms var(--ease-out) forwards; }
 .check-spark { animation: spark 520ms var(--ease-out) forwards; }
 .anim-page { animation: page-in 260ms var(--ease-out) both; }
@@ -592,13 +610,8 @@ button {
   45% { box-shadow: var(--shadow-card), 0 0 0 6px rgb(var(--mint-rgb) / 0.22); }
   100% { box-shadow: var(--shadow-card), 0 0 0 12px rgb(var(--mint-rgb) / 0); }
 }
-@keyframes answer-reveal {
-  from { opacity: 0; transform: translateY(6px) scale(0.99); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
 .anim-card-shake { animation: card-shake 320ms var(--ease-out); }
 .anim-card-correct { animation: card-correct 520ms var(--ease-out); }
-.anim-answer-reveal { animation: answer-reveal 240ms var(--ease-spring) both; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }

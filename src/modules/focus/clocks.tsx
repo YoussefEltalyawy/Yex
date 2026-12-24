@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { fmtClock } from "@/lib/dates";
 import type { TimerMode } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -8,105 +8,107 @@ export type ClockStyle = "default" | "flip" | "matrix" | "gauge" | "pie" | "bar"
 
 export const CLOCK_STYLES: { key: ClockStyle; label: string; hint: string }[] = [
   { key: "default", label: "Classic", hint: "Editorial serif" },
-  { key: "flip", label: "Flip clock", hint: "Split-flap tiles" },
+  { key: "flip", label: "Flip clock", hint: "Folding cards" },
   { key: "matrix", label: "Dot matrix", hint: "5×7 LED grid" },
   { key: "gauge", label: "Gauge", hint: "250° dial arc" },
   { key: "pie", label: "Pie", hint: "Sweeping sector" },
   { key: "bar", label: "Progress bar", hint: "Studio track" },
 ];
 
-function splitClockParts(sec: number): string[] {
-  const s = Math.max(0, Math.round(sec));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const rem = s % 60;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return h > 0 ? [pad(h), pad(m), pad(rem)] : [pad(m), pad(rem)];
-}
+/** Whole seconds as every clock shows them, so dials and labels never disagree with the digits. */
+const shown = (sec: number) => Math.max(0, Math.round(sec));
 
 /* ---------------- 1. Flip Clock ---------------- */
 
-function FlipCard({ value, label, dark }: { value: string; label: string; dark: boolean }) {
-  const prevRef = useRef(value);
-  const [anim, setAnim] = useState<{ from: string; to: string; id: number } | null>(null);
+const FLIP_MS = 400;
 
+function FlipCard({ value, label, dark, paused }: { value: string; label: string; dark: boolean; paused: boolean }) {
+  // Derived while rendering, so the new number never shows on the bottom half before its flap has landed.
+  const [flip, setFlip] = useState({ from: value, to: value, id: 0 });
+  const [landed, setLanded] = useState(0);
+  let cur = flip;
+  if (flip.to !== value) {
+    cur = { from: flip.to, to: value, id: flip.id + 1 };
+    setFlip(cur);
+  }
+  const flipping = cur.id !== landed;
   useEffect(() => {
-    if (value === prevRef.current) return;
-    const from = prevRef.current;
-    prevRef.current = value;
-    const id = Date.now() + Math.random();
-    setAnim({ from, to: value, id });
-    const t = window.setTimeout(() => setAnim((cur) => (cur?.id === id ? null : cur)), 370);
+    const t = window.setTimeout(() => setLanded(cur.id), FLIP_MS);
     return () => clearTimeout(t);
-  }, [value]);
+  }, [cur.id]);
 
-  const cardBg = dark
-    ? "bg-[#17181c] text-[#f5f5f7] shadow-[inset_0_1px_0_rgb(255_255_255/0.1),0_12px_32px_rgb(0_0_0/0.45),0_0_0_1px_rgb(255_255_255/0.07)]"
-    : "bg-[#1c1d21] text-[#f7f7f8] shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_14px_30px_-8px_rgb(0_0_0/0.28),0_2px_6px_rgb(0_0_0/0.12)]";
-  const topTone = dark ? "bg-[#1c1d22]" : "bg-[#222328]";
-  const botTone = dark ? "bg-[#141519]" : "bg-[#191a1e]";
-  const numCls = "flex h-[152px] w-full items-center justify-center font-display text-[88px] font-bold leading-none tracking-[-0.04em] tabular select-none";
-
-  const staticBottom = anim ? anim.from : value;
+  const half = "absolute inset-x-0 h-1/2 overflow-hidden";
+  // A YEX card folded in half. Solid colours: a see-through flap would show the number under it.
+  const top = cn(half, "top-0 rounded-t-[18px]", dark ? "bg-[#1b2030]" : "bg-white");
+  const bottom = cn(half, "bottom-0 rounded-b-[18px]", dark ? "bg-[#171b29]" : "bg-[#fbfaf6]");
+  // Pausing dims the numbers only: a see-through tile would show the scene behind it.
+  const num = (v: string, low = false) => (
+    <div className={cn("flex h-[152px] w-full select-none items-center justify-center pb-1 font-quote text-[106px] font-light leading-none tracking-[-0.04em] tabular transition-opacity duration-300", dark ? "text-white" : "text-fg", low && "-translate-y-1/2", paused && "opacity-45")}>{v}</div>
+  );
+  const shade = (anim: string) => <div className={cn("absolute inset-0 opacity-0", dark ? "bg-black" : "bg-fg/25")} style={{ animation: anim }} />;
 
   return (
     <div className="flex flex-col items-center gap-2">
-      <div className={cn("relative h-[152px] w-[164px] rounded-2xl", cardBg)}>
-        {/* Static top half (shows target value underneath folding flap) */}
-        <div className={cn("absolute inset-x-0 top-0 h-1/2 overflow-hidden rounded-t-2xl", topTone)}>
-          <div className={numCls}>{value}</div>
-        </div>
-        {/* Static bottom half */}
-        <div className={cn("absolute inset-x-0 bottom-0 h-1/2 overflow-hidden rounded-b-2xl", botTone)}>
-          <div className={cn(numCls, "-translate-y-1/2")}>{staticBottom}</div>
-        </div>
-
-        {/* Animated flaps */}
-        {anim && (
-          <>
-            <div
-              key={`t-${anim.id}`}
-              className={cn("absolute inset-x-0 top-0 z-10 h-1/2 origin-bottom overflow-hidden rounded-t-2xl [backface-visibility:hidden]", topTone)}
-              style={{ animation: "flap-top 180ms ease-in forwards" }}
-            >
-              <div className={numCls}>{anim.from}</div>
-            </div>
-            <div
-              key={`b-${anim.id}`}
-              className={cn("absolute inset-x-0 bottom-0 z-10 h-1/2 origin-top overflow-hidden rounded-b-2xl [backface-visibility:hidden]", botTone)}
-              style={{ transform: "perspective(520px) rotateX(90deg)", animation: "flap-bottom 180ms ease-out 180ms forwards" }}
-            >
-              <div className={cn(numCls, "-translate-y-1/2")}>{anim.to}</div>
-            </div>
-          </>
+      <div
+        aria-label={`${value} ${label.toLowerCase()}`}
+        className={cn(
+          "relative h-[152px] w-[164px] rounded-[18px]",
+          dark ? "shadow-[0_16px_40px_rgb(0_0_0/0.35)]" : "shadow-[0_1px_2px_rgb(var(--fg-rgb)/0.07),0_14px_32px_-12px_rgb(var(--fg-rgb)/0.2)]",
         )}
-
-        {/* Mechanical center hinge line & side notches */}
-        <div className="pointer-events-none absolute inset-x-0 top-1/2 z-20 h-[2px] -translate-y-1/2 bg-black/75 shadow-[0_1px_0_rgb(255_255_255/0.07)]" />
-        <span className="pointer-events-none absolute left-1.5 top-1/2 z-20 h-2.5 w-1 -translate-y-1/2 rounded-full bg-black/60" />
-        <span className="pointer-events-none absolute right-1.5 top-1/2 z-20 h-2.5 w-1 -translate-y-1/2 rounded-full bg-black/60" />
+      >
+        <div className={top}>{num(cur.to)}</div>
+        <div className={bottom}>
+          {num(flipping ? cur.from : cur.to, true)}
+          {flipping && <div key={cur.id}>{shade(`flap-shade ${FLIP_MS / 2}ms ease-in ${FLIP_MS / 2}ms`)}</div>}
+        </div>
+        {flipping && (
+          <div key={cur.id} aria-hidden>
+            <div className={cn(top, "z-10 origin-bottom [backface-visibility:hidden]")} style={{ animation: `flap-top ${FLIP_MS / 2}ms ease-in both` }}>
+              {num(cur.from)}
+              {shade(`flap-shade ${FLIP_MS / 2}ms ease-in both`)}
+            </div>
+            <div className={cn(bottom, "z-10 origin-top [backface-visibility:hidden]")} style={{ animation: `flap-bottom ${FLIP_MS / 2}ms ease-out ${FLIP_MS / 2}ms both` }}>
+              {num(cur.to, true)}
+              {shade(`flap-shade ${FLIP_MS / 2}ms ease-out ${FLIP_MS / 2}ms reverse both`)}
+            </div>
+          </div>
+        )}
+        {/* Rim light and the fold */}
+        <div className={cn("pointer-events-none absolute inset-0 z-20 rounded-[18px]", dark ? "shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1)]" : "shadow-[inset_0_0_0_1px_rgb(var(--fg-rgb)/0.06)]")} />
+        <div className={cn("pointer-events-none absolute inset-x-0 top-[75px] z-20 h-px", dark ? "bg-black/60" : "bg-fg/12")} />
       </div>
-      <span className={cn("text-[10px] font-semibold uppercase tracking-[0.2em]", dark ? "text-white/45" : "text-fg-4")}>{label}</span>
+      <span className={cn("text-xs font-medium", dark ? "text-white/60" : "text-fg-3")}>{label}</span>
     </div>
   );
 }
 
 function FlipClock({ seconds, dark, paused }: { seconds: number; dark: boolean; paused: boolean }) {
-  const parts = splitClockParts(seconds);
-  const labels = parts.length === 3 ? ["Hours", "Minutes", "Seconds"] : ["Minutes", "Seconds"];
+  const s = shown(seconds);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const hours = s >= 3600;
+  const dot = cn("size-1.5 rounded-full", dark ? "bg-white/45" : "bg-fg/30");
+  const colon = (
+    <div className="mb-5 flex w-9 flex-col items-center gap-3">
+      <span className={dot} />
+      <span className={dot} />
+    </div>
+  );
   return (
-    <div className={cn("flex items-center gap-3.5 transition-opacity duration-300", paused && "opacity-60")}>
-      {parts.map((p, i) => (
-        <div key={labels[i]} className="flex items-center gap-3.5">
-          {i > 0 && (
-            <div className="mb-5 flex flex-col gap-3">
-              <span className={cn("size-2 rounded-full", dark ? "bg-white/45" : "bg-fg/35")} />
-              <span className={cn("size-2 rounded-full", dark ? "bg-white/45" : "bg-fg/35")} />
-            </div>
-          )}
-          <FlipCard value={p} label={labels[i]} dark={dark} />
+    <div className="flex items-center">
+      {/* The hours tile makes its own room when the first hour passes. */}
+      <div
+        aria-hidden={!hours}
+        className="flex justify-end transition-[width,opacity,scale] duration-500 ease-out"
+        style={{ width: hours ? 200 : 0, opacity: hours ? 1 : 0, scale: hours ? "1" : "0.9" }}
+      >
+        <div className="flex w-[200px] shrink-0 items-center">
+          <FlipCard value={pad(Math.floor(s / 3600))} label="Hours" dark={dark} paused={paused} />
+          {colon}
         </div>
-      ))}
+      </div>
+      <FlipCard value={pad(Math.floor((s % 3600) / 60))} label="Minutes" dark={dark} paused={paused} />
+      {colon}
+      <FlipCard value={pad(s % 60)} label="Seconds" dark={dark} paused={paused} />
     </div>
   );
 }
@@ -196,68 +198,68 @@ function GaugeClock({ seconds, progress, mode, dark, paused }: { seconds: number
   const sweepDeg = 250;
   const p = Math.max(0, Math.min(1, progress));
 
+  const text = fmtClock(seconds);
+
   const pt = (deg: number, rad = r) => {
     const a = (deg * Math.PI) / 180;
     return [cx + Math.cos(a) * rad, cy + Math.sin(a) * rad] as const;
   };
-  const arcPath = (frac: number) => {
-    const endDeg = startDeg + sweepDeg * frac;
-    const [x1, y1] = pt(startDeg);
-    const [x2, y2] = pt(endDeg);
-    const large = sweepDeg * frac > 180 ? 1 : 0;
-    return `M ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2}`;
-  };
-  const [tipX, tipY] = pt(startDeg + sweepDeg * p);
+  const [x1, y1] = pt(startDeg);
+  const [x2, y2] = pt(startDeg + sweepDeg);
+  const arc = `M ${x1} ${y1} A ${r} ${r} 0 1 1 ${x2} ${y2}`;
   const strokeMain = dark ? "#ffffff" : "rgb(var(--fg-rgb))";
   const strokeTrack = dark ? "rgba(255,255,255,0.14)" : "rgb(var(--fg-rgb) / 0.1)";
+  // Arc and bead move on the same curve; the arc is one path revealed by its dash, so it can't jump at the half turn.
+  const glide = "500ms var(--ease-out)";
 
   return (
     <div className={cn("relative flex flex-col items-center transition-opacity duration-300", paused && "opacity-55")}>
       <svg width={size} height={size - 28} viewBox={`0 0 ${size} ${size - 28}`} className="overflow-visible">
-        {/* Inner precision ticks */}
         {Array.from({ length: 41 }, (_, i) => {
           const deg = startDeg + (i / 40) * sweepDeg;
           const major = i % 10 === 0;
-          const [x1, y1] = pt(deg, r - (major ? 16 : 12));
-          const [x2, y2] = pt(deg, r - 7);
-          const lit = i / 40 <= p;
+          const [ax, ay] = pt(deg, r - (major ? 17 : 14));
+          const [bx, by] = pt(deg, r - 9);
           return (
             <line
               key={i}
-              x1={x1}
-              y1={y1}
-              x2={x2}
-              y2={y2}
+              x1={ax}
+              y1={ay}
+              x2={bx}
+              y2={by}
               stroke={strokeMain}
-              strokeOpacity={lit ? 0.65 : 0.16}
+              strokeOpacity={i / 40 <= p ? 0.65 : 0.2}
               strokeWidth={major ? 1.8 : 1}
               strokeLinecap="round"
+              style={{ transition: "stroke-opacity 300ms" }}
             />
           );
         })}
-        {/* Track */}
-        <path d={arcPath(1)} fill="none" stroke={strokeTrack} strokeWidth={10} strokeLinecap="round" />
-        {/* Active progress */}
-        {p > 0.002 && (
-          <path
-            d={arcPath(p)}
-            fill="none"
-            stroke={strokeMain}
-            strokeWidth={10}
-            strokeLinecap="round"
-            style={{ transition: "d 350ms linear" }}
-          />
-        )}
-        {/* Indicator bead */}
-        <circle cx={tipX} cy={tipY} r={6} fill={dark ? "#ffffff" : "rgb(var(--accent-rgb))"} stroke={dark ? "rgba(0,0,0,0.35)" : "#ffffff"} strokeWidth={2} />
+        <path d={arc} fill="none" stroke={strokeTrack} strokeWidth={10} strokeLinecap="round" />
+        <path
+          d={arc}
+          pathLength={1}
+          fill="none"
+          stroke={strokeMain}
+          strokeWidth={10}
+          strokeLinecap="round"
+          strokeDasharray="1 2"
+          style={{ strokeDashoffset: 1 - p, transition: `stroke-dashoffset ${glide}` }}
+        />
+        <g style={{ transformOrigin: `${cx}px ${cy}px`, transform: `rotate(${sweepDeg * p}deg)`, transition: `transform ${glide}` }}>
+          <circle cx={x1} cy={y1} r={7} fill={dark ? "#ffffff" : "rgb(var(--accent-rgb))"} stroke={dark ? "rgba(0,0,0,0.35)" : "#ffffff"} strokeWidth={2.5} />
+        </g>
       </svg>
 
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pt-5">
-        <div className={cn("font-display text-[54px] font-bold leading-none tracking-[-0.035em] tabular", dark ? "text-white" : "text-fg")}>
-          <Odometer value={fmtClock(seconds)} />
+        <div
+          className={cn("font-display font-bold leading-none tracking-[-0.035em] tabular transition-[font-size] duration-300", dark ? "text-white" : "text-fg")}
+          style={{ fontSize: text.length > 7 ? 36 : text.length > 5 ? 41 : 54 }}
+        >
+          <Odometer value={text} />
         </div>
-        <div className={cn("mt-2 text-xs font-medium tabular", dark ? "text-white/55" : "text-fg-3")}>
-          {mode === "stopwatch" ? "Elapsed" : `${Math.round(p * 100)}% complete`}
+        <div className={cn("mt-2 text-xs font-medium tabular", dark ? "text-white/65" : "text-fg-3")}>
+          {mode === "stopwatch" ? "Elapsed" : `${Math.floor(p * 100)}% complete`}
         </div>
       </div>
     </div>
@@ -328,46 +330,32 @@ function PieClock({ seconds, progress, mode, dark, paused }: { seconds: number; 
 function BarClock({ seconds, progress, mode, dark, paused }: { seconds: number; progress: number; mode: TimerMode; dark: boolean; paused: boolean }) {
   const p = Math.max(0, Math.min(1, progress));
   const segments = 24;
-  const litCount = Math.round(p * segments);
 
   return (
     <div className={cn("w-[460px] max-w-[86vw] transition-opacity duration-300", paused && "opacity-55")}>
-      <div className="mb-4 flex items-baseline justify-between gap-4">
-        <div className={cn("font-display text-[76px] font-bold leading-none tracking-[-0.04em] tabular", dark ? "text-white drop-shadow-[0_2px_20px_rgb(0_0_0/0.35)]" : "text-fg")}>
-          <Odometer value={fmtClock(seconds)} />
-        </div>
-        <div className={cn("text-sm font-semibold tabular", dark ? "text-white/65" : "text-fg-3")}>
-          {mode === "stopwatch" ? `${Math.floor(seconds % 60)}s` : `${Math.round(p * 100)}%`}
-        </div>
+      <div className={cn("mb-5 text-center font-display text-[76px] font-bold leading-none tracking-[-0.04em] tabular", dark ? "text-white drop-shadow-[0_2px_20px_rgb(0_0_0/0.35)]" : "text-fg")}>
+        <Odometer value={fmtClock(seconds)} />
       </div>
 
       <div
-        className={cn(
-          "grid grid-cols-24 gap-1.5 rounded-2xl p-2",
-          dark
-            ? "bg-black/40 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)] backdrop-blur-md"
-            : "bg-surface shadow-card",
-        )}
+        className={cn("grid gap-1.5 rounded-2xl p-2", dark ? "bg-black/40 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)] backdrop-blur-md" : "bg-surface shadow-card")}
         style={{ gridTemplateColumns: `repeat(${segments}, minmax(0, 1fr))` }}
       >
         {Array.from({ length: segments }, (_, i) => {
-          const lit = i < litCount;
+          // The segment in progress fills gradually; an emptying bar drains from its right end.
+          const fill = Math.max(0, Math.min(1, p * segments - i));
           return (
-            <span
-              key={i}
-              className={cn(
-                "h-7 rounded-[5px] transition-all duration-300",
-                lit
-                  ? dark
-                    ? "bg-white shadow-[0_0_10px_rgb(255_255_255/0.35)]"
-                    : "bg-fg"
-                  : dark
-                    ? "bg-white/10"
-                    : "bg-hover",
-              )}
-            />
+            <span key={i} className={cn("relative h-7 overflow-hidden rounded-[5px]", dark ? "bg-white/15" : "bg-fg/10")}>
+              <span
+                className={cn("absolute inset-0", dark ? "bg-white" : "bg-fg")}
+                style={{ clipPath: `inset(0 ${(1 - fill) * 100}% 0 0)`, transition: `clip-path 300ms var(--ease-out) ${p === 0 ? (segments - i) * 12 : 0}ms` }}
+              />
+            </span>
           );
         })}
+      </div>
+      <div className={cn("mt-3 text-center text-xs font-medium tabular", dark ? "text-white/65" : "text-fg-3")}>
+        {mode === "stopwatch" ? "Elapsed" : `${Math.floor(p * 100)}% complete`}
       </div>
     </div>
   );
@@ -393,12 +381,14 @@ export function FocusClock({
   paused: boolean;
 }) {
   const visualProgress = mode === "stopwatch" ? (seconds % 60) / 60 : progress;
+  // Gauge and bar tick with the digits, so they turn over with the minute instead of half a second later.
+  const ticked = mode === "stopwatch" ? (shown(seconds) % 60) / 60 : progress;
 
   if (style === "flip") return <FlipClock seconds={seconds} dark={dark} paused={paused} />;
   if (style === "matrix") return <DotMatrixClock seconds={seconds} dark={dark} paused={paused} running={running} />;
-  if (style === "gauge") return <GaugeClock seconds={seconds} progress={visualProgress} mode={mode} dark={dark} paused={paused} />;
+  if (style === "gauge") return <GaugeClock seconds={seconds} progress={ticked} mode={mode} dark={dark} paused={paused} />;
   if (style === "pie") return <PieClock seconds={seconds} progress={visualProgress} mode={mode} dark={dark} paused={paused} />;
-  if (style === "bar") return <BarClock seconds={seconds} progress={visualProgress} mode={mode} dark={dark} paused={paused} />;
+  if (style === "bar") return <BarClock seconds={seconds} progress={ticked} mode={mode} dark={dark} paused={paused} />;
 
   // Default: Editorial serif numerals (NO circle around stopwatch!) + slim progress line for timed modes
   return (
