@@ -5,7 +5,7 @@ import pkg from "../../package.json";
  * Used for `npm run dev` in a normal browser and for automated screenshots.
  */
 import type { Backend } from "./backend";
-import type { EntityName, ListQuery, Mistake, Overview, ReviewGrade, SyncStatus, Task } from "./types";
+import type { ArchiveItem, EntityName, ListQuery, Mistake, Overview, ReviewGrade, SyncStatus, Task } from "./types";
 import schemaJson from "./schema.json";
 import { seedDemo } from "./demo-seed";
 import { addDays, toDateStr } from "./dates";
@@ -18,6 +18,7 @@ interface EntityDef { name: string; title_field: string; default_order: string; 
 
 const schema = schemaJson as unknown as EntityDef[];
 const KEY = "yex-mock-v1";
+const GONE = "1970-01-01T00:00:00.000Z";
 const META = ["id", "created_at", "updated_at", "deleted_at"];
 
 interface Store { rows: Record<string, Rec[]>; settings: Record<string, unknown> }
@@ -112,7 +113,7 @@ export function createMockBackend(): Backend {
 
   function list(entity: string, q: ListQuery = {}): Rec[] {
     const e = def(entity);
-    let rows = table(entity).filter((r) => q.include_deleted || !r.deleted_at);
+    let rows = table(entity).filter((r) => !r.deleted_at || (q.include_deleted && r.deleted_at > GONE));
     for (const [k, v] of Object.entries(q.filter ?? {})) {
       if (!META.includes(k) && !e.fields.some((f) => f.name === k)) throw new Error(`unknown field '${k}' on ${entity}`);
       if (v === null) rows = rows.filter((r) => r[k] === null || r[k] === undefined);
@@ -186,6 +187,7 @@ export function createMockBackend(): Backend {
       if (data.done && !before?.done && !("done_at" in data)) data.done_at = now();
       else if (!data.done) data.done_at = null;
     }
+    if (entity === "task" && data.due_date === null) data.due_time = null;
     if (entity === "lesson" && "notes" in data && !("notes_updated_at" in data)) data.notes_updated_at = now();
     if (entity === "exam" && data.score != null && !("status" in data) && (!before || before.status === "upcoming")) data.status = "done";
     if (entity === "mistake" && !before && !("next_review_at" in data)) data.next_review_at = toDateStr(addDays(new Date(), 1));
@@ -235,8 +237,8 @@ export function createMockBackend(): Backend {
     Object.assign(row, patch, { updated_at: now() });
     if (entity === "task" && row.done && !before.done && row.repeat !== "none") {
       const next = nextDue(row as unknown as Task);
-      const { title, notes, priority, estimate_min, repeat, repeat_days, increment, subtasks, subject_id, lesson_id, position } = row as unknown as Task;
-      create("task", { title: increment ? bumpLastNumber(title) : title, notes, priority, estimate_min, repeat, repeat_days, increment, subtasks: (subtasks ?? []).map((s) => ({ ...s, done: false })), subject_id, lesson_id, position, due_date: next });
+      const { title, notes, priority, due_time, estimate_min, repeat, repeat_days, increment, subtasks, subject_id, lesson_id, position } = row as unknown as Task;
+      create("task", { title: increment ? bumpLastNumber(title) : title, notes, priority, due_time, estimate_min, repeat, repeat_days, increment, subtasks: (subtasks ?? []).map((s) => ({ ...s, done: false })), subject_id, lesson_id, position, due_date: next });
     }
     persist();
     return { ...row };
@@ -254,6 +256,80 @@ export function createMockBackend(): Backend {
     return true;
   }
 
+  // Mirrors yex-core/src/archive.rs.
+  const parentOf = (entity: string, r: Rec) => {
+    const f = def(entity).fields.find((f) => f.cascade);
+    const row = f && table(f.refs!).find((p) => p.id === r[f.name]);
+    return row ? { entity: f!.refs!, row } : null;
+  };
+  const archived = (r: Rec) => !!r.deleted_at && r.deleted_at > GONE;
+  const rootOf = (entity: string, row: Rec) => {
+    let at = { entity, row };
+    for (let p = parentOf(entity, row); p && p.row.deleted_at === row.deleted_at; p = parentOf(p.entity, p.row)) at = p;
+    return at;
+  };
+  const titleOf = (entity: string, r: Rec) => {
+    const e = def(entity);
+    return ([e.title_field, ...e.search].map((k) => String(r[k] ?? "").trim()).find(Boolean) ?? "").slice(0, 300) || null;
+  };
+  function undelete(entity: string, id: string) {
+    const r = table(entity).find((x) => x.id === id);
+    if (!r?.deleted_at) return r;
+    if (r.deleted_at === GONE) throw new Error(`this ${entity.replace("_", " ")} was deleted for good and can't be restored`);
+    const at = r.deleted_at;
+    const p = parentOf(entity, r);
+    if (p) undelete(p.entity, p.row.id);
+    if (entity === "journal_entry" && table(entity).some((x) => !x.deleted_at && x.date === r.date)) throw new Error(`${r.date} already has another journal entry. Delete that one first`);
+    setDeleted(entity, id, null, at);
+    return r;
+  }
+  function archiveList(): ArchiveItem[] {
+    const items = new Map<string, ArchiveItem>();
+    const parts: [string, string][] = [];
+    for (const e of schema)
+      for (const r of table(e.name).filter(archived)) {
+        const root = rootOf(e.name, r);
+        if (root.row.id !== r.id) {
+          parts.push([root.row.id, e.name]);
+          continue;
+        }
+        const needs: ArchiveItem["needs"] = [];
+        for (let p = parentOf(e.name, r); p && archived(p.row); ) {
+          const top = rootOf(p.entity, p.row);
+          needs.push({ entity: top.entity as EntityName, id: top.row.id, title: titleOf(top.entity, top.row) });
+          p = parentOf(top.entity, top.row);
+        }
+        const subject = table("subject").find((s) => s.id === r.subject_id);
+        const expires = new Date(r.deleted_at!).getTime() + 30 * 864e5;
+        items.set(r.id, {
+          entity: e.name as EntityName, id: r.id, title: titleOf(e.name, r), date: (r.due_date ?? r.date ?? null) as string | null,
+          subject: (subject?.name ?? null) as string | null, color: (r.color ?? subject?.color ?? null) as string | null, icon: (r.icon ?? null) as string | null,
+          deleted_at: r.deleted_at!, expires_at: new Date(expires).toISOString(), days_left: Math.max(0, Math.ceil((expires - Date.now()) / 864e5)), contents: {}, needs,
+        });
+      }
+    for (const [root, kind] of parts) {
+      const c = items.get(root)!.contents;
+      c[kind as EntityName] = (c[kind as EntityName] ?? 0) + 1;
+    }
+    return [...items.values()].sort((a, b) => cmp(b.deleted_at, a.deleted_at));
+  }
+  function wipe(only?: string) {
+    let n = 0;
+    const inside = (entity: string, row: Rec): boolean => {
+      if (!only || row.id === only) return true;
+      const p = parentOf(entity, row);
+      return !!p && inside(p.entity, p.row);
+    };
+    const hits = schema.flatMap((e) => table(e.name).filter((r) => archived(r) && inside(e.name, r)).map((r) => [e, r] as const));
+    for (const [e, r] of hits) {
+      for (const f of e.fields) r[f.name] = null;
+      r.deleted_at = GONE;
+      n++;
+    }
+    persist();
+    return n;
+  }
+
   const wrap = <T,>(fn: () => T): Promise<T> => {
     try {
       return Promise.resolve(structuredClone(fn()));
@@ -263,7 +339,7 @@ export function createMockBackend(): Backend {
   };
 
   if (!saved) {
-    seedDemo({ create: (e, d) => create(e, d, true), settings: store.settings });
+    seedDemo({ create: (e, d) => create(e, d, true), remove: (e, id, at) => setDeleted(e, id, at, null), settings: store.settings });
     persist();
   }
 
@@ -285,11 +361,13 @@ export function createMockBackend(): Backend {
       }),
     restore: (entity: EntityName, id) =>
       wrap(() => {
-        const r = table(entity).find((x) => x.id === id);
-        if (r?.deleted_at) setDeleted(entity, id, null, r.deleted_at);
+        const r = undelete(entity, id);
         persist();
         return r;
       }) as never,
+    archive: () => wrap(archiveList),
+    purge: (_entity, id) => wrap(() => wipe(id)),
+    emptyArchive: () => wrap(() => wipe()),
     reviewMistake: (id, grade: ReviewGrade) =>
       wrap(() => {
         const ladder = [1, 3, 7, 14, 30, 60];

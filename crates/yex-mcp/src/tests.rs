@@ -143,6 +143,37 @@ fn crud_chain_via_tools() {
 }
 
 #[test]
+fn calendar_reads_a_week_and_plans_it() {
+    let mut c = setup();
+    let e = c.call("yex_create", json!({"entity": "event", "data": {"title": "Physics session 3", "date": "2026-01-03", "time": "15:00", "duration_min": 120, "repeat": "weekly", "increment": true}}));
+    assert_eq!(e["kind"], "session");
+    c.call("yex_create", json!({"entity": "task", "data": {"title": "Sheet", "due_date": "2026-01-10", "due_time": "18:00", "estimate_min": 45}}));
+    let week = c.call("yex_calendar", json!({"from": "2026-01-10", "to": "2026-01-16"}));
+    let items = &week["days"][0]["items"];
+    assert_eq!((&items[0]["title"], &items[0]["end"], &items[0]["occurrence_on"]), (&json!("Physics session 4"), &json!("17:00"), &json!("2026-01-10")));
+    assert_eq!((&items[1]["title"], &items[1]["end"]), (&json!("Sheet"), &json!("18:45")));
+    c.call("yex_update", json!({"entity": "event", "id": e["id"], "patch": {"exceptions": [{"on": "2026-01-10", "skip": true}]}}));
+    let week = c.call("yex_calendar", json!({"from": "2026-01-10"}));
+    assert_eq!((week["days"].as_array().unwrap().len(), &week["days"][0]["items"][0]["title"]), (7, &json!("Sheet")));
+    assert_eq!(c.call_raw("yex_calendar", json!({"from": "tomorrow"}))["isError"], true);
+}
+
+#[test]
+fn archive_is_listed_and_restored_but_never_emptied() {
+    let mut c = setup();
+    let t = c.call("yex_create", json!({"entity": "task", "data": {"title": "Oops"}}));
+    let id = t["id"].clone();
+    c.call("yex_delete", json!({"entity": "task", "id": id}));
+    let a = c.call("yex_archive", json!({}));
+    assert_eq!((&a["total"], &a["keep_days"], &a["items"][0]["title"]), (&json!(1), &json!(30), &json!("Oops")));
+    assert_eq!(c.call("yex_archive", json!({"entity": "exam"}))["total"], 0);
+    c.call("yex_restore", json!({"entity": "task", "id": id}));
+    assert_eq!(c.call("yex_archive", json!({}))["total"], 0);
+    assert_eq!(c.call("yex_get", json!({"entity": "task", "id": id}))["title"], "Oops");
+    assert!(!crate::server::tools().iter().any(|t| t["name"].as_str().unwrap().contains("purge")));
+}
+
+#[test]
 fn errors_are_reported() {
     let mut c = setup();
     let r = c.call_raw("yex_create", json!({"entity": "subject", "data": {"name": "X", "bogus": 1}}));

@@ -1,15 +1,17 @@
-import { BellIcon, BookOpenIcon, CalendarBlankIcon, CheckSquareIcon, ClockIcon, DotsThreeIcon, FlagIcon, NoteIcon, PlusIcon, StarIcon, TargetIcon, TrashIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
+import { BellIcon, BookOpenIcon, CalendarBlankIcon, CheckSquareIcon, ClockIcon, DotsThreeIcon, FlagIcon, HourglassIcon, NoteIcon, PlusIcon, StarIcon, TargetIcon, TrashIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useState } from "react";
+import { examMinutes } from "@/lib/calendar";
 import { fmtMonthDay, relativeDay, timeAgo } from "@/lib/dates";
 import { useList, useRemove, useUpdate } from "@/lib/query";
 import { navigate } from "@/lib/store";
+import { fmtTime, parseTime } from "@/lib/time";
 import type { Exam, ExamKind, ExamStatus, Subject } from "@/lib/types";
 import { cn, EXAM_KINDS, MISTAKE_KINDS, pct } from "@/lib/utils";
 import { Button, Icon, IconButton, type IconType, SidePanel } from "@/ui/core";
 import { SubjectBadge, subjectIcon } from "@/ui/icons";
 import { Check, DatePicker, Menu, Select, Switch, usePopover } from "@/ui/overlay";
 import { RichEditor } from "@/ui/RichEditor";
-import { CountdownPill, DateTile, DraftInput, fmtNum, needsScore, parseNum, parseTime, scoreTint, STATUS_LABEL, StatusBadge, usePrepare } from "./parts";
+import { CountdownPill, DateTile, DraftInput, fmtNum, needsScore, parseNum, scoreTint, STATUS_LABEL, StatusBadge, usePrepare } from "./parts";
 import { InlineMarkdown, previewLine } from "@/ui/Markdown";
 
 const STATUS_TINT: Record<ExamStatus, string> = { upcoming: "sky", done: "mint", missed: "rose", cancelled: "sand" };
@@ -188,10 +190,24 @@ export function ExamDetail({ exam, subjects, onClose }: { exam: Exam; subjects: 
             </Prop>
             <Prop icon={ClockIcon} label="Time">
               <DraftInput
-                value={exam.time ?? ""}
-                normalize={(v) => (v.trim() ? parseTime(v) : "")}
-                onCommit={(v) => patch({ time: v || null })}
+                value={exam.time ? fmtTime(exam.time) : ""}
+                normalize={(v) => {
+                  const t = parseTime(v);
+                  return v.trim() ? t && fmtTime(t) : "";
+                }}
+                onCommit={(v) => patch({ time: parseTime(v) })}
                 placeholder="Add time"
+                className="-ml-2 h-7 w-auto max-w-[140px] rounded-md px-2 text-sm tabular transition-colors hover:bg-hover focus:bg-hover"
+              />
+            </Prop>
+            <Prop icon={HourglassIcon} label="Length">
+              <DraftInput
+                value={exam.duration_min ? String(exam.duration_min) : ""}
+                inputMode="numeric"
+                normalize={(v) => (!v.trim() ? "" : Number(v) >= 5 && Number(v) <= 1440 ? String(Math.round(Number(v))) : null)}
+                onCommit={(v) => patch({ duration_min: v ? Number(v) : null })}
+                placeholder={`${examMinutes(exam)} min`}
+                aria-label="Length in minutes"
                 className="-ml-2 h-7 w-auto max-w-[140px] rounded-md px-2 text-sm tabular transition-colors hover:bg-hover focus:bg-hover"
               />
             </Prop>

@@ -152,6 +152,8 @@ struct Entity: Decodable {
     var name: String
     var table: String
     var default_order: String
+    var title_field: String?
+    var search: [String]?
     var fields: [Field]
     var inherit: [Inherit]? 
     var orderSQL: String {

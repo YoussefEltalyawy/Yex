@@ -676,6 +676,12 @@
         "doc": "Day the task is planned for (YYYY-MM-DD)"
       },
       {
+        "name": "due_time",
+        "kind": "text",
+        "required": false,
+        "doc": "Optional start time on that day, HH:MM (24h). Puts the task on the calendar grid, estimate_min long; empty = any time that day"
+      },
+      {
         "name": "done",
         "kind": "bool",
         "required": false,
@@ -831,6 +837,12 @@
         "doc": "Time of day HH:MM (24h)"
       },
       {
+        "name": "duration_min",
+        "kind": "int",
+        "required": false,
+        "doc": "Length in minutes (empty = 60 for a quiz, 120 for the rest)"
+      },
+      {
         "name": "status",
         "kind": "text",
         "options": [
@@ -873,6 +885,130 @@
       {
         "target": "subject_id",
         "via": "chapter_id",
+        "source": "subject_id"
+      }
+    ]
+  },
+  {
+    "name": "event",
+    "table": "events",
+    "module": "calendar",
+    "doc": "Something that happens at a set time: a session (class, private lesson, lecture) or any other event. One row is a whole series when it repeats. Tasks and exams appear on the calendar by themselves, never copy them here. To read a day or week with everything on it, use the calendar range, not this list.",
+    "title_field": "title",
+    "default_order": "date, time",
+    "search": [
+      "title",
+      "location",
+      "notes"
+    ],
+    "fields": [
+      {
+        "name": "title",
+        "kind": "text",
+        "required": true,
+        "doc": "Name, e.g. 'Physics session' or 'Lecture 12'"
+      },
+      {
+        "name": "kind",
+        "kind": "text",
+        "options": [
+          "session",
+          "event"
+        ],
+        "required": false,
+        "default": "\"session\"",
+        "doc": "session = class, lesson or lecture; event = anything else"
+      },
+      {
+        "name": "subject_id",
+        "kind": "ref",
+        "refs": "subject",
+        "required": false,
+        "doc": "Subject (derived from lesson if omitted)"
+      },
+      {
+        "name": "lesson_id",
+        "kind": "ref",
+        "refs": "lesson",
+        "required": false,
+        "doc": "Lesson it covers"
+      },
+      {
+        "name": "date",
+        "kind": "date",
+        "required": true,
+        "doc": "Day it happens, or the first day of a series (YYYY-MM-DD)"
+      },
+      {
+        "name": "time",
+        "kind": "text",
+        "required": false,
+        "doc": "Start time HH:MM (24h); empty = all day"
+      },
+      {
+        "name": "duration_min",
+        "kind": "int",
+        "required": false,
+        "default": "60",
+        "doc": "Length in minutes"
+      },
+      {
+        "name": "location",
+        "kind": "text",
+        "required": false,
+        "doc": "Where: centre, teacher, room or link"
+      },
+      {
+        "name": "notes",
+        "kind": "long_text",
+        "required": false,
+        "doc": "Notes (Markdown)"
+      },
+      {
+        "name": "repeat",
+        "kind": "text",
+        "options": [
+          "none",
+          "daily",
+          "weekdays",
+          "weekly"
+        ],
+        "required": false,
+        "default": "\"none\"",
+        "doc": "Recurrence. weekdays = every day except Friday; for chosen days use weekly + repeat_days"
+      },
+      {
+        "name": "repeat_days",
+        "kind": "json",
+        "required": false,
+        "default": "[]",
+        "doc": "With repeat = weekly: any of \"sat\",\"sun\",\"mon\",\"tue\",\"wed\",\"thu\",\"fri\". Empty = same weekday as date"
+      },
+      {
+        "name": "repeat_until",
+        "kind": "date",
+        "required": false,
+        "doc": "Last day of the series; empty = no end"
+      },
+      {
+        "name": "increment",
+        "kind": "bool",
+        "required": false,
+        "default": "false",
+        "doc": "Series: count up the last number in the title each time (Lecture 12 → Lecture 13)"
+      },
+      {
+        "name": "exceptions",
+        "kind": "json",
+        "required": false,
+        "default": "[]",
+        "doc": "Changes to single occurrences of a series: array of {on: original date, skip: true} to cancel one, or {on, date, time, duration_min, title} to change one (give only what differs)"
+      }
+    ],
+    "inherit": [
+      {
+        "target": "subject_id",
+        "via": "lesson_id",
         "source": "subject_id"
       }
     ]

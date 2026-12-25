@@ -1,26 +1,36 @@
 import SwiftUI
 
-/// Tasks and exams on one screen behind a switch.
+/// Tasks, the calendar and exams on one screen behind a switch.
 struct PlanPage: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @State private var addingTask = false
     @State private var addingExam = false
+    @State private var addingSession = false
     var body: some View {
         @Bindable var router = router
         let today = Dates.day()
         let open = model.records("task").filter { !$0.data.flag("done") }.count
         let upcoming = model.records("exam").filter { $0["status"] == "upcoming" && $0["date"] >= today }.count
         Page(title: "Plan", subtitle: "\(open) open task\(open == 1 ? "" : "s") · \(upcoming) upcoming exam\(upcoming == 1 ? "" : "s")") {
-            HeaderButton(icon: "plus", label: router.plan == "Tasks" ? "New task" : "New exam") {
-                if router.plan == "Tasks" { addingTask = true } else { addingExam = true }
+            HeaderButton(icon: "plus", label: router.plan == "Tasks" ? "New task" : router.plan == "Calendar" ? "New session" : "New exam") {
+                switch router.plan {
+                case "Tasks": addingTask = true
+                case "Calendar": addingSession = true
+                default: addingExam = true
+                }
             }
         } content: {
-            Segments(options: ["Tasks", "Exams"], selection: $router.plan)
-            if router.plan == "Tasks" { TasksContent() } else { ExamsContent() }
+            Segments(options: ["Tasks", "Calendar", "Exams"], selection: $router.plan)
+            switch router.plan {
+            case "Tasks": TasksContent()
+            case "Calendar": CalendarContent()
+            default: ExamsContent()
+            }
         }
         .sheet(isPresented: $addingTask) { TaskSheet(task: nil, defaultDue: today) }
         .sheet(isPresented: $addingExam) { ExamSheet(exam: nil) }
+        .sheet(isPresented: $addingSession) { EventSheet(day: router.day, start: router.day == today ? min(22, Dates.calendar.component(.hour, from: Date()) + 1) * 60 : 17 * 60) }
     }
 }
 
@@ -106,7 +116,7 @@ struct TaskRow: View {
                 let repeatDays = RepeatRule.days(of: task)
                 let subtasks = Subtask.list(task.data.values("subtasks"))
                 let progress = subtasks.isEmpty ? "" : "\(subtasks.filter(\.done).count)/\(subtasks.count)"
-                let meta = [subject?["name"] ?? "", progress, showDue || overdue ? relativeDay(task["due_date"]) : "",
+                let meta = [subject?["name"] ?? "", progress, showDue || overdue ? relativeDay(task["due_date"]) : "", model.time(task["due_time"]),
                             repeatDays.isEmpty ? "" : RepeatRule.label(repeatDays)].filter { !$0.isEmpty }
                 if !meta.isEmpty {
                     HStack(spacing: 5) {
@@ -144,6 +154,7 @@ struct TaskRow: View {
 
 struct TaskSheet: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     var task: Row?
     var defaultDue = ""
     var examID = ""
@@ -152,6 +163,8 @@ struct TaskSheet: View {
     @State private var priority = "none"
     @State private var hasDue = false
     @State private var due = Dates.day()
+    @State private var timed = false
+    @State private var time = 17 * 60
     @State private var repeatDays: [String] = []
     @State private var increment = false
     @State private var subject = ""
@@ -169,7 +182,11 @@ struct TaskSheet: View {
                 Picker("Priority", selection: $priority) { ForEach(["none", "low", "medium", "high"], id: \.self) { Text(pretty($0)).tag($0) } }
                     .pickerStyle(.segmented)
                 Toggle("Due date", isOn: $hasDue.animation())
-                if hasDue { DateField(title: "Due", value: $due) }
+                if hasDue {
+                    DateField(title: "Due", value: $due)
+                    Toggle("Set a time", isOn: $timed.animation())
+                    if timed { TimeField(title: "Time", minutes: $time) }
+                }
                 RepeatDaysField(days: $repeatDays)
                     .onChange(of: repeatDays) { _, days in
                         // A repeating task needs a day to start from.
@@ -193,7 +210,7 @@ struct TaskSheet: View {
                 SubjectPicker(selection: $subject)
             }
             if let task {
-                Section { Button("Delete task", role: .destructive) { model.remove("task", task.id) } }
+                Section { Button("Delete task", role: .destructive) { model.remove("task", task.id); dismiss() } }
             }
         }
         .onAppear {
@@ -202,6 +219,7 @@ struct TaskSheet: View {
             if let t = task {
                 title = t["title"]; notes = t["notes"]; priority = t["priority"].isEmpty ? "none" : t["priority"]
                 hasDue = !t["due_date"].isEmpty; due = hasDue ? t["due_date"] : Dates.day()
+                if let at = DayTime.minutes(t["due_time"]) { timed = true; time = at }
                 subtasks = Subtask.list(t.data.values("subtasks"))
                 repeatDays = RepeatRule.days(of: t); increment = t.data.flag("increment"); subject = t["subject_id"]
             } else if !defaultDue.isEmpty { hasDue = true; due = defaultDue }
@@ -214,7 +232,7 @@ struct TaskSheet: View {
         // Text still in the add field counts too.
         let parts = (subtasks + [Subtask(title: newSubtask)]).filter { !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         var data: Record = ["title": .text(trimmed), "notes": .text(notes), "priority": .text(priority),
-                            "due_date": hasDue ? .text(due) : .null, "repeat": .text(rule.rule),
+                            "due_date": hasDue ? .text(due) : .null, "due_time": hasDue && timed ? .text(DayTime.store(time)) : .null, "repeat": .text(rule.rule),
                             "repeat_days": .array(rule.stored.map { .text($0) }),
                             "subtasks": Subtask.values(parts),
                             "increment": .bool(!repeatDays.isEmpty && increment),

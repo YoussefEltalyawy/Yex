@@ -53,7 +53,7 @@ extension WidgetSnapshot {
             .prefix(8)
             .map { e in
                 let (name, color) = subject(e["subject_id"])
-                return ExamItem(id: e.id, title: e["title"], kind: e["kind"], subject: name, color: color, date: e["date"], time: e["time"])
+                return ExamItem(id: e.id, title: e["title"], kind: e["kind"], subject: name, color: color, date: e["date"], time: model.time(e["time"]))
             }
         var reviews: [String: Int] = [:]
         for m in model.records("mistake") + model.records("flashcard") where m["status"] != "mastered" && !m["next_review_at"].isEmpty {

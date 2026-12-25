@@ -1,11 +1,14 @@
 import { CalendarBlankIcon, CaretRightIcon, CheckIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { addDays, daysUntil, fmtClock, fmtFullDate, fmtMinutes, formatDate, greeting, parseDate, startOfDay, toDateStr } from "@/lib/dates";
+import { toMin } from "@/lib/calendar";
 import { useList, useOverview, useReviewSchedule, useSetting } from "@/lib/query";
 import { navigate } from "@/lib/store";
+import { fmtTime, timeParts } from "@/lib/time";
 import type { Exam, Subject, Task } from "@/lib/types";
 import { cn, EXAM_KINDS, plural } from "@/lib/utils";
 import { useNow, useTimerView } from "@/modules/focus/hooks";
+import { TodaySchedule, useToday } from "@/modules/calendar/TodaySchedule";
 import { TaskPicker } from "@/modules/focus/parts";
 import { PHASE_LABEL, timer } from "@/modules/focus/timer";
 import type { PageProps } from "@/modules/types";
@@ -40,7 +43,13 @@ function CardTitle({ children, action, sub }: { children: React.ReactNode; actio
 function Clock() {
   const now = useNow(1000 * 10);
   const d = new Date(now);
-  return <Odometer value={formatDate(d, { hour: "2-digit", minute: "2-digit" }, "en-GB")} className="font-quote text-[44px] font-normal leading-none tracking-[-0.02em] text-fg-2" />;
+  const [time, half] = timeParts(d.getHours() * 60 + d.getMinutes());
+  return (
+    <span className="flex shrink-0 items-baseline gap-1.5 font-quote text-fg-2">
+      <Odometer value={time} className="text-[44px] font-normal leading-none tracking-[-0.02em]" />
+      {half && <span className="text-[19px] text-fg-3">{half}</span>}
+    </span>
+  );
 }
 
 function FocusCard() {
@@ -115,7 +124,7 @@ function ExamRow({ exam, subject, i }: { exam: Exam; subject?: Subject; i: numbe
         </div>
         <div className="mt-0.5 truncate text-sm text-fg-3">
           {EXAM_KINDS[exam.kind]}
-          {exam.time && ` · ${exam.time}`}
+          {exam.time && ` · ${fmtTime(exam.time)}`}
           {exam.scope && ` · ${exam.scope}`}
         </div>
       </div>
@@ -276,6 +285,9 @@ export default function HomePage(_: PageProps) {
     return n;
   }, [sessions]);
 
+  const schedule = useToday();
+  const clock = new Date();
+  const nextUp = schedule.find((o) => o.time && toMin(o.time) > clock.getHours() * 60 + clock.getMinutes());
   const tasks = ov?.tasks_today ?? [];
   const overdue = ov?.overdue_tasks ?? [];
   const open = tasks.filter((t) => !t.done);
@@ -298,6 +310,7 @@ export default function HomePage(_: PageProps) {
   }, [sessions]);
 
   const summary = [
+    nextUp && `${nextUp.title} at ${fmtTime(nextUp.time!)}`,
     open.length ? `${plural(open.length, "task")} left` : tasks.length ? "Everything's done for today" : "Nothing planned yet",
     nextExam && `${nextExam.title} ${daysUntil(nextExam.date) === 0 ? "today" : daysUntil(nextExam.date) === 1 ? "tomorrow" : `in ${daysUntil(nextExam.date)} days`}`,
     due > 0 && plural(due, "review"),
@@ -335,7 +348,12 @@ export default function HomePage(_: PageProps) {
               Today
             </CardTitle>
             <div className="px-2.5 pb-3">
-              <QuickAdd defaults={{ due_date: ov?.today }} placeholder="Add a task… try “Solve physics sheet 45m !high”" />
+              <Collapse open={schedule.length > 0}>
+                <div className="pb-2">
+                  <TodaySchedule list={schedule} subjects={bySubject} />
+                </div>
+              </Collapse>
+              <QuickAdd defaults={{ due_date: ov?.today }} placeholder="Add a task… try “Physics sheet at 5pm 45m !high”" />
               <MotionList key={String(!!ov)}>
                 {overdue.length > 0 && (
                   <div key="overdue" className="px-2.5 pb-1 pt-3 text-xs font-semibold text-danger">

@@ -16,6 +16,14 @@ fn q(filter: Value, order: &str, limit: Option<i64>) -> ListQuery {
     }
 }
 
+/// Local midnight as stored datetimes are written, so they compare as text.
+pub(crate) fn start_local(d: chrono::NaiveDate) -> String {
+    d.and_hms_opt(0, 0, 0)
+        .and_then(|n| n.and_local_timezone(chrono::Local).earliest())
+        .map(|x| x.with_timezone(&chrono::Utc).to_rfc3339_opts(chrono::SecondsFormat::Millis, true))
+        .unwrap_or_default()
+}
+
 pub fn overview(conn: &Connection) -> Result<Value> {
     let t = today();
     let today_s = fmt_date(t);
@@ -51,12 +59,6 @@ pub fn overview(conn: &Connection) -> Result<Value> {
     };
     let mistakes_due_count = due_count("mistake")?;
     let flashcards_due_count = due_count("flashcard")?;
-    let start_local = |d: chrono::NaiveDate| {
-        d.and_hms_opt(0, 0, 0)
-            .and_then(|n| n.and_local_timezone(chrono::Local).earliest())
-            .map(|x| x.with_timezone(&chrono::Utc).to_rfc3339_opts(chrono::SecondsFormat::Millis, true))
-            .unwrap_or_default()
-    };
     let sessions = list(
         conn,
         "focus_session",
@@ -71,8 +73,10 @@ pub fn overview(conn: &Connection) -> Result<Value> {
             today_sec += d;
         }
     }
+    let events_today = crate::calendar::events_between(conn, t, t)?;
     Ok(json!({
         "today": today_s,
+        "events_today": events_today,
         "tasks_today": tasks_today,
         "overdue_tasks": overdue,
         "upcoming_exams": upcoming,

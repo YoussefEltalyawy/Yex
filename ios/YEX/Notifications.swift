@@ -31,7 +31,7 @@ enum Reminders {
             let tomorrowEnd = Dates.day(Dates.add(8, to: now))
             for e in model.records("exam") where e["status"] == "upcoming" && e.data["remind"]?.bool != false && e["date"] >= days[0] && e["date"] <= tomorrowEnd {
                 let kind = pretty(e["kind"].isEmpty ? "exam" : e["kind"])
-                let body = kind + (e["time"].isEmpty ? "" : " at \(e["time"])") + ". " + (e["scope"].isEmpty ? "Good luck!" : "Covers: \(e["scope"])")
+                let body = kind + (e["time"].isEmpty ? "" : " at \(model.time(e["time"]))") + ". " + (e["scope"].isEmpty ? "Good luck!" : "Covers: \(e["scope"])")
                 let before = Dates.day(Dates.add(-1, to: Dates.parseDay(e["date"]) ?? now))
                 add("exam.\(e.id).before", before, 18 * 60, "Tomorrow: \(e["title"])", body)
                 add("exam.\(e.id).day", e["date"], 7 * 60, "Today: \(e["title"])", body)
@@ -93,7 +93,7 @@ struct NotificationSettings: View {
                 }
             }
             Card {
-                Toggle(isOn: $exams) { label("Exams", "Day before at 6 PM and the morning of at 7 AM", "calendar", "rose") }
+                Toggle(isOn: $exams) { label("Exams", "Day before at \(DayTime.hour(18, twelve: model.twelveHour)) and the morning of at \(DayTime.hour(7, twelve: model.twelveHour))", "calendar", "rose") }
                 Divider()
                 Toggle(isOn: $reviews) { label("Due reviews", "When flashcards or mistakes are due", "brain.head.profile", "lilac") }
                 if reviews { time("Remind at", $reviewTime) }
@@ -120,9 +120,6 @@ struct NotificationSettings: View {
         }
     }
     private func time(_ title: String, _ minutes: Binding<Int>) -> some View {
-        DatePicker(title, selection: Binding(
-            get: { Dates.calendar.date(bySettingHour: minutes.wrappedValue / 60, minute: minutes.wrappedValue % 60, second: 0, of: Date()) ?? Date() },
-            set: { let c = Dates.calendar.dateComponents([.hour, .minute], from: $0); minutes.wrappedValue = (c.hour ?? 0) * 60 + (c.minute ?? 0) }
-        ), displayedComponents: .hourAndMinute).font(.subheadline).padding(.leading, 44)
+        TimeField(title: title, minutes: minutes).font(.subheadline).padding(.leading, 44)
     }
 }

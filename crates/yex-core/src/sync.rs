@@ -114,13 +114,13 @@ pub struct SyncConfig {
     pub last_error: Option<String>,
 }
 
-fn sync_config_get(conn: &Connection, key: &str) -> Result<Option<String>> {
+pub(crate) fn sync_config_get(conn: &Connection, key: &str) -> Result<Option<String>> {
     Ok(conn
         .query_row("SELECT value FROM sync_config WHERE key = ?", [key], |r| r.get(0))
         .optional()?)
 }
 
-fn sync_config_set(conn: &Connection, key: &str, value: &str) -> Result<()> {
+pub(crate) fn sync_config_set(conn: &Connection, key: &str, value: &str) -> Result<()> {
     conn.execute(
         "INSERT INTO sync_config (key, value) VALUES (?1, ?2)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",

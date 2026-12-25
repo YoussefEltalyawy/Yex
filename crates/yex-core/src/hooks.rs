@@ -14,7 +14,7 @@ pub fn fmt_date(d: NaiveDate) -> String {
     d.format("%Y-%m-%d").to_string()
 }
 
-fn parse_date(v: &Value) -> Option<NaiveDate> {
+pub fn parse_date(v: &Value) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(v.as_str()?.get(..10)?, "%Y-%m-%d").ok()
 }
 
@@ -30,6 +30,11 @@ pub fn before_write(conn: &Connection, e: &Entity, data: &mut Map<String, Value>
                     return invalid("repeat_days must be an array of: sat, sun, mon, tue, wed, thu, fri");
                 }
             }
+            check_time(data, "due_time")?;
+            // A time means nothing without its day.
+            if data.get("due_date").is_some_and(Value::is_null) {
+                data.insert("due_time".into(), Value::Null);
+            }
             if let Some(done) = data.get("done").and_then(Value::as_bool) {
                 let was = before.and_then(|b| b.get("done")).and_then(Value::as_bool).unwrap_or(false);
                 if done && !was && !data.contains_key("done_at") {
@@ -44,7 +49,35 @@ pub fn before_write(conn: &Connection, e: &Entity, data: &mut Map<String, Value>
                 data.insert("notes_updated_at".into(), json!(now_iso()));
             }
         }
+        "event" => {
+            if let Some(days) = data.get("repeat_days").filter(|v| !v.is_null()) {
+                let ok = days.as_array().is_some_and(|a| a.iter().all(|d| d.as_str().is_some_and(|s| weekday(s).is_some())));
+                if !ok {
+                    return invalid("repeat_days must be an array of: sat, sun, mon, tue, wed, thu, fri");
+                }
+            }
+            check_time(data, "time")?;
+            check_duration(data)?;
+            if let Some(list) = data.get_mut("exceptions").filter(|v| !v.is_null()) {
+                const SHAPE: &str = "exceptions must be an array of {on, skip} or {on, date, time, duration_min, title}";
+                let Some(items) = list.as_array_mut() else { return invalid(SHAPE) };
+                for x in items {
+                    let Some(row) = x.as_object_mut() else { return invalid(SHAPE) };
+                    let is_date = |v: Option<&Value>| v.is_some_and(|v| parse_date(v).is_some());
+                    if !is_date(row.get("on")) || (row.contains_key("date") && !is_date(row.get("date"))) {
+                        return invalid(SHAPE);
+                    }
+                    check_time(row, "time")?;
+                    check_duration(row)?;
+                }
+            }
+        }
         "exam" => {
+            check_duration(data)?;
+            // Free text used to be allowed here, so what can't be read is kept as it is.
+            if let Some((h, m)) = data.get("time").and_then(Value::as_str).and_then(read_time) {
+                data.insert("time".into(), json!(format!("{h:02}:{m:02}")));
+            }
             let has_score = data.get("score").is_some_and(|v| !v.is_null());
             let status_given = data.contains_key("status");
             let upcoming = before.map_or(true, |b| b.get("status").and_then(Value::as_str) == Some("upcoming"));
@@ -159,6 +192,46 @@ pub fn bump_last_number(title: &str) -> String {
     out
 }
 
+/// "17:30", "9:05" or "9:00 AM" (which older iPhone versions stored) as hours and minutes.
+pub fn read_time(s: &str) -> Option<(u32, u32)> {
+    let s = s.trim().to_ascii_lowercase();
+    let (clock, half) = match s.strip_suffix('m').and_then(|x| x.strip_suffix(['a', 'p']).map(|c| (c, x.ends_with('p')))) {
+        Some((c, pm)) => (c.trim_end().to_string(), Some(pm)),
+        None => (s, None),
+    };
+    let (h, m) = clock.split_once(':')?;
+    let (h, m) = (h.parse::<u32>().ok()?, m.get(..2)?.parse::<u32>().ok()?);
+    let h = match half {
+        Some(pm) if (1..=12).contains(&h) => h % 12 + if pm { 12 } else { 0 },
+        Some(_) => return None,
+        None => h,
+    };
+    (h < 24 && m < 60).then_some((h, m))
+}
+
+/// "9:05" is stored as "09:05", so times sort and compare as text. Empty clears it.
+fn check_time(data: &mut Map<String, Value>, key: &str) -> Result<()> {
+    let Some(v) = data.get(key).filter(|v| !v.is_null()) else { return Ok(()) };
+    let s = v.as_str().unwrap_or("?").trim();
+    let clean = if s.is_empty() {
+        Value::Null
+    } else {
+        match read_time(s) {
+            Some((h, m)) => json!(format!("{h:02}:{m:02}")),
+            _ => return invalid(format!("{key} must be HH:MM (24h)")),
+        }
+    };
+    data.insert(key.into(), clean);
+    Ok(())
+}
+
+fn check_duration(data: &Map<String, Value>) -> Result<()> {
+    match data.get("duration_min").and_then(Value::as_i64) {
+        Some(n) if !(5..=1440).contains(&n) => invalid("duration_min must be between 5 and 1440"),
+        _ => Ok(()),
+    }
+}
+
 /// Accepts plain strings and rows without id/done, so agents can send ["Classwork", "Homework"].
 fn normalize_subtasks(list: &mut Value) -> Result<()> {
     const SHAPE: &str = "subtasks must be an array of {id, title, done}";
@@ -181,7 +254,7 @@ fn normalize_subtasks(list: &mut Value) -> Result<()> {
     Ok(())
 }
 
-fn weekday(key: &str) -> Option<Weekday> {
+pub fn weekday(key: &str) -> Option<Weekday> {
     Some(match key {
         "sat" => Weekday::Sat,
         "sun" => Weekday::Sun,
@@ -222,7 +295,7 @@ pub fn after_update(conn: &Connection, e: &Entity, before: &Value, after: &Value
                 next = next_occurrence(repeat, &days, next).unwrap();
             }
             let mut data = Map::new();
-            for k in ["title", "notes", "priority", "estimate_min", "repeat", "repeat_days", "increment", "subtasks", "subject_id", "lesson_id", "position"] {
+            for k in ["title", "notes", "priority", "due_time", "estimate_min", "repeat", "repeat_days", "increment", "subtasks", "subject_id", "lesson_id", "position"] {
                 if !after[k].is_null() {
                     data.insert(k.into(), after[k].clone());
                 }

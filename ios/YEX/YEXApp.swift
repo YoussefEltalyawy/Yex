@@ -57,7 +57,7 @@ enum AppTab: String, CaseIterable {
 enum Route: Hashable {
     case subject(String)
     case lesson(String, mistakes: Bool)
-    case review, journal, timeline, sync, appearance, countdown, profile, notifications
+    case review, journal, timeline, sync, appearance, countdown, profile, notifications, archive
 }
 
 /// What a review session covers. Lessons always include every open item; subjects, chapters, multi-deck selections and the global queue are due-only unless `all`.
@@ -85,6 +85,8 @@ struct ReviewScope: Identifiable, Hashable {
 final class Router {
     var tab: AppTab = .home
     var plan = "Tasks"
+    /// The day the calendar is on.
+    var day = Dates.day()
     var paths: [AppTab: [Route]] = [:]
     var review: ReviewScope?
     func open(_ route: Route, in tab: AppTab) {
@@ -141,13 +143,13 @@ struct RootView: View {
             #endif
         }
     }
-    /// Widget deep links: yex://home, yex://tasks, yex://exams, yex://review, yex://stats.
+    /// Widget deep links: yex://home, yex://tasks, yex://calendar, yex://exams, yex://review, yex://stats.
     private func open(_ url: URL) {
         guard url.scheme == "yex" else { return }
         router.review = nil
         switch url.host() {
-        case "tasks", "exams":
-            router.plan = url.host() == "exams" ? "Exams" : "Tasks"
+        case "tasks", "exams", "calendar":
+            router.plan = url.host() == "exams" ? "Exams" : url.host() == "calendar" ? "Calendar" : "Tasks"
             router.paths[.plan] = []
             router.tab = .plan
         case "stats":
@@ -181,6 +183,7 @@ struct RootView: View {
         }
         if let t = value("-yex-tab"), let tab = AppTab(rawValue: t) { router.tab = tab }
         if value("-yex-plan") == "exams" { router.plan = "Exams" }
+        if value("-yex-plan") == "calendar" { router.plan = "Calendar" }
         let lesson = model.records("lesson").first { !$0["notes"].isEmpty } ?? model.records("lesson").first
         switch value("-yex-open") {
         case "subject": if let s = model.records("subject").first { router.open(.subject(s.id), in: .study) }
@@ -193,6 +196,7 @@ struct RootView: View {
         case "review-home": router.open(.review, in: .study)
         case "cards": if let l = model.records("flashcard").first(where: { !$0["lesson_id"].isEmpty })?["lesson_id"] { router.open(.lesson(l, mistakes: false), in: .study) }
         case "journal": router.open(.journal, in: .more)
+        case "archive": router.open(.archive, in: .more)
         case "sync": router.open(.sync, in: .more)
         default: break
         }
@@ -214,6 +218,7 @@ struct RouteView: View {
         case .countdown: CountdownSettings()
         case .profile: ProfileSettings()
         case .notifications: NotificationSettings()
+        case .archive: ArchivePage()
         }
     }
 }

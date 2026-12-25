@@ -45,6 +45,7 @@ final class Database: @unchecked Sendable {
                 }
             }
             try dropLocalOnlyDirty()
+            try beginArchive()
         } catch {
             sqlite3_close(db)
             db = nil
@@ -150,6 +151,17 @@ final class Database: @unchecked Sendable {
     func save(_ name: String, id: String? = nil, _ patch: Record, today: Date = Date()) throws -> Row {
         try transaction { try write(name, id: id, patch, today: today) }
     }
+    /// Several changes that only make sense together.
+    func saveEach(_ name: String, _ changes: [(id: String?, patch: Record)]) throws {
+        try transaction { for change in changes { _ = try write(name, id: change.id, change.patch, today: Date()) } }
+    }
+    /// "9:05" and "9:00 AM" are stored as "09:05" and "09:00", so times sort as text. Empty clears it.
+    private func cleanTime(_ patch: inout Record, _ key: String, strict: Bool = true) throws {
+        guard let text = patch[key]?.string else { return }
+        if text.trimmingCharacters(in: .whitespaces).isEmpty { patch[key] = .null }
+        else if let minutes = DayTime.minutes(text) { patch[key] = .text(DayTime.store(minutes)) }
+        else if strict { throw YEXError.message("That isn't a time.") }
+    }
     private func write(_ name: String, id: String?, _ patch: Record, today: Date) throws -> Row {
         let e = try entity(name)
         let before = try id.flatMap { try raw(name, id: $0) }
@@ -158,11 +170,19 @@ final class Database: @unchecked Sendable {
         let ts = stamp(after: before?.text("updated_at") ?? "")
         switch name {
         case "task":
+            try cleanTime(&p, "due_time")
+            // A time means nothing without its day.
+            if p["due_date"] == .null { p["due_time"] = .null }
             if p["done"] == .bool(false) { p["done_at"] = .null }
             if p["done"] == .bool(true), before?.flag("done") != true, p["done_at"] == nil { p["done_at"] = .text(ts) }
         case "lesson":
             if p["notes"] != nil, p["notes_updated_at"] == nil { p["notes_updated_at"] = .text(ts) }
+        case "event":
+            try cleanTime(&p, "time")
+            if let length = p["duration_min"]?.int, !(5...1440).contains(length) { throw YEXError.message("A session lasts between 5 minutes and a day.") }
         case "exam":
+            // Free text used to be allowed here, so what can't be read is kept as it is.
+            try cleanTime(&p, "time", strict: false)
             if let score = p["score"], !score.isNull, p["status"] == nil, before == nil || before?.text("status") == "upcoming" {
                 p["status"] = .text("done")
             }
@@ -226,7 +246,7 @@ final class Database: @unchecked Sendable {
             let days = after.values("repeat_days").compactMap(\.string)
             if var next = Self.nextOccurrence(recurrence, days: days, from: base) {
                 while Dates.distance(next, today) > 0, let following = Self.nextOccurrence(recurrence, days: days, from: next) { next = following }
-                let keys = ["title", "notes", "priority", "estimate_min", "repeat", "repeat_days", "increment", "subtasks", "subject_id", "lesson_id", "position"]
+                let keys = ["title", "notes", "priority", "due_time", "estimate_min", "repeat", "repeat_days", "increment", "subtasks", "subject_id", "lesson_id", "position"]
                 var copy = after.filter { keys.contains($0.key) && !$0.value.isNull }
                 if after.flag("increment") {
                     copy["title"] = .text(Self.bumpLastNumber(after.text("title")))
@@ -303,11 +323,21 @@ final class Database: @unchecked Sendable {
         try transaction { try setDeleted(name, id: id, deletion: stamp(), matching: nil) }
     }
     func restore(_ name: String, id: String) throws {
-        try transaction {
-            if let deleted = try raw(name, id: id)?["deleted_at"]?.string {
-                try setDeleted(name, id: id, deletion: nil, matching: deleted)
-            }
+        try transaction { try undelete(name, id: id) }
+    }
+    /// A chapter can't come back without its subject, so parents deleted on their own come back first.
+    private func undelete(_ name: String, id: String) throws {
+        guard let row = try raw(name, id: id), let deleted = row["deleted_at"]?.string else { return }
+        if deleted == Self.gone { throw YEXError.message("This was deleted for good and can't be restored.") }
+        for field in try entity(name).fields where field.cascade == true {
+            if let parent = field.refs, let parentID = row[field.name]?.string { try undelete(parent, id: parentID) }
         }
+        if name == "journal_entry", let day = row["date"]?.string,
+           try !query("SELECT id FROM journal_entries WHERE date=? AND deleted_at IS NULL", [.text(day)]).isEmpty {
+            throw YEXError.message("That day already has another journal entry. Delete that one first.")
+        }
+        // A parent that was just restored may have brought this row with it.
+        try setDeleted(name, id: id, deletion: nil, matching: deleted)
     }
     private func setDeleted(_ name: String, id: String, deletion: String?, matching: String?) throws {
         let e = try entity(name)

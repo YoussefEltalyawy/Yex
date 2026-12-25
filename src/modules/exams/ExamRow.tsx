@@ -1,6 +1,7 @@
 import { DotsThreeIcon, PencilSimpleIcon, TargetIcon, TrashIcon, WarningIcon } from "@phosphor-icons/react";
 import { countdown, fmtWeekday } from "@/lib/dates";
 import { useRemove, useUpdate } from "@/lib/query";
+import { fmtTime } from "@/lib/time";
 import type { Exam, Subject } from "@/lib/types";
 import { cn, EXAM_KINDS } from "@/lib/utils";
 import { IconButton } from "@/ui/core";
@@ -14,7 +15,7 @@ export function ExamRow({ exam, subject, selected, onOpen, defaultMax, past }: {
   const prepare = usePrepare();
   const pending = needsScore(exam);
   const inactive = exam.status === "cancelled" || exam.status === "missed";
-  const meta = [EXAM_KINDS[exam.kind], past ? countdown(exam.date) : fmtWeekday(exam.date) + (exam.time ? ` ${exam.time}` : ""), exam.scope].filter(Boolean).join(" · ");
+  const meta = [EXAM_KINDS[exam.kind], past ? countdown(exam.date) : fmtWeekday(exam.date) + (exam.time ? ` ${fmtTime(exam.time)}` : ""), exam.scope].filter(Boolean).join(" · ");
 
   return (
     <div

@@ -1,4 +1,4 @@
-import { FileTextIcon, GearSixIcon, PlusIcon, XIcon } from "@phosphor-icons/react";
+import { ArchiveIcon, FileTextIcon, GearSixIcon, PlusIcon, XIcon } from "@phosphor-icons/react";
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { useRow } from "@/lib/query";
 import { type Tab, useApp, useTabsInBar } from "@/lib/store";
@@ -16,6 +16,7 @@ function useTabMeta(tab: Tab): { title: string; icon?: IconType; badge?: { icon:
   if (name === "subject" && subject) return { title: subject.name, badge: { icon: subject.icon, color: subject.color } };
   if (name === "lesson" && lesson) return { title: lesson.name, badge: lessonSubject ? { icon: lessonSubject.icon, color: lessonSubject.color } : undefined };
   if (name === "settings") return { title: "Settings", icon: GearSixIcon };
+  if (name === "archive") return { title: "Archive", icon: ArchiveIcon };
   const nav = navItems.find((n) => n.route === name);
   if (nav) return { title: name === "review" && params.label ? params.label : nav.label, icon: nav.icon };
   return { title: name ? name[0].toUpperCase() + name.slice(1) : "Home", icon: FileTextIcon };

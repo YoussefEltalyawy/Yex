@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{ipc::Response, Emitter, Manager, State};
 use yex_core::crud::{self, ListQuery};
-use yex_core::{db, hooks, overview, schema, sync, Result};
+use yex_core::{archive, db, hooks, overview, schema, sync, Result};
 
 mod reminders;
 mod sync_worker;
@@ -80,6 +80,25 @@ fn db_restore(state: State<Db>, handle: State<SyncHandle>, entity: String, id: S
     let out = with(&state, |c| crud::restore(c, &entity, &id))?;
     handle.wake();
     Ok(out)
+}
+
+#[tauri::command(async)]
+fn archive_list(readers: State<Readers>) -> Result<Vec<Value>> {
+    readers.read(archive::list)
+}
+
+#[tauri::command]
+fn archive_purge(state: State<Db>, handle: State<SyncHandle>, entity: String, id: String) -> Result<usize> {
+    let n = with(&state, |c| archive::purge(c, &entity, &id))?;
+    handle.wake();
+    Ok(n)
+}
+
+#[tauri::command]
+fn archive_empty(state: State<Db>, handle: State<SyncHandle>) -> Result<usize> {
+    let n = with(&state, archive::empty)?;
+    handle.wake();
+    Ok(n)
 }
 
 #[tauri::command]
@@ -370,6 +389,9 @@ pub fn run() {
             db_update,
             db_delete,
             db_restore,
+            archive_list,
+            archive_purge,
+            archive_empty,
             mistake_review,
             flashcard_review,
             get_overview,

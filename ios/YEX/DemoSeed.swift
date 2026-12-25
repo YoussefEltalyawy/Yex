@@ -16,6 +16,11 @@ extension AppModel {
         _ = try db.save("task", ["title": .text("Solve 20 MCQs on Ohm's law"), "priority": .text("high"), "due_date": day(0), "subject_id": .text(physics.id)])
         _ = try db.save("task", ["title": .text("مراجعة النحو"), "priority": .text("medium"), "due_date": day(0), "subject_id": .text(arabic.id)])
         _ = try db.save("task", ["title": .text("Organic naming drill"), "due_date": day(2), "subject_id": .text(chem.id), "repeat": .text("weekly")])
+        _ = try db.save("task", ["title": .text("Hand in the lab report"), "due_date": day(0), "due_time": .text("15:00"), "subject_id": .text(chem.id)])
+        _ = try db.save("event", ["title": .text("Physics lecture 12"), "subject_id": .text(physics.id), "date": day(-7), "time": .text("16:30"), "duration_min": .int(90),
+                                "repeat": .text("weekly"), "increment": .bool(true), "location": .text("Centre")])
+        _ = try db.save("event", ["title": .text("حصة العربي"), "subject_id": .text(arabic.id), "date": day(0), "time": .text("19:00"), "duration_min": .int(120)])
+        _ = try db.save("event", ["title": .text("Chemistry session"), "subject_id": .text(chem.id), "date": day(1), "time": .text("17:00")])
         _ = try db.save("exam", ["title": .text("Physics monthly"), "kind": .text("quiz"), "subject_id": .text(physics.id), "date": day(1), "time": .text("10:00")])
         _ = try db.save("exam", ["title": .text("Chemistry trial"), "kind": .text("trial"), "subject_id": .text(chem.id), "date": day(9)])
         _ = try db.save("exam", ["title": .text("Arabic quiz"), "kind": .text("quiz"), "subject_id": .text(arabic.id), "date": day(-3), "score": .real(46), "max_score": .real(50)])

@@ -15,7 +15,7 @@ src-tauri           Tauri app: commands (lib.rs), exam reminders (reminders.rs),
 src/lib             backend interface (backend.ts), Tauri impl, in-browser mock impl + demo seed, query hooks, store/router, dates
 src/ui              primitives: core.tsx (Button, Input, Card…), overlay.tsx (Popover, Menu, Select, Dialog, DatePicker, Check), RichEditor, Markdown
 src/app             Shell, Sidebar, PageHeader, CommandPalette
-src/modules/*       feature modules (home, focus, tasks, exams, study, analytics, settings) + registry.ts
+src/modules/*       feature modules (home, focus, tasks, calendar, exams, study, analytics, archive, settings) + registry.ts
 scripts/shots.mjs   visual test harness (headless Edge screenshots of every route, both themes)
 ```
 
@@ -37,10 +37,12 @@ After every change/version, run `npm run app:build` — it builds the installer 
 ## Data model rules
 - Entities are declared once in `crates/yex-core/src/schema.rs`. Tables/columns/indexes are created automatically on startup (add a field → it appears; no migration files). Regenerate the frontend copy with `target/debug/yex-mcp.exe --print-schema > src/lib/schema.json` (used by the mock backend).
 - Every row: `id` (UUIDv7), `created_at`, `updated_at`, `deleted_at` (soft delete; `restore` undoes, including cascaded children). Designed for future sync with the iPhone app.
+- Archive (`crates/yex-core/src/archive.rs`): deleting stamps `deleted_at`, and rows deleted together share the stamp, so one deletion is one item. After 30 days (`expire`, hourly in the app) or by hand (`purge`) a row is emptied and stamped `GONE`, never removed: a missing row would come back through sync. Mirrored in `backend-mock.ts` and `ios/YEX/Archive.swift`. Agents can list and restore, never purge.
 - `inherit` fills parent ids (lesson.subject_id from chapter, mistake.chapter_id/subject_id from lesson…). `cascade` refs soft-delete children.
 - Task repeats: `repeat` + `repeat_days` (weekly only; empty = due date's weekday). UI and labels go through `src/lib/repeat.ts`; keep `hooks::next_occurrence` and `ios/YEX/RepeatRule.swift` in step.
+- Calendar: a class or anything at a set time is an `event` (one row per series; `exceptions` hold skipped or changed occurrences). Tasks (`due_time`), exams, focus and the rest are drawn from their own rows, never copied into events. Series are worked out in `crates/yex-core/src/calendar.rs` (agents, overview) , `src/lib/calendar.ts` (app) and `ios/YEX/EventSeries.swift` (iPhone): keep them and their tests in step. "This and all after it" splits the series, so the past never changes.
 - Entity-specific behavior lives in `crates/yex-core/src/hooks.rs` (task done_at + repeating tasks, exam score → done, mistake review ladder). Mirror changes in `src/lib/backend-mock.ts`.
-- Dates are local `YYYY-MM-DD`; datetimes are RFC3339 UTC. Weeks start on Saturday (Egypt).
+- Dates are local `YYYY-MM-DD`; datetimes are RFC3339 UTC. Times of day are stored as 24-hour `HH:MM` and shown only through `src/lib/time.ts` (`fmtTime`, `parseTime`), or `ios/YEX/DayTime.swift`, which follow the AM/PM setting (`app.clock`, synced). Weeks start on Saturday (Egypt).
 
 ## Adding a module (e.g. gym, library)
 1. Add entities in `schema.rs` (module: "gym"), add hooks if needed, run core tests.
@@ -77,6 +79,7 @@ After every change/version, run `npm run app:build` — it builds the installer 
 - Lessons only named or counted come from `useLessonOutline()`, review dates from `useReviewSchedule()`: notes and card text are most of the database. Use `fields` in a `ListQuery` for new cases.
 - The window's own writes don't fire `db-changed`. Write through the hooks in `src/lib/query.ts`; a direct `backend()` write must refresh the cache itself.
 - Pages and heavy dialogs load through `ahead()` (`src/lib/ahead.ts`), never a static import from the shell: the note editor and the math engine must stay out of the first screen's code.
+- Focus backgrounds: `scenes.tsx` (list, switching), `scenes-extra.ts`, and `scenes-gradients.ts`, where a new pixel gradient is one `tiles({ paint })` entry. Level 0 is the calm ground words sit on, so it must contrast with the scene's `dark` text.
 - Anything drawn in a loop needs a frame limit and must stop while it can't be seen.
 - Measure the real app with a made-up database, never the user's, and set `WEBVIEW2_USER_DATA_FOLDER` outside AppData when an agent launches it: the agent app's private AppData adds about 4 seconds to every start.
 

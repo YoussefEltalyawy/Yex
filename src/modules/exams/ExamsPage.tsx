@@ -4,6 +4,7 @@ import { PageHeader } from "@/app/PageHeader";
 import { addDays, countdown, daysUntil, fmtMonthDay, parseDate, relativeDay, toDateStr, today, weekStart } from "@/lib/dates";
 import { useList, useUpdate } from "@/lib/query";
 import { useApp } from "@/lib/store";
+import { fmtTime } from "@/lib/time";
 import type { Exam, Subject } from "@/lib/types";
 import { cn, EXAM_KINDS, pct, plural } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
@@ -37,13 +38,13 @@ function UrgencyBadge({ date, time }: { date: string; time: string | null }) {
   const label =
     n === 0
       ? time
-        ? `Today · ${time}`
+        ? `Today · ${fmtTime(time)}`
         : "Today"
       : n === 1
         ? time
-          ? `Tomorrow · ${time}`
+          ? `Tomorrow · ${fmtTime(time)}`
           : "Tomorrow"
-        : `In ${n} days${time ? ` · ${time}` : ""}`;
+        : `In ${n} days${time ? ` · ${fmtTime(time)}` : ""}`;
   return (
     <span
       className={cn(

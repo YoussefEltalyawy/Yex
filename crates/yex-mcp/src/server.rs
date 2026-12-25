@@ -3,7 +3,7 @@ use serde_json::{json, Map, Value};
 use yex_core::crud::{self, ListQuery};
 use yex_core::db::Connection;
 use yex_core::schema::{entity, ENTITIES};
-use yex_core::{hooks, overview};
+use yex_core::{archive, calendar, hooks, overview};
 
 pub const PROTOCOL_VERSIONS: [&str; 4] = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"];
 const DEFAULT_PROTOCOL: &str = "2025-06-18";
@@ -18,8 +18,11 @@ Never write `[!...]` anywhere except as that callout header line, and never use 
 Toggles: `<details open>\n<summary>Title</summary>\n\nBody\n</details>`. \
 Mistakes (wrong-answered questions) attach to a lesson; chapter_id/subject_id are derived \
 from the parent when omitted, and mistakes support spaced review via yex_review_mistake. Mistakes have a `format`: `mcq` (set `choices` as an array of option texts A,B,C,D…, plus 0-based `correct_choice` and `my_choice`; option texts may be empty strings when they are only in a pasted image) or `essay` (`my_answer` = what the student wrote, `correct_answer` = model answer, `key_points` = array of points a full-mark answer needs, optional `marks`/`max_marks`). Flashcards (`flashcard` entity) support spaced repetition via `yex_review_flashcard` and 4 formats: `basic` (`front`/`back`), `cloze` (wrap blanks in `{{...}}` inside `front`; for a list the student may recall in any order, such as conditions, factors or properties, set `any_order` = true so an answer counts in any blank. It covers every blank on the card, so use it only when they are all interchangeable: keep steps of a process, and sentences whose words point to one answer, on separate cards with `any_order` false; keep ideas that belong together, like \"X_L = X_C, thus Z = R\", in one blank; prefer several cards of about 3 to 6 blanks over one long card), `mcq` (`front`, `choices`, 0-based `correct_choice`), and `tf` (`front`, `correct_bool`). `lesson_id`/`subject_id` are optional on flashcards; use `yex_bulk_create` to generate decks from lesson notes. Subject `icon` is an icon key from the schema options (no emoji). Put the parts of one piece of work (a lecture's explanation video, classwork, homework) in that task's `subtasks`, not in separate tasks; to tick one, send the whole `subtasks` array back with its `done` changed. For chosen weekdays set `repeat` = weekly plus `repeat_days` (e.g. [\"sat\",\"tue\"]), and `increment` = true to count up the number in the title. Tasks with due_date = today appear on \
-the dashboard; exams are dated quizzes/trials; focus_session rows log timer sessions. Vision module: `pillar` (life identity areas like Physique, Articulate, Financial Independence), `goal` (milestone/metric/habit goals inside pillars), `win` (accomplishments & achievements on the Trophy Wall), and `vision.manifesto` setting (Markdown personal manifesto via yex_settings_get/yex_settings_set). Journal module: `journal_entry` stores one daily diary entry per `date` (YYYY-MM-DD) with `title`, `content` (Markdown), `mood`, `energy` (1-5), `highlight`, and `pinned`. Dates are YYYY-MM-DD (local), datetimes \
-RFC3339. Deletes are soft (cascade to children) and can be undone with yex_restore. Call yex_schema first to learn the exact \
+the dashboard; exams are dated quizzes/trials; focus_session rows log timer sessions. \
+CALENDAR: call yex_calendar with from/to for everything on a day or week, already in order: sessions and events with their repeats worked out, tasks (including future repeats), exams, focus time really studied, reviews due, goals, wins and journal days. Use it before planning, to find free time. \
+A class, private lesson or lecture is an `event` with kind = session, never a task; anything else at a set time is kind = event. One weekly class is ONE event row with `repeat` = weekly and `repeat_days`, not a row per week; `increment` counts up the number in its title. To cancel or move a single occurrence add {on: its occurrence_on, skip: true} or {on, date, time} to the event's `exceptions` array (send the whole array back); to end a series set `repeat_until`. \
+Work to do is a task: give it a place in the day with `due_date` + `due_time` (HH:MM) and its length with `estimate_min`. Never create an event for a task or exam, they are on the calendar already. Vision module: `pillar` (life identity areas like Physique, Articulate, Financial Independence), `goal` (milestone/metric/habit goals inside pillars), `win` (accomplishments & achievements on the Trophy Wall), and `vision.manifesto` setting (Markdown personal manifesto via yex_settings_get/yex_settings_set). Journal module: `journal_entry` stores one daily diary entry per `date` (YYYY-MM-DD) with `title`, `content` (Markdown), `mood`, `energy` (1-5), `highlight`, and `pinned`. Dates are YYYY-MM-DD (local), datetimes \
+RFC3339. Deleted things (with their children) go to the archive for 30 days: list it with yex_archive, bring something back with yex_restore. Only the student can delete for good, in the app. Call yex_schema first to learn the exact \
 fields, options and defaults of each entity; yex_overview gives today's date and what matters now. The desktop app shares \
 this database and reflects changes live. The app's focus timer can be remote-controlled: when the user asks to start a focus \
 session, call yex_focus_start (no mode needed — it defaults to stopwatch, a free-running timer; pass task_id/subject_id to link \
@@ -90,8 +93,17 @@ pub fn tools() -> Vec<Value> {
         ),
         tool(
             "yex_overview",
-            "Snapshot of what matters now: today's date, today's and overdue tasks, upcoming exams (21 days), mistakes due for review, focus minutes today / last 7 days.",
+            "Snapshot of what matters now: today's date, today's sessions and events, today's and overdue tasks, upcoming exams (21 days), mistakes due for review, focus minutes today / last 7 days.",
             json!({}),
+            &[],
+        ),
+        tool(
+            "yex_calendar",
+            "The calendar between two dates: every day with its sessions and events (repeats worked out), tasks, exams, focus sessions, reviews due, goals, wins and journal, in time order. Items without 'start' have no set time. Change an item through its 'entity' and 'id'; 'occurrence_on' names one occurrence of a repeating event. At most 92 days.",
+            json!({
+                "from": {"type": "string", "description": "First day, YYYY-MM-DD. Default: today"},
+                "to": {"type": "string", "description": "Last day, YYYY-MM-DD. Default: 6 days after from"},
+            }),
             &[],
         ),
         tool(
@@ -123,15 +135,24 @@ pub fn tools() -> Vec<Value> {
         ),
         tool(
             "yex_delete",
-            "Soft-delete a row (and its cascading children, e.g. a chapter's lessons and their mistakes). Undo with yex_restore.",
+            "Move a row to the archive with its cascading children (e.g. a chapter's lessons and their mistakes). It stays there for 30 days; undo with yex_restore.",
             json!({"entity": ent, "id": id}),
             &["entity", "id"],
         ),
         tool(
             "yex_restore",
-            "Restore a soft-deleted row together with the children deleted with it. Returns the row.",
+            "Restore a deleted row from the archive together with the children deleted with it. Parents that were deleted too come back as well. Returns the row.",
             json!({"entity": ent, "id": id}),
             &["entity", "id"],
+        ),
+        tool(
+            "yex_archive",
+            "What was deleted and can still be restored, newest first. One deletion is one item: 'contents' counts what went with it, 'needs' names deleted parents a restore brings back too, 'days_left' is how long it stays. Restore with yex_restore using the item's entity and id.",
+            json!({
+                "entity": {"type": "string", "enum": entity_names(), "description": "Only this entity"},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 50},
+            }),
+            &[],
         ),
         tool(
             "yex_review_mistake",
@@ -292,6 +313,10 @@ impl Server {
         let c = self.conn.as_ref().map_err(|e| anyhow!("database unavailable: {e}"))?;
         Ok(match name {
             "yex_overview" => overview::overview(c)?,
+            "yex_calendar" => {
+                let day = |k: &str| a.get(k).and_then(Value::as_str);
+                calendar::range(c, day("from"), day("to"))?
+            }
             "yex_list" => {
                 let ent = str_arg(a, "entity")?;
                 let mut q: ListQuery = serde_json::from_value(json!({
@@ -315,6 +340,16 @@ impl Server {
                 json!({"deleted": true, "entity": ent, "id": id})
             }
             "yex_restore" => crud::restore(c, str_arg(a, "entity")?, str_arg(a, "id")?)?,
+            "yex_archive" => {
+                let mut items = archive::list(c)?;
+                if let Some(e) = a.get("entity").and_then(Value::as_str) {
+                    entity(e)?;
+                    items.retain(|i| i["entity"] == e);
+                }
+                let total = items.len();
+                items.truncate(a.get("limit").and_then(Value::as_i64).unwrap_or(50).clamp(1, 500) as usize);
+                json!({"total": total, "keep_days": archive::KEEP_DAYS, "items": items})
+            }
             "yex_review_mistake" => hooks::review_mistake(c, str_arg(a, "id")?, str_arg(a, "grade")?)?,
             "yex_review_flashcard" => hooks::review_flashcard(c, str_arg(a, "id")?, str_arg(a, "grade")?)?,
             "yex_bulk_create" => {

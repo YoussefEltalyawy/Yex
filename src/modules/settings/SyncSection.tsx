@@ -2,6 +2,7 @@ import { ArrowClockwiseIcon, ArrowsDownUpIcon, CheckIcon, CloudIcon, CopyIcon, D
 import { useEffect, useState } from "react";
 import { formatDate } from "@/lib/dates";
 import { backend } from "@/lib/backend";
+import { fmtTime } from "@/lib/time";
 import { toast } from "@/lib/toast";
 import type { SyncStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -64,13 +65,13 @@ function statusBadge(s: SyncStatus | undefined) {
   return { text: "Ready", cls: "bg-hover text-fg-3" };
 }
 
-function fmtTime(iso: string | null) {
+function lastSync(iso: string | null) {
   if (!iso) return "never";
   const d = new Date(iso);
   const diff = Date.now() - d.getTime();
   if (diff < 60_000) return "just now";
   if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} min ago`;
-  return formatDate(d, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return `${formatDate(d, { month: "short", day: "numeric" })}, ${fmtTime(d.getHours() * 60 + d.getMinutes())}`;
 }
 
 export default function SyncSection() {
@@ -186,7 +187,7 @@ export default function SyncSection() {
         hint={
           status?.configured && status.enabled ? (
             <>
-              Last synced {fmtTime(status.last_sync_at)}
+              Last synced {lastSync(status.last_sync_at)}
               {status.pending_count > 0 && ` · ${status.pending_count} pending`}
               {status.last_error && <span className="block tint-rose tint-text">{status.last_error}</span>}
             </>

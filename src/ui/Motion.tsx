@@ -260,3 +260,64 @@ export function ConfettiBurst({ active }: { active: boolean }) {
     document.body,
   );
 }
+
+/** Matches .slide-in and .slide-out. */
+const SLIDE_MS = 260;
+
+/**
+ * Shows one page of something ordered (a week, a month) and slides to the next: forward when `id` grows, back when it
+ * shrinks. The page that leaves stays on screen until it has slid out.
+ */
+export function Slide({ id, children, className }: { id: string; children: ReactNode; className?: string }) {
+  const last = useRef({ id, node: children });
+  const [out, setOut] = useState<{ id: string; node: ReactNode; dir: number } | null>(null);
+  if (last.current.id !== id) setOut({ ...last.current, dir: id > last.current.id ? 1 : -1 });
+  last.current = { id, node: children };
+  useEffect(() => {
+    if (!out) return;
+    const t = window.setTimeout(() => setOut(null), SLIDE_MS);
+    return () => window.clearTimeout(t);
+  }, [out]);
+  const moving = out && out.id !== id;
+  return (
+    <div className={cn("grid min-w-0 [&>*]:min-w-0 [&>*]:[grid-area:1/1]", className)} style={{ "--dir": out?.dir ?? 1 } as React.CSSProperties}>
+      {moving && (
+        <div key={out.id} inert className="slide-out">
+          {out.node}
+        </div>
+      )}
+      <div key={id} className={moving ? "slide-in" : undefined}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export type Leaving<T> = { item: T; key: string; state: "in" | "on" | "out" };
+
+/** For things placed freely (calendar blocks): the items plus the ones just removed, so each can animate in and out. */
+export function useLeaving<T>(items: T[], keyOf: (item: T) => string, ms: number): Leaving<T>[] {
+  const rows = useRef<Map<string, Leaving<T>> | null>(null);
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const prev = rows.current;
+  const next = new Map<string, Leaving<T>>();
+  for (const item of items) {
+    const key = keyOf(item);
+    const was = prev?.get(key);
+    next.set(key, { item, key, state: !prev ? "on" : was && was.state !== "out" ? was.state : "in" });
+  }
+  for (const [key, r] of prev ?? []) if (!next.has(key)) next.set(key, { ...r, state: "out" });
+  useLayoutEffect(() => {
+    rows.current = next;
+  });
+  const leaving = [...next.values()].filter((r) => r.state === "out").map((r) => r.key).join();
+  useEffect(() => {
+    if (!leaving) return;
+    const t = window.setTimeout(() => {
+      rows.current = new Map([...rows.current!].filter(([, r]) => r.state !== "out"));
+      redraw();
+    }, ms);
+    return () => window.clearTimeout(t);
+  }, [leaving, ms]);
+  return [...next.values()];
+}

@@ -155,7 +155,7 @@ final class DatabaseTests: XCTestCase {
 
     func testMigrationNoSeedAndCRUD() throws {
         let db = try makeDB()
-        XCTAssertEqual(db.entities.count, 12)
+        XCTAssertEqual(db.entities.count, 13)
         XCTAssertTrue(try db.list("subject").isEmpty)
         let s = try db.save("subject", ["name": .text("Physics"), "icon": .text("atom")])
         XCTAssertEqual(s.data["color"], .text("sky"))

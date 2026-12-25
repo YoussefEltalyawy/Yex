@@ -4,8 +4,9 @@
  * ASCII scenes render crisp character grids. Pauses automatically when hidden.
  */
 import { drawLoop } from "@/lib/draw-loop";
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { clamp, DENSITY, lerp, mix, ridge, rng, type SceneImpl } from "./scene-kit";
+import { bauhaus, bricks, circuit, daisies, dither, engraving, type GradientOptions, halftone, loops, mosaic, moss, origami, patchwork, ripples, sequins, stitch, weave } from "./scenes-gradients";
 import { cabin, clouds, deepsea, galaxy, liftoff, lighthouse, saturn, train, waterfall, wheat } from "./scenes-extra";
 
 export type BuiltinSceneKey =
@@ -31,9 +32,25 @@ export type BuiltinSceneKey =
   | "cabin"
   | "lighthouse"
   | "train"
-  | "deepsea";
+  | "deepsea"
+  | "mosaic"
+  | "halftone"
+  | "circuit"
+  | "bricks"
+  | "moss"
+  | "origami"
+  | "loops"
+  | "patchwork"
+  | "dither"
+  | "stitch"
+  | "weave"
+  | "ripples"
+  | "sequins"
+  | "engraving"
+  | "daisies"
+  | "bauhaus";
 
-export type SceneCategory = "ascii" | "atmosphere";
+export type SceneCategory = "ascii" | "atmosphere" | "gradient";
 
 export const SCENES: Record<BuiltinSceneKey, { label: string; dark: boolean; hint: string; category: SceneCategory }> = {
   paper: { label: "Paper", dark: false, hint: "Minimal canvas", category: "atmosphere" },
@@ -59,6 +76,22 @@ export const SCENES: Record<BuiltinSceneKey, { label: string; dark: boolean; hin
   lighthouse: { label: "Lighthouse", dark: true, hint: "Pixel night beacon", category: "atmosphere" },
   train: { label: "Night train", dark: true, hint: "Pixel viaduct", category: "atmosphere" },
   deepsea: { label: "Deep sea", dark: true, hint: "Pixel jellyfish", category: "atmosphere" },
+  mosaic: { label: "Ember", dark: true, hint: "Glowing mosaic", category: "gradient" },
+  halftone: { label: "Sunspots", dark: false, hint: "Halftone dots", category: "gradient" },
+  circuit: { label: "Circuit", dark: true, hint: "Mint squares & sparks", category: "gradient" },
+  bricks: { label: "Brickfall", dark: false, hint: "Drops into bricks", category: "gradient" },
+  moss: { label: "Moss", dark: false, hint: "Scattered pixels", category: "gradient" },
+  origami: { label: "Origami", dark: true, hint: "Folded triangles", category: "gradient" },
+  loops: { label: "Loops", dark: false, hint: "Endless ink line", category: "gradient" },
+  patchwork: { label: "Patchwork", dark: false, hint: "Squares in blue", category: "gradient" },
+  dither: { label: "Dusk", dark: true, hint: "Dithered sunset", category: "gradient" },
+  stitch: { label: "Cross-stitch", dark: true, hint: "Threads on navy", category: "gradient" },
+  weave: { label: "Basket weave", dark: true, hint: "Over & under", category: "gradient" },
+  ripples: { label: "Rain on a pond", dark: true, hint: "Spreading rings", category: "gradient" },
+  sequins: { label: "Sequins", dark: true, hint: "Discs that turn gold", category: "gradient" },
+  engraving: { label: "Engraving", dark: false, hint: "Banknote lines", category: "gradient" },
+  daisies: { label: "Daisies", dark: false, hint: "Petals that open", category: "gradient" },
+  bauhaus: { label: "Bauhaus", dark: false, hint: "Compass shapes", category: "gradient" },
 };
 
 /* ============================================================================
@@ -838,7 +871,7 @@ function meadow(): SceneImpl {
   };
 }
 
-const factories: Partial<Record<BuiltinSceneKey, () => SceneImpl>> = {
+const factories: Partial<Record<BuiltinSceneKey, (o: GradientOptions) => SceneImpl>> = {
   blackhole,
   campfire,
   matrix,
@@ -861,22 +894,57 @@ const factories: Partial<Record<BuiltinSceneKey, () => SceneImpl>> = {
   lighthouse,
   train,
   deepsea,
+  mosaic,
+  halftone,
+  circuit,
+  bricks,
+  moss,
+  origami,
+  loops,
+  patchwork,
+  dither,
+  stitch,
+  weave,
+  ripples,
+  sequins,
+  engraving,
+  daisies,
+  bauhaus,
 };
 
 const PIXEL = new Set<BuiltinSceneKey>(["lake", "sakura", "city", "meadow", "clouds", "cabin", "lighthouse", "train", "deepsea"]);
 
 export function SceneCanvas({ scene, imageUrl, preview }: { scene: BuiltinSceneKey | "custom"; imageUrl?: string | null; preview?: boolean }) {
+  const host = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
+  /** The last picture of the scene being left. */
+  const last = useRef<HTMLCanvasElement | null>(null);
+  // Layout effect: the old picture must be in place before the new scene is first seen.
+  useLayoutEffect(() => {
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const gradient = scene !== "custom" && SCENES[scene].category === "gradient";
+    const left = last.current;
+    last.current = null;
+    if (left && host.current && !calm) {
+      // A gradient builds up tile by tile over the old scene; any other scene shows as the old one fades.
+      if (gradient) host.current.prepend(left);
+      else host.current.append(left);
+      const out = left.animate(gradient ? [{ opacity: 1 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], { duration: gradient ? 1300 : 480, easing: "ease-out", fill: "forwards" });
+      out.onfinish = () => left.remove();
+    }
     if (scene === "paper" || scene === "custom") return;
     const make = factories[scene];
     const cv = ref.current;
     if (!make || !cv) return;
-    const impl = make();
+    const impl = make({ preview, enter: gradient && !preview && !calm });
     const ctx = cv.getContext("2d")!;
     const targetFps = preview ? 8 : (impl.fps ?? 24);
+    let ready = "";
     const size = () => {
       const r = cv.getBoundingClientRect();
+      // The observer reports once straight away: starting over then would only repeat the work.
+      if (ready === `${r.width} ${r.height}`) return;
+      ready = `${r.width} ${r.height}`;
       const [pw, ph] = impl.pixel ?? [Math.max(1, Math.round(r.width)), Math.max(1, Math.round(r.height))];
       if (impl.pixel) {
         const aspect = r.width / Math.max(1, r.height);
@@ -895,24 +963,42 @@ export function SceneCanvas({ scene, imageUrl, preview }: { scene: BuiltinSceneK
     size();
     const ro = new ResizeObserver(size);
     ro.observe(cv);
-    const stop = drawLoop(targetFps, (t) => impl.draw(ctx, cv.width, cv.height, t));
+    let stop: (() => void) | null = null;
+    // The picker holds dozens of previews: only those scrolled into view move.
+    const seen = new IntersectionObserver((entries) => {
+      if (entries[entries.length - 1].isIntersecting) stop ??= drawLoop(targetFps, (t) => impl.draw(ctx, cv.width, cv.height, t));
+      else stop = (stop?.(), null);
+    });
+    seen.observe(cv);
     return () => {
-      stop();
+      stop?.();
+      seen.disconnect();
       ro.disconnect();
+      if (preview) return;
+      const copy = document.createElement("canvas");
+      copy.width = cv.width;
+      copy.height = cv.height;
+      copy.className = cv.className;
+      copy.style.imageRendering = PIXEL.has(scene) ? "pixelated" : "auto";
+      copy.getContext("2d")!.drawImage(cv, 0, 0);
+      last.current = copy;
     };
   }, [scene, preview]);
 
-  if (scene === "paper") return null;
-  if (scene === "custom")
-    return imageUrl ? (
-      <div className="absolute inset-0">
-        <img src={imageUrl} alt="" className="size-full object-cover" style={{ animation: "fade-in 350ms ease" }} />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgb(0_0_0/0.12),rgb(0_0_0/0.48))]" />
-      </div>
-    ) : (
-      <div className="absolute inset-0 bg-[#15151a]" />
-    );
-  return <canvas ref={ref} className="absolute inset-0 size-full" style={{ imageRendering: PIXEL.has(scene) ? "pixelated" : "auto" }} />;
+  return (
+    <div ref={host} className="absolute inset-0">
+      {scene === "paper" ? null : scene !== "custom" ? (
+        <canvas ref={ref} className="absolute inset-0 size-full" style={{ imageRendering: PIXEL.has(scene) ? "pixelated" : "auto" }} />
+      ) : imageUrl ? (
+        <div className="absolute inset-0">
+          <img src={imageUrl} alt="" className="size-full object-cover" style={{ animation: "fade-in 350ms ease" }} />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgb(0_0_0/0.12),rgb(0_0_0/0.48))]" />
+        </div>
+      ) : (
+        <div className="absolute inset-0 bg-[#15151a]" />
+      )}
+    </div>
+  );
 }
 
 /** Measure average image brightness so bright wallpapers default to dark text and dark ones to white text. */

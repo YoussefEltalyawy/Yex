@@ -627,3 +627,33 @@ fn local_attachments_pending_uses_names_and_sizes() {
     set_seen_att_seq(&c, Some(7)).unwrap();
     assert_eq!(seen_att_seq(&c).unwrap(), Some(7));
 }
+
+#[test]
+fn deleted_for_good_stays_gone_on_every_device() {
+    let (a, b, key) = (setup(), setup(), generate_key_b64());
+    let send = |from: &Connection, to: &Connection| {
+        let rows: Vec<PullWireRow> = collect_push_batch(from, &key, 500)
+            .unwrap()
+            .into_iter()
+            .map(|r| PullWireRow { entity: r.entity, id: r.id, seq: 1, updated_at: r.updated_at, deleted: r.deleted, device_id: "x".into(), payload_b64: r.payload_b64 })
+            .collect();
+        apply_remote_batch(to, &key, &rows).unwrap();
+        rows
+    };
+    let t = crud::create(&a, "task", obj(json!({"title": "secret"}))).unwrap();
+    let id = t["id"].as_str().unwrap();
+    let original = send(&a, &b);
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    crud::delete(&a, "task", id).unwrap();
+    send(&a, &b);
+    assert_eq!(crate::archive::list(&b).unwrap().len(), 1);
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    crate::archive::purge(&a, "task", id).unwrap();
+    send(&a, &b);
+    let title = |c: &Connection| c.query_row("SELECT title FROM tasks WHERE id = ?", [id], |r| r.get::<_, Option<String>>(0)).unwrap();
+    assert!(crate::archive::list(&b).unwrap().is_empty());
+    assert_eq!(title(&b), None);
+    // Downloading everything again doesn't bring the old content back.
+    apply_remote_batch(&a, &key, &original).unwrap();
+    assert_eq!(title(&a), None);
+}

@@ -76,6 +76,8 @@ export interface Task extends Row {
   notes: string | null;
   priority: Priority;
   due_date: string | null;
+  /** HH:MM on the due day: puts the task on the calendar grid. */
+  due_time?: string | null;
   done: boolean;
   done_at: string | null;
   estimate_min: number | null;
@@ -108,11 +110,41 @@ export interface Exam extends Row {
   scope: string | null;
   date: string;
   time: string | null;
+  duration_min?: number | null;
   status: ExamStatus;
   score: number | null;
   max_score: number | null;
   notes: string | null;
   remind: boolean;
+}
+
+/** A change to one occurrence of a series. `on` is the day the series itself puts it on. */
+export interface EventException {
+  on: string;
+  skip?: boolean;
+  date?: string;
+  time?: string | null;
+  duration_min?: number;
+  title?: string;
+}
+
+/** A class, lesson or anything else at a set time. One row is a whole series when it repeats. */
+export interface CalendarEvent extends Row {
+  title: string;
+  kind: "session" | "event";
+  subject_id: Id | null;
+  lesson_id: Id | null;
+  date: string;
+  /** Empty = all day. */
+  time: string | null;
+  duration_min: number;
+  location: string | null;
+  notes: string | null;
+  repeat: Repeat;
+  repeat_days: Weekday[] | null;
+  repeat_until: string | null;
+  increment: boolean;
+  exceptions: EventException[] | null;
 }
 
 export type TimerMode = "pomodoro" | "countdown" | "stopwatch" | "flow";
@@ -219,6 +251,7 @@ export interface EntityMap {
   flashcard: Flashcard;
   task: Task;
   exam: Exam;
+  event: CalendarEvent;
   focus_session: FocusSession;
   pillar: Pillar;
   goal: Goal;
@@ -226,6 +259,24 @@ export interface EntityMap {
   journal_entry: JournalEntry;
 }
 export type EntityName = keyof EntityMap;
+
+/** One deletion that can still be undone. Worked out in yex-core/src/archive.rs. */
+export interface ArchiveItem {
+  entity: EntityName;
+  id: Id;
+  title: string | null;
+  date: string | null;
+  subject: string | null;
+  color: string | null;
+  icon: string | null;
+  deleted_at: string;
+  expires_at: string;
+  days_left: number;
+  /** What went with it, counted. */
+  contents: Partial<Record<EntityName, number>>;
+  /** Parents deleted separately: a restore brings them back too. */
+  needs: { entity: EntityName; id: Id; title: string | null }[];
+}
 
 export type FilterOp = { eq?: unknown; ne?: unknown; lt?: unknown; lte?: unknown; gt?: unknown; gte?: unknown; in?: unknown[]; like?: string; is_null?: boolean };
 export interface ListQuery {
@@ -241,6 +292,7 @@ export interface ListQuery {
 
 export interface Overview {
   today: string;
+  events_today?: { id: Id; title: string; date: string; start?: string; end?: string; subject?: string }[];
   tasks_today: Task[];
   overdue_tasks: Task[];
   upcoming_exams: Exam[];

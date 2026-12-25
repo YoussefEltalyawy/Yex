@@ -1,9 +1,11 @@
-import { BookIcon, CalendarBlankIcon, CompassIcon, FeatherIcon, ListChecksIcon, MagnifyingGlassIcon, MedalIcon, NoteIcon, TargetIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { BookIcon, CalendarDotsIcon, CompassIcon, ExamIcon, FeatherIcon, ListChecksIcon, MagnifyingGlassIcon, MedalIcon, NoteIcon, TargetIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { backend } from "@/lib/backend";
-import { relativeDay } from "@/lib/dates";
+import { findOccurrence } from "@/lib/calendar";
+import { relativeDay, today } from "@/lib/dates";
+import { repeatLabel } from "@/lib/repeat";
 import { navigate, useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { commands } from "@/modules/registry";
@@ -23,12 +25,13 @@ function useEntitySearch(q: string) {
     queryFn: async (): Promise<Command[]> => {
       const b = backend();
       const opts = { search: q, limit: 6 };
-      const [subjects, chapters, lessons, tasks, exams, mistakes, pillars, goals, wins, entries] = await Promise.all([
+      const [subjects, chapters, lessons, tasks, exams, events, mistakes, pillars, goals, wins, entries] = await Promise.all([
         b.list("subject", opts),
         b.list("chapter", opts),
         b.list("lesson", { ...opts, fields: ["name"] }),
         b.list("task", { ...opts, order_by: "done, -created_at" }),
         b.list("exam", { ...opts, order_by: "-date" }),
+        b.list("event", { ...opts, order_by: "-date" }),
         b.list("mistake", opts),
         b.list("pillar", opts),
         b.list("goal", opts),
@@ -44,7 +47,11 @@ function useEntitySearch(q: string) {
         ...lessons.map((l) => ({ id: l.id, label: l.name, icon: NoteIcon, group: "Lessons", run: () => navigate("lesson", { id: l.id }) })),
         ...chapters.map((c) => ({ id: c.id, label: c.name, icon: BookIcon, group: "Chapters", run: () => navigate("subject", { id: c.subject_id, chapter: c.id }) })),
         ...tasks.map((t) => ({ id: t.id, label: t.title, icon: ListChecksIcon, hint: t.done ? "Done" : t.due_date ? relativeDay(t.due_date) : undefined, group: "Tasks", run: () => navigate("tasks", { task: t.id }) })),
-        ...exams.map((e) => ({ id: e.id, label: e.title, icon: CalendarBlankIcon, hint: relativeDay(e.date), group: "Exams", run: () => navigate("exams", { exam: e.id }) })),
+        ...exams.map((e) => ({ id: e.id, label: e.title, icon: ExamIcon, hint: relativeDay(e.date), group: "Exams", run: () => navigate("exams", { exam: e.id }) })),
+        ...events.map((e) => {
+          const next = findOccurrence(e, today());
+          return { id: e.id, label: next?.title ?? e.title, icon: CalendarDotsIcon, hint: e.repeat === "none" ? relativeDay(e.date) : repeatLabel({ ...e, due_date: e.date }), group: "Calendar", run: () => navigate("calendar", { event: e.id, on: next?.on ?? e.date }) };
+        }),
         ...mistakes.map((m) => ({
           id: m.id,
           label: m.title || previewLine(m.question),
@@ -144,7 +151,7 @@ export function CommandPalette() {
           <span className="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> navigate</span>
           <span className="flex items-center gap-1"><Kbd>↵</Kbd> open</span>
           <span className="flex-1" />
-          <span>Searches subjects, lessons, tasks, exams and mistakes</span>
+          <span>Searches lessons, tasks, sessions, exams, mistakes and more</span>
         </div>
       </div>
     </div>,

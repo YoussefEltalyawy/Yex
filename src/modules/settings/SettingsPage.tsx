@@ -1,15 +1,16 @@
-import { CalendarBlankIcon, CheckIcon, CopyIcon, DatabaseIcon, FolderIcon, KeyboardIcon, MagicWandIcon, MinusIcon, PaletteIcon, PlusIcon, SpeakerHighIcon, TimerIcon, UserIcon } from "@phosphor-icons/react";
+import { ArchiveIcon, CalendarBlankIcon, CaretRightIcon, CheckIcon, CopyIcon, DatabaseIcon, FolderIcon, KeyboardIcon, MagicWandIcon, MinusIcon, PaletteIcon, PlusIcon, SpeakerHighIcon, TimerIcon, UserIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import SyncSection from "@/modules/settings/SyncSection";
 import { backend, isTauri } from "@/lib/backend";
-import { useSetting } from "@/lib/query";
-import { type ColorPalette, type TabLook, type ThemePref, useApp, type WindowMaterial } from "@/lib/store";
+import { useArchive, useSetting } from "@/lib/query";
+import { type ColorPalette, navigate, type TabLook, type ThemePref, useApp, type WindowMaterial } from "@/lib/store";
+import { type ClockStyle, fmtTime } from "@/lib/time";
 import { toast } from "@/lib/toast";
 import { play, soundPrefs } from "@/lib/sound";
 import { applyArabicScale, type ArabicScale, getArabicScale } from "@/lib/arabicFont";
-import { cn } from "@/lib/utils";
+import { cn, plural } from "@/lib/utils";
 import { DEFAULT_SETTINGS, timer, useTimer } from "@/modules/focus/timer";
 import type { PageProps } from "@/modules/types";
 import { Button, Card, Icon, type IconType, Input, Kbd } from "@/ui/core";
@@ -106,7 +107,7 @@ const SHORTCUTS: [string, string][] = [
   ["Ctrl N", "New task"],
   ["Ctrl + / −", "Zoom the interface in / out"],
   ["Ctrl 0", "Reset interface size"],
-  ["Ctrl 1–8", "Jump to Home, Focus, Tasks, Exams, Review, Analytics, Vision, Journal"],
+  ["Ctrl 1–9", "Jump to Home, Focus, Tasks, Calendar, Exams, Review, Analytics, Vision, Journal"],
   ["Ctrl Shift Space", "Start / pause the focus timer"],
   ["Ctrl \\", "Toggle sidebar"],
   ["Alt ← / →", "Back / forward"],
@@ -116,6 +117,24 @@ const SHORTCUTS: [string, string][] = [
 ];
 
 const fmtDate = (s: string) => formatDate(parseDate(s), { month: "long", day: "numeric", year: "numeric" });
+
+function ArchiveSection() {
+  const { data } = useArchive();
+  return (
+    <Section id="archive" icon={ArchiveIcon} title="Archive">
+      <button onClick={() => navigate("archive")} className="group flex w-full items-center justify-between gap-6 rounded-[inherit] px-4 py-3 text-left transition-colors hover:bg-hover">
+        <span className="min-w-0">
+          <span className="block text-base">Deleted things</span>
+          <span className="mt-0.5 block text-xs text-fg-3">Whatever you delete waits here for 30 days before it goes for good</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2 text-sm text-fg-3">
+          {data && <span className="anim-fade tabular">{data.length ? plural(data.length, "item") : "Empty"}</span>}
+          <Icon icon={CaretRightIcon} size={14} className="transition-transform duration-200 group-hover:translate-x-0.5" />
+        </span>
+      </button>
+    </Section>
+  );
+}
 
 function ThanaweyaSection() {
   const [examDate, setExamDate] = useSetting("thanaweya.exam_date", DEFAULT_EXAM_DATE);
@@ -143,6 +162,9 @@ export default function SettingsPage({ params }: PageProps) {
   const tabsEnabled = useApp((s) => s.tabsEnabled);
   const tabLook = useApp((s) => s.tabLook);
   const searchBar = useApp((s) => s.searchBar);
+  const clock = useApp((s) => s.clock);
+  // Synced to the iPhone, and read by the exam reminders.
+  const [, saveClock] = useSetting<ClockStyle>("app.clock", clock);
   const [name, setName] = useSetting("profile.name", "");
   const [draft, setDraft] = useState(name);
   const ts = useTimer((s) => s.settings);
@@ -179,6 +201,8 @@ export default function SettingsPage({ params }: PageProps) {
             </Row>
           </Section>
 
+          <ArchiveSection />
+
           <ThanaweyaSection />
 
           <Section id="appearance" icon={PaletteIcon} title="Appearance">
@@ -212,6 +236,19 @@ export default function SettingsPage({ params }: PageProps) {
                     ),
                   },
                   { value: "navy-accent", label: "Navy accent" },
+                ]}
+              />
+            </Row>
+            <Row label="Time format" hint={`Used everywhere a time is shown, like ${fmtTime("17:30")}`}>
+              <Segmented<ClockStyle>
+                value={clock}
+                onChange={(c) => {
+                  useApp.getState().setClock(c);
+                  saveClock(c);
+                }}
+                options={[
+                  { value: "12", label: "AM/PM" },
+                  { value: "24", label: "24-hour" },
                 ]}
               />
             </Row>

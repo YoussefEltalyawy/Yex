@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-25
+
+### Desktop
+- Added: Calendar, by day, week and month. Press a day to open it on its own, and again to go back to the week. It fills itself: tasks (with their future repeats), exams, focus sessions at the time you really studied, reviews due, goals, wins and journal days.
+- Added: Sessions and events: classes, private lessons and anything else at a set time, with weekly repeats, a place, notes and counted-up numbers (Lecture 12, then Lecture 13). Change or cancel one, or that one and all after it.
+- Added: Drag to move, pull the lower edge to change the length, click or draw on an empty slot to add. Tasks can be dropped on an hour.
+- Added: times read as AM/PM everywhere, or on a 24-hour clock if you choose it in Settings, Appearance. They can be typed either way.
+- Added: Archive, in Settings. Whatever you delete waits there for 30 days, then goes for good. A subject comes back with its chapters, lessons and cards, and a lesson brings its deleted subject back with it. Search it, filter it, or delete something for good yourself, which empties it on every device.
+- Added: AI agents: `yex_archive` lists what was deleted and `yex_restore` brings it back. Only you can delete for good.
+- Added: sixteen Pixel gradients for Focus, in their own section of the background picker. They move slowly, keep clear of the clock, and build up tile by tile over the background before them.
+- Changed: focus backgrounds fade into each other, and the picker only animates the previews you can see.
+- Added: Tasks can have a time, also from quick add ("Physics sheet at 5pm 45m"); exams can have a length.
+- Added: Home shows today's sessions above the tasks, and the journal and search know them too.
+- Added: AI agents: `yex_calendar` gives everything on a day or week at once, and agents can add sessions and plan task times.
+- Fixed: choosing something from a task's or exam's right-click menu no longer opens its details as well.
+- Changed: Calendar is Ctrl+4, so Exams to Journal each moved one number up (Ctrl+5 to Ctrl+9).
+- Fixed: exam times typed on an older iPhone version ("9:00 AM") show in the right place on the calendar.
+
+### iOS companion 1.7.0 (build 23)
+- Added: Calendar, in Plan. A week that opens into its month, and the chosen day hour by hour with sessions, tasks, exams and the time you focused. Swipe to turn it, tap an hour to add a session.
+- Added: Sessions and events with weekly repeats, a place, notes and numbering. Change or cancel only one, or that one and all after it. Today's are on Home.
+- Added: tasks can have a time, and exams a start time and length you pick instead of typing.
+- Added: times read as AM/PM, or on a 24-hour clock from Appearance. The choice is shared with your PC.
+- Added: Archive, in More. Deleted things wait there for 30 days; restore them, or delete them for good.
+- Fixed: a task or exam's details close when you delete it from there.
+
 ## [0.6.0] - 2026-12-25
 
 ### Desktop
@@ -214,7 +240,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SwiftUI iPhone companion app with widgets, notifications, stats, RTL support, and sync.
 - Light and dark themes, interface zoom, color palettes, Mica/Acrylic/solid window materials, and Arabic-aware Markdown rendering.
 
-[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.3...v0.5.0
 [0.4.3]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.2...v0.4.3

@@ -4,10 +4,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 command -v xcodegen >/dev/null && xcodegen generate --quiet
 BUILD=build/ipa
+LOG=build/ipa.log
 rm -rf "$BUILD"
+mkdir -p build
 xcodebuild -project YEX.xcodeproj -scheme YEX -configuration Release -sdk iphoneos \
   -destination 'generic/platform=iOS' -derivedDataPath "$BUILD/dd" \
-  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 3
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build >"$LOG" 2>&1 || {
+  grep -E "error:|warning: unre|\*\* BUILD" "$LOG" | sort -u | head -n 80 >&2
+  exit 1
+}
+tail -n 3 "$LOG"
 APP="$BUILD/dd/Build/Products/Release-iphoneos/YEX.app"
 [ -x "$APP/YEX" ] || { echo "YEX.app was not produced" >&2; exit 1; }
 # No certificate: ad-hoc signatures only carry the App Group entitlement so SideStore

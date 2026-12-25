@@ -148,6 +148,7 @@ final class AppModel {
         active = isActive
         loop?.cancel()
         if isActive {
+            _ = try? db.expireArchive()
             requestSync()
             restartRealtime()
             scheduleReminders()

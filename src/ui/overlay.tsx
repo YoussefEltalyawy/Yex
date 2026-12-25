@@ -122,6 +122,8 @@ export function Popover({ open, onClose, anchor, children, align = "start", side
     <div
       ref={ref}
       inert={p.closing}
+      // React passes clicks on to the row that owns the popover: choosing "Delete" there would also open the row.
+      onClick={(e) => e.stopPropagation()}
       className={cn(p.closing ? "anim-pop-out" : "anim-pop", "fixed z-50 max-h-[calc(100%-16px)] max-w-[calc(100%-16px)] overflow-auto glass rounded-xl p-1 shadow-pop", !pos && "invisible", className)}
       style={pos ?? { top: 0, left: 0 }}
     >
@@ -313,6 +315,7 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
       {options.map((o) => (
         <button
           key={o.value}
+          type="button"
           role="tab"
           aria-selected={o.value === value}
           onClick={() => {

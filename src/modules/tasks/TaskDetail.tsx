@@ -1,4 +1,4 @@
-import { BookIcon, CalendarBlankIcon, ClockIcon, FlagIcon, NoteIcon, TimerIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
+import { BookIcon, CalendarBlankIcon, ClockIcon, FlagIcon, NoteIcon, SunHorizonIcon, TimerIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { fmtMinutes, relativeDay, timeAgo } from "@/lib/dates";
 import { useLessonOutline, useList, useRemove, useRow, useUpdate } from "@/lib/query";
@@ -10,16 +10,18 @@ import { Button, Icon, IconButton, SidePanel } from "@/ui/core";
 import { Check, DatePicker, Select } from "@/ui/overlay";
 import { RichEditor } from "@/ui/RichEditor";
 import { SubjectBadge } from "@/ui/icons";
+import { Collapse } from "@/ui/Motion";
 import { RepeatField } from "./RepeatField";
 import { SubtaskEditor } from "./Subtasks";
+import { TimeInput } from "./TimeInput";
 
 /** Settings group: a barely-there tint, lighter than a Well, because several stack in one panel. */
-function Group({ className, children }: { className?: string; children: React.ReactNode }) {
+export function Group({ className, children }: { className?: string; children: React.ReactNode }) {
   return <div className={cn("divide-y divide-stroke overflow-hidden rounded-xl bg-[rgb(var(--fg-rgb)/0.025)]", className)}>{children}</div>;
 }
 
 /** One line of a settings group: name on the left, value on the right edge. */
-function Field({ icon, label, children }: { icon: typeof FlagIcon; label: string; children: React.ReactNode }) {
+export function Field({ icon, label, children }: { icon: typeof FlagIcon; label: string; children: React.ReactNode }) {
   return (
     <div className="flex h-10 items-center gap-2.5 pl-3.5 pr-1.5 text-sm">
       <Icon icon={icon} size={15} className="text-fg-3" />
@@ -90,6 +92,11 @@ export function TaskDetail({ id, onClose }: { id: Id; onClose: () => void }) {
               {task.due_date ? relativeDay(task.due_date) : <span className="text-fg-3">No date</span>}
             </DatePicker>
           </Field>
+          <Collapse open={!!task.due_date}>
+            <Field icon={SunHorizonIcon} label="Time">
+              <TimeInput value={task.due_time ?? null} onChange={(due_time) => patch({ due_time })} label="Start time" />
+            </Field>
+          </Collapse>
           <Field icon={FlagIcon} label="Priority">
             <Select value={task.priority} options={PRIORITIES} align="end" onChange={(priority) => patch({ priority })} />
           </Field>

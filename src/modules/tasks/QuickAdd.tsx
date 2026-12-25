@@ -3,6 +3,7 @@ import { forwardRef, useMemo, useState } from "react";
 import { fmtMinutes, relativeDay } from "@/lib/dates";
 import { repeatLabel } from "@/lib/repeat";
 import { useCreate, useList } from "@/lib/query";
+import { fmtTime } from "@/lib/time";
 import type { Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { play } from "@/lib/sound";
@@ -22,7 +23,7 @@ export const QuickAdd = forwardRef<HTMLInputElement, { defaults?: Partial<Task>;
   const parsed = useMemo(() => parseQuickTask(text, subjects), [text, subjects]);
   const subject = subjects.find((s) => s.id === parsed.subject_id);
   const chips = [
-    parsed.due_date && { icon: CalendarBlankIcon, label: relativeDay(parsed.due_date) },
+    parsed.due_date && { icon: CalendarBlankIcon, label: `${relativeDay(parsed.due_date)}${parsed.due_time ? `, ${fmtTime(parsed.due_time)}` : ""}` },
     parsed.estimate_min && { icon: ClockIcon, label: fmtMinutes(parsed.estimate_min) },
     parsed.priority && { icon: FlagIcon, label: parsed.priority },
     parsed.repeat && { icon: RepeatIcon, label: repeatLabel(parsed) },

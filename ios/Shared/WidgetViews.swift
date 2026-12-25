@@ -717,7 +717,7 @@ extension WidgetSnapshot {
             TaskItem(id: "6", title: "English essay outline", due: today, priority: "none", subject: "English", color: "rose"),
         ]
         s.exams = [
-            ExamItem(id: "1", title: "Physics quiz", kind: "quiz", subject: "Physics", color: "sky", date: day(1), time: "09:00"),
+            ExamItem(id: "1", title: "Physics quiz", kind: "quiz", subject: "Physics", color: "sky", date: day(1), time: "9:00 AM"),
             ExamItem(id: "2", title: "Chemistry trial", kind: "trial", subject: "Chemistry", color: "mint", date: day(4), time: ""),
         ]
         s.reviewsByDay = [today: 7]

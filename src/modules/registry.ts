@@ -1,4 +1,4 @@
-import { BrainIcon, CalendarBlankIcon, ChartBarIcon, CompassIcon, FeatherIcon, HouseIcon, ListChecksIcon, MedalIcon, TimerIcon } from "@phosphor-icons/react";
+import { ArchiveIcon, BrainIcon, CalendarDotsIcon, ChartBarIcon, CompassIcon, ExamIcon, FeatherIcon, HouseIcon, ListChecksIcon, MedalIcon, TimerIcon } from "@phosphor-icons/react";
 import { ahead } from "@/lib/ahead";
 import type { Command, ModuleDef, NavItem } from "./types";
 import { navigate, useApp } from "@/lib/store";
@@ -27,11 +27,18 @@ const tasks: ModuleDef = {
   commands: [{ id: "tasks.new", label: "New task", group: "Create", icon: ListChecksIcon, hint: "Ctrl+N", run: () => navigate("tasks", { new: "1" }) }],
 };
 
+const calendar: ModuleDef = {
+  id: "calendar",
+  pages: { calendar: ahead(() => import("./calendar/CalendarPage")) },
+  nav: [{ label: "Calendar", icon: CalendarDotsIcon, route: "calendar", tint: "sky", order: 3, shortcut: "Ctrl+4" }],
+  commands: [{ id: "calendar.new", label: "New session or event", group: "Create", icon: CalendarDotsIcon, keywords: "calendar class lesson lecture schedule", run: () => navigate("calendar", { new: String(Date.now()) }) }],
+};
+
 const exams: ModuleDef = {
   id: "exams",
   pages: { exams: ahead(() => import("./exams/ExamsPage")) },
-  nav: [{ label: "Exams", icon: CalendarBlankIcon, route: "exams", tint: "lilac", order: 3, shortcut: "Ctrl+4" }],
-  commands: [{ id: "exams.new", label: "New quiz / trial", group: "Create", icon: CalendarBlankIcon, run: () => navigate("exams", { new: "1" }) }],
+  nav: [{ label: "Exams", icon: ExamIcon, route: "exams", tint: "lilac", order: 4, shortcut: "Ctrl+5" }],
+  commands: [{ id: "exams.new", label: "New quiz / trial", group: "Create", icon: ExamIcon, run: () => navigate("exams", { new: "1" }) }],
 };
 
 const study: ModuleDef = {
@@ -41,7 +48,7 @@ const study: ModuleDef = {
     lesson: ahead(() => import("./study/LessonPage")),
     review: ahead(() => import("./study/ReviewPage")),
   },
-  nav: [{ label: "Review", icon: BrainIcon, route: "review", tint: "mint", order: 4, shortcut: "Ctrl+5" }],
+  nav: [{ label: "Review", icon: BrainIcon, route: "review", tint: "mint", order: 5, shortcut: "Ctrl+6" }],
   commands: [
     { id: "study.log", label: "Log a mistake", group: "Create", icon: BrainIcon, hint: "Ctrl+Shift+M", keywords: "wrong question error", run: () => useApp.setState({ mistakeDialog: { lessonId: useApp.getState().route.name === "lesson" ? useApp.getState().route.params.id : undefined } }) },
     { id: "study.review", label: "Review due mistakes", group: "Study", icon: BrainIcon, run: () => navigate("review", { source: "mistakes" }) },
@@ -52,13 +59,13 @@ const study: ModuleDef = {
 const analytics: ModuleDef = {
   id: "analytics",
   pages: { analytics: ahead(() => import("./analytics/AnalyticsPage")) },
-  nav: [{ label: "Analytics", icon: ChartBarIcon, route: "analytics", tint: "teal", order: 5, shortcut: "Ctrl+6" }],
+  nav: [{ label: "Analytics", icon: ChartBarIcon, route: "analytics", tint: "teal", order: 6, shortcut: "Ctrl+7" }],
 };
 
 const vision: ModuleDef = {
   id: "vision",
   pages: { vision: ahead(() => import("./vision/VisionPage")) },
-  nav: [{ label: "Vision", icon: CompassIcon, route: "vision", tint: "butter", order: 6, shortcut: "Ctrl+7" }],
+  nav: [{ label: "Vision", icon: CompassIcon, route: "vision", tint: "butter", order: 7, shortcut: "Ctrl+8" }],
   commands: [
     { id: "vision.goal", label: "New life goal", group: "Create", icon: CompassIcon, keywords: "vision pillar goal target habit", run: () => navigate("vision", { new: "goal" }) },
     { id: "vision.win", label: "Log an accomplishment / win", group: "Create", icon: MedalIcon, keywords: "achievement win milestone trophy", run: () => navigate("vision", { view: "wins", new: "win" }) },
@@ -68,11 +75,17 @@ const vision: ModuleDef = {
 const journal: ModuleDef = {
   id: "journal",
   pages: { journal: ahead(() => import("./journal/JournalPage")) },
-  nav: [{ label: "Journal", icon: FeatherIcon, route: "journal", tint: "rose", order: 7, shortcut: "Ctrl+8" }],
+  nav: [{ label: "Journal", icon: FeatherIcon, route: "journal", tint: "rose", order: 8, shortcut: "Ctrl+9" }],
   commands: [
     { id: "journal.today", label: "Open today's journal", group: "Create", icon: FeatherIcon, hint: "Ctrl+J", keywords: "diary daily note reflection journey", run: () => navigate("journal") },
     { id: "journal.timeline", label: "Browse journal timeline", group: "Navigate", icon: FeatherIcon, keywords: "diary history past entries", run: () => navigate("journal", { view: "timeline" }) },
   ],
+};
+
+const archive: ModuleDef = {
+  id: "archive",
+  pages: { archive: ahead(() => import("./archive/ArchivePage")) },
+  commands: [{ id: "archive.open", label: "Go to Archive", group: "Navigate", icon: ArchiveIcon, keywords: "deleted trash bin restore recover undo", run: () => navigate("archive") }],
 };
 
 const settings: ModuleDef = {
@@ -133,7 +146,7 @@ const settings: ModuleDef = {
 };
 
 /** Order here = order in the app. Add new modules (gym, library, …) to this list. */
-export const modules: ModuleDef[] = [home, focus, tasks, exams, study, analytics, vision, journal, settings];
+export const modules: ModuleDef[] = [home, focus, tasks, calendar, exams, study, analytics, vision, journal, archive, settings];
 
 export const pages = Object.assign({}, ...modules.map((m) => m.pages)) as ModuleDef["pages"];
 export const navItems: NavItem[] = modules.flatMap((m) => m.nav ?? []).sort((a, b) => a.order - b.order);

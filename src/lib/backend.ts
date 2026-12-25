@@ -1,4 +1,4 @@
-import type { AppInfo, EntityMap, EntityName, Id, ListQuery, Overview, ReviewGrade, SyncPairing, SyncStatus } from "./types";
+import type { AppInfo, ArchiveItem, EntityMap, EntityName, Id, ListQuery, Overview, ReviewGrade, SyncPairing, SyncStatus } from "./types";
 
 /** Everything the UI needs from storage. Implemented by Tauri (real) and an in-browser mock (dev/tests). */
 export interface Backend {
@@ -11,6 +11,10 @@ export interface Backend {
   update<E extends EntityName>(entity: E, id: Id, patch: Partial<EntityMap[E]>): Promise<EntityMap[E]>;
   remove(entity: EntityName, id: Id): Promise<void>;
   restore<E extends EntityName>(entity: E, id: Id): Promise<EntityMap[E]>;
+  archive(): Promise<ArchiveItem[]>;
+  /** Deletes an archived thing for good, with everything inside it. */
+  purge(entity: EntityName, id: Id): Promise<number>;
+  emptyArchive(): Promise<number>;
   reviewMistake(id: Id, grade: ReviewGrade): Promise<EntityMap["mistake"]>;
   reviewFlashcard(id: Id, grade: ReviewGrade): Promise<EntityMap["flashcard"]>;
   overview(): Promise<Overview>;

@@ -40,6 +40,8 @@ struct MorePage: View {
                 row(.countdown, "hourglass", "peach", "Countdown", shortDate(model.stringSetting("thanaweya.exam_date", defaultExamDate)))
                 Divider().padding(.leading, 62)
                 row(.profile, "person.crop.circle", "teal", "Profile", model.stringSetting("profile.name", "Add your name"))
+                Divider().padding(.leading, 62)
+                row(.archive, "archivebox", "sand", "Archive", "Kept for 30 days")
             }
             .cardSurface()
 
@@ -164,6 +166,7 @@ struct SyncSettings: View {
 }
 
 struct AppearanceSettings: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @AppStorage("feedback.sounds") private var sounds = true
     @AppStorage("feedback.haptics") private var haptics = true
@@ -180,6 +183,15 @@ struct AppearanceSettings: View {
             Card {
                 Text("Theme").font(.headline)
                 Segments(options: ["System", "Light", "Dark"], selection: $appearance)
+            }
+            Card {
+                Text("Time format").font(.headline)
+                Segments(options: ["AM/PM", "24-hour"], selection: Binding(get: { model.twelveHour ? "AM/PM" : "24-hour" }, set: {
+                    model.setting(DayTime.settingKey, .text($0 == "24-hour" ? "24" : "12"))
+                    model.scheduleReminders()
+                }))
+                Text("\(DayTime.span(16 * 60 + 30, 90, twelve: model.twelveHour)). Your PC follows this too.").font(.caption).monospacedDigit().foregroundStyle(theme.muted)
+                    .contentTransition(.numericText())
             }
             Card {
                 Text("Palette").font(.headline)

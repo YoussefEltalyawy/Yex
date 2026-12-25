@@ -1,7 +1,7 @@
 import { CaretRightIcon, GearSixIcon, MoonIcon, NoteIcon, PencilSimpleIcon, PlusIcon, SunIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { fmtClock } from "@/lib/dates";
-import { type LessonOutline, useLessonOutline, useList, useOverview, useRemove } from "@/lib/query";
+import { type LessonOutline, useArchived, useLessonOutline, useList, useOverview, useRemove } from "@/lib/query";
 import { navigate, useApp } from "@/lib/store";
 import type { Chapter, Subject } from "@/lib/types";
 import { cn, groupBy } from "@/lib/utils";
@@ -16,7 +16,7 @@ import { Menu, useContextMenu } from "@/ui/overlay";
 import { PlayIcon, PauseIcon } from "@/ui/transport";
 import { NavHighlight } from "./NavHighlight";
 
-function NavRow({ active, icon, label, badge, onClick, collapsed, shortcut, tabRoute }: { active: boolean; icon: IconType; label: string; badge?: number | null; onClick: () => void; collapsed: boolean; shortcut?: string; tint?: string; tabRoute?: string }) {
+function NavRow({ active, icon, label, badge, onClick, collapsed, shortcut, tabRoute, landed }: { active: boolean; icon: IconType; label: string; badge?: number | null; onClick: () => void; collapsed: boolean; shortcut?: string; tint?: string; tabRoute?: string; landed?: number }) {
   // With tabs on: Ctrl+click opens in a new tab, middle-click opens in a background tab.
   const inTab = (background: boolean) => {
     const app = useApp.getState();
@@ -36,7 +36,7 @@ function NavRow({ active, icon, label, badge, onClick, collapsed, shortcut, tabR
         collapsed && "justify-center px-0",
       )}
     >
-      <span className={cn("grid w-[18px] shrink-0 place-items-center", active ? "text-fg/85" : "text-fg-2")}>
+      <span key={landed} className={cn("grid w-[18px] shrink-0 place-items-center", active ? "text-fg/85" : "text-fg-2", !!landed && "archive-landed")}>
         <Icon icon={icon} size={17} weight={active ? "fill" : "regular"} />
       </span>
       {!collapsed && <span className="flex-1 truncate text-left">{label}</span>}
@@ -200,6 +200,7 @@ export function Sidebar() {
   const route = useApp((s) => s.route);
   const collapsed = useApp((s) => s.sidebarCollapsed);
   const dark = useApp((s) => s.dark);
+  const archived = useArchived((s) => s.n);
   const { data: subjects = [] } = useList("subject", { filter: { archived: false } });
   const { data: chapters = [] } = useList("chapter");
   const { data: lessons = [] } = useLessonOutline();
@@ -281,7 +282,7 @@ export function Sidebar() {
 
       <MiniTimer collapsed={collapsed} />
       <div className={cn("flex shrink-0 items-center gap-1 px-2 pb-2.5 pt-1", collapsed && "flex-col")}>
-        <NavRow active={route.name === "settings"} icon={GearSixIcon} tint="sand" label="Settings" collapsed={collapsed} onClick={() => navigate("settings")} />
+        <NavRow active={route.name === "settings" || route.name === "archive"} icon={GearSixIcon} tint="sand" label="Settings" collapsed={collapsed} landed={archived} onClick={() => navigate("settings")} />
         <IconButton
           icon={dark ? SunIcon : MoonIcon}
           label={dark ? "Light mode" : "Dark mode"}

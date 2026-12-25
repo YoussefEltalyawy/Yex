@@ -1,4 +1,5 @@
 //! Generic, schema-validated CRUD over the entity registry.
+use crate::archive::GONE;
 use crate::error::{invalid, Error, Result};
 use crate::hooks;
 use crate::schema::{entity, Entity, Field, Kind, ENTITIES};
@@ -252,7 +253,9 @@ fn select(entity_name: &str, q: &ListQuery) -> Result<(String, Vec<Sql>, Vec<&'s
     };
     let mut sql = format!("SELECT {} FROM {} WHERE 1=1", columns(fields.iter().copied()), e.table);
     let mut params: Vec<Sql> = vec![];
-    if !q.include_deleted {
+    if q.include_deleted {
+        sql.push_str(&format!(" AND (deleted_at IS NULL OR deleted_at > '{GONE}')"));
+    } else {
         sql.push_str(" AND deleted_at IS NULL");
     }
     for (name, v) in &q.filter {
@@ -512,25 +515,38 @@ pub fn delete(conn: &Connection, entity_name: &str, id: &str) -> Result<()> {
     Ok(())
 }
 
-/// Undo a soft delete, including children deleted in the same operation.
+/// Undo a soft delete, including children deleted in the same operation. Parents that are deleted come back too: a
+/// lesson without its chapter would be nowhere to be found.
 pub fn restore(conn: &Connection, entity_name: &str, id: &str) -> Result<Value> {
     let e = entity(entity_name)?;
-    let row = get_raw(conn, e, id, true)?.ok_or_else(|| Error::NotFound(e.name.into(), id.into()))?;
-    if let Some(ts) = row["deleted_at"].as_str() {
-        let tx = Tx::begin(conn)?;
-        set_deleted(&tx, e, id, None, Some(ts))?;
-        tx.commit()?;
-    }
-    get(conn, e.name, id)
+    let tx = Tx::begin(conn)?;
+    undelete(&tx, e, id)?;
+    let row = get(&tx, e.name, id)?;
+    tx.commit()?;
+    Ok(row)
 }
 
-/// Permanently remove rows soft-deleted before `before` (RFC3339).
-pub fn purge(conn: &Connection, before: &str) -> Result<usize> {
-    let mut n = 0;
-    for e in ENTITIES {
-        n += conn.execute(&format!("DELETE FROM {} WHERE deleted_at IS NOT NULL AND deleted_at < ?", e.table), [before])?;
+fn undelete(tx: &Connection, e: &Entity, id: &str) -> Result<()> {
+    // An unknown id is reported by the caller; an unknown parent doesn't stand in the way.
+    let Some(row) = get_raw(tx, e, id, true)? else { return Ok(()) };
+    let Some(ts) = row["deleted_at"].as_str() else { return Ok(()) };
+    if ts == GONE {
+        return invalid(format!("this {} was deleted for good and can't be restored", e.name.replace('_', " ")));
     }
-    Ok(n)
+    for f in e.fields.iter().filter(|f| f.cascade) {
+        if let (Some(parent), Some(pid)) = (f.refs, row[f.name].as_str()) {
+            undelete(tx, entity(parent)?, pid)?;
+        }
+    }
+    if let ("journal_entry", Some(day)) = (e.name, row["date"].as_str()) {
+        let q = ListQuery { filter: Map::from_iter([("date".into(), day.into())]), limit: Some(1), ..Default::default() };
+        if !list(tx, e.name, &q)?.is_empty() {
+            return invalid(format!("{day} already has another journal entry. Delete that one first"));
+        }
+    }
+    // A parent that was just restored may have brought this row with it.
+    set_deleted(tx, e, id, None, Some(ts))?;
+    Ok(())
 }
 
 pub fn get_setting(conn: &Connection, key: &str) -> Result<Option<Value>> {

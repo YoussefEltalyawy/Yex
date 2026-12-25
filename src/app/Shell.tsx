@@ -1,7 +1,8 @@
 import { Suspense, useEffect, useState } from "react";
 import { ahead, loadAhead, whenIdle } from "@/lib/ahead";
 import { backend, isTauri } from "@/lib/backend";
-import { invalidateAll } from "@/lib/query";
+import { invalidateAll, useSetting } from "@/lib/query";
+import type { ClockStyle } from "@/lib/time";
 import { navigate, useApp, useTabsInBar } from "@/lib/store";
 import { TimerEngine } from "@/modules/focus/hooks";
 import { initFocusStateSync, useFocusRemote } from "@/modules/focus/remote";
@@ -149,6 +150,11 @@ export function Shell() {
   useThemeSync();
   useShortcuts();
   useFocusRemote();
+  // Changed on the iPhone or by an agent.
+  const [clock] = useSetting<ClockStyle | null>("app.clock", null);
+  useEffect(() => {
+    if ((clock === "12" || clock === "24") && clock !== useApp.getState().clock) useApp.getState().setClock(clock);
+  }, [clock]);
   useEffect(() => backend().onExternalChange(invalidateAll), []);
   useEffect(() => initFocusStateSync(), []);
   // The first screen comes first; the other pages and the sounds are made ready behind it.

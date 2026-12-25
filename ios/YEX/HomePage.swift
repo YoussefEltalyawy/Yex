@@ -16,6 +16,8 @@ struct HomePage: View {
         Page(title: greeting, subtitle: Date().formatted(.dateTime.weekday(.wide).month(.wide).day().locale(Locale(identifier: "en_US_POSIX")))) {
             CountdownCard()
 
+            TodaySessions()
+
             SectionHeader(title: "Today", detail: tasks.isEmpty ? (doneToday > 0 ? "\(doneToday) done" : "") : "\(tasks.count) left") {
                 Button("Plan") { router.plan = "Tasks"; router.tab = .plan }
             }
@@ -90,7 +92,7 @@ struct ExamLine: View {
             VStack(alignment: .leading, spacing: 2) {
                 RowText(value: exam["title"]).font(.subheadline.weight(.semibold)).lineLimit(1)
                 HStack(spacing: 4) {
-                    ForEach(Array([subject?["name"] ?? "", pretty(exam["kind"]), exam["time"]].filter { !$0.isEmpty }.enumerated()), id: \.offset) { i, part in
+                    ForEach(Array([subject?["name"] ?? "", pretty(exam["kind"]), model.time(exam["time"])].filter { !$0.isEmpty }.enumerated()), id: \.offset) { i, part in
                         if i > 0 { Text("·") }
                         Text(part)
                     }

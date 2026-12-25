@@ -109,7 +109,7 @@ struct ExamLineTitle: View {
             VStack(alignment: .leading, spacing: 2) {
                 RowText(value: exam["title"]).font(.subheadline.weight(.semibold)).lineLimit(1)
                 HStack(spacing: 4) {
-                    ForEach(Array([model.subject(exam["subject_id"])?["name"] ?? "", pretty(exam["kind"])].filter { !$0.isEmpty }.enumerated()), id: \.offset) { i, part in
+                    ForEach(Array([model.subject(exam["subject_id"])?["name"] ?? "", pretty(exam["kind"]), model.time(exam["time"])].filter { !$0.isEmpty }.enumerated()), id: \.offset) { i, part in
                         if i > 0 { Text("·") }
                         Text(part)
                     }
@@ -206,12 +206,17 @@ struct ScoreSheet: View {
 
 struct ExamSheet: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     var exam: Row?
     @State private var title = ""
     @State private var kind = "exam"
     @State private var subject = ""
     @State private var date = Dates.day(Dates.add(7))
-    @State private var time = ""
+    @State private var timed = false
+    @State private var time = 9 * 60
+    @State private var length = 120
+    /// Older versions let anything be typed as a time; words stay until a real one is set.
+    @State private var words = ""
     @State private var scope = ""
     @State private var notes = ""
     @State private var remind = true
@@ -226,19 +231,25 @@ struct ExamSheet: View {
             }
             Section {
                 DateField(title: "Date", value: $date)
-                TextField("Time (e.g. 9:00 AM)", text: $time)
+                Toggle(words.isEmpty || timed ? "Set a time" : "Set a time (now “\(words)”)", isOn: $timed.animation())
+                if timed {
+                    TimeField(title: "Starts", minutes: $time)
+                    LengthPicker(minutes: $length)
+                }
                 TextField("Scope / chapters", text: $scope, axis: .vertical)
                 Toggle("Remind me", isOn: $remind)
                 if exam != nil { Picker("Status", selection: $status) { ForEach(["upcoming", "done", "missed", "cancelled"], id: \.self) { Text(pretty($0)).tag($0) } } }
             }
             Section("Notes") { TextField("Notes", text: $notes, axis: .vertical).lineLimit(3...10) }
-            if let exam { Section { Button("Delete exam", role: .destructive) { model.remove("exam", exam.id) } } }
+            if let exam { Section { Button("Delete exam", role: .destructive) { model.remove("exam", exam.id); dismiss() } } }
         }
         .onAppear {
             guard !loaded, let e = exam else { return }
             loaded = true
             title = e["title"]; kind = e["kind"].isEmpty ? "exam" : e["kind"]; subject = e["subject_id"]
-            date = e["date"].isEmpty ? Dates.day() : e["date"]; time = e["time"]; scope = e["scope"]; notes = e["notes"]
+            date = e["date"].isEmpty ? Dates.day() : e["date"]; scope = e["scope"]; notes = e["notes"]
+            length = AppModel.examMinutes(e)
+            if let at = DayTime.minutes(e["time"]) { timed = true; time = at } else { words = e["time"] }
             remind = e.data.flag("remind"); status = e["status"].isEmpty ? "upcoming" : e["status"]
         }
     }
@@ -246,7 +257,8 @@ struct ExamSheet: View {
         let t = title.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { model.error = "Give the exam a title."; return false }
         var data: Record = ["title": .text(t), "kind": .text(kind), "subject_id": subject.isEmpty ? .null : .text(subject),
-                            "date": .text(date), "time": .text(time), "scope": .text(scope), "notes": .text(notes), "remind": .bool(remind)]
+                            "date": .text(date), "time": timed ? .text(DayTime.store(time)) : words.isEmpty ? .null : .text(words), "scope": .text(scope), "notes": .text(notes), "remind": .bool(remind)]
+        if timed && length != exam.map({ AppModel.examMinutes($0) }) { data["duration_min"] = .int(length) }
         if exam != nil { data["status"] = .text(status) }
         return model.save("exam", exam?.id, data)
     }

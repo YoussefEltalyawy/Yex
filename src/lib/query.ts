@@ -1,6 +1,7 @@
-import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { create } from "zustand";
 import { backend } from "./backend";
-import type { EntityMap, EntityName, Flashcard, Id, Lesson, ListQuery, Mistake, ReviewGrade } from "./types";
+import type { ArchiveItem, EntityMap, EntityName, Flashcard, Id, Lesson, ListQuery, Mistake, ReviewGrade } from "./types";
 import { toast } from "./toast";
 
 /** Kept for the whole run: the data is local and small, and every page opens with what it last showed. */
@@ -17,11 +18,13 @@ export const invalidateAll = () =>
     queryClient.invalidateQueries({ queryKey: ["settings"] }),
   ]);
 
-export function useList<E extends EntityName>(entity: E, query?: ListQuery, enabled = true) {
+/** `keep`: while a changed query loads, go on showing the last answer. */
+export function useList<E extends EntityName>(entity: E, query?: ListQuery, enabled = true, keep = false) {
   return useQuery({
     queryKey: ["db", entity, "list", query ?? {}],
     queryFn: () => backend().list(entity, query),
     enabled,
+    placeholderData: keep ? keepPreviousData : undefined,
   });
 }
 
@@ -97,15 +100,39 @@ export function useUpdate<E extends EntityName>(entity: E) {
   });
 }
 
+/** Counts deletions made here, so Settings in the sidebar, where the archive is, can show something landing in it. */
+export const useArchived = create(() => ({ n: 0 }));
+
 export function useRemove(entity: EntityName, label = "Item") {
   return useMutation({
     mutationFn: (id: Id) => backend().remove(entity, id),
     onSuccess: (_d, id) => {
       invalidateAll();
-      toast(`${label} deleted`, {
-        action: { label: "Undo", run: () => backend().restore(entity, id).then(invalidateAll) },
+      useArchived.setState((s) => ({ n: s.n + 1 }));
+      toast(`${label} moved to the archive`, {
+        action: { label: "Undo", run: () => backend().restore(entity, id).then(invalidateAll, report) },
       });
     },
+    onError: report,
+  });
+}
+
+const ARCHIVE_KEY = ["db", "archive"];
+
+export function useArchive() {
+  return useQuery({ queryKey: ARCHIVE_KEY, queryFn: () => backend().archive() });
+}
+
+/** Restores or deletes for good. The items leave the list at once; a failure brings them back with the reason. */
+export function useArchiveChange<T>(run: (item: ArchiveItem) => Promise<T>, leaves: (item: ArchiveItem, other: ArchiveItem) => boolean) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onMutate: async (item) => {
+      await qc.cancelQueries({ queryKey: ARCHIVE_KEY });
+      qc.setQueryData<ArchiveItem[]>(ARCHIVE_KEY, (old) => old?.filter((o) => o.id !== item.id && !leaves(item, o)));
+    },
+    onSettled: invalidateAll,
     onError: report,
   });
 }

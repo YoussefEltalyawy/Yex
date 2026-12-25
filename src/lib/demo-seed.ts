@@ -1,5 +1,5 @@
 /** Realistic demo data for the browser mock (never used by the desktop app). */
-import { addDays, toDateStr } from "./dates";
+import { addDays, toDateStr, weekStart } from "./dates";
 
 type Create = (entity: string, data: Record<string, unknown>) => { id: string } & Record<string, unknown>;
 
@@ -30,7 +30,7 @@ const ARABIC_NOTES = `# الحال
 
 > ملاحظة: صاحب الحال يكون معرفة غالبًا.`;
 
-export function seedDemo({ create, settings }: { create: Create; settings: Record<string, unknown> }) {
+export function seedDemo({ create, remove, settings }: { create: Create; remove: (entity: string, id: string, at: string) => void; settings: Record<string, unknown> }) {
   const d = (n: number) => toDateStr(addDays(new Date(), n));
   const ago = (days: number, h = 17, m = 0) => {
     const x = addDays(new Date(), -days);
@@ -207,6 +207,22 @@ export function seedDemo({ create, settings }: { create: Create; settings: Recor
     });
   });
   create("task", { title: "Organise trial papers folder", done: true, due_date: d(-2), priority: "none" });
+
+  // The week's classes, and one evening off.
+  const week = weekStart();
+  const on = (n: number) => toDateStr(addDays(week, n - 28));
+  const sessions: [string, string, number, string, number, string[], string][] = [
+    ["Physics lecture 18", "Physics", 0, "15:00", 120, ["sat", "tue"], "Dr. Hany's centre"],
+    ["Math session", "Math", 1, "17:00", 90, ["sun", "wed"], "Online"],
+    ["Chemistry lecture 9", "Chemistry", 2, "16:00", 120, ["mon"], "Nasr City centre"],
+    ["Arabic session", "Arabic", 5, "18:30", 90, ["thu"], ""],
+    ["English session", "English", 3, "19:00", 60, ["tue"], "Online"],
+  ];
+  for (const [title, subj, n, time, duration_min, repeat_days, location] of sessions)
+    create("event", { title, subject_id: subjects[subj], date: on(n), time, duration_min, repeat: "weekly", repeat_days, increment: /\d$/.test(title), location: location || null });
+  create("event", { title: "Family dinner", kind: "event", date: toDateStr(addDays(week, 6)), time: "20:00", duration_min: 120 });
+  create("task", { title: "Physics problem sheet 4", due_date: d(0), due_time: "20:30", priority: "high", estimate_min: 60, subject_id: subjects.Physics });
+  create("task", { title: "Revise limits", due_date: d(1), due_time: "14:00", priority: "medium", estimate_min: 45, subject_id: subjects.Math });
 
   const names = Object.keys(subjects);
   let seed = 7;
@@ -408,6 +424,25 @@ Only lost marks on two careless algebra rushes near the end. Logged both mistake
     highlight: "50/60 on Physics trial 2 despite low sleep.",
     content: `Tough paper on **Kirchhoff's laws** and internal resistance. Energy dipped halfway through, which is a reminder not to trade sleep for late-night cramming.`,
   });
+
+  // The archive: one big deletion, a lesson deleted before its subject, and one about to go.
+  const french = create("subject", { name: "French", icon: "translate", color: "rose", position: 9 });
+  const unit = create("chapter", { subject_id: french.id, name: "Unité 3" });
+  const verbs = create("lesson", { chapter_id: unit.id, name: "Le passé composé" });
+  for (const name of ["Les voyages", "La santé"]) {
+    const l = create("lesson", { chapter_id: unit.id, name });
+    for (const front of ["le quai", "guérir", "l'ordonnance"]) create("flashcard", { lesson_id: l.id, front, back: "…" });
+  }
+  remove("lesson", verbs.id, ago(4));
+  remove("subject", french.id, ago(1, 20));
+  const gone: [string, Record<string, unknown>, string][] = [
+    ["task", { title: "Physics sheet 12", due_date: d(1) }, ago(0, 0, 4)],
+    ["mistake", { title: "Limit of $\\frac{\\sin 3x}{x}$", question: "Find the limit" }, ago(0, 0, 3)],
+    ["exam", { title: "Chemistry quiz 7", kind: "quiz", date: d(5) }, ago(1, 18)],
+    ["event", { title: "حصة الفيزياء", date: d(-2), time: "16:00", duration_min: 120 }, ago(4, 12)],
+    ["journal_entry", { date: d(-12), content: "Slow start, better evening." }, ago(28)],
+  ];
+  for (const [entity, data, at] of gone) remove(entity, create(entity, data).id, at);
 
   settings["seeded"] = true;
 }

@@ -15,7 +15,7 @@ import { Popover, Segmented, SwitchRow, usePopover } from "@/ui/overlay";
 import { CLOCK_STYLES, type ClockStyle, FocusClock } from "./clocks";
 import { useTimerView } from "./hooks";
 import { TaskPicker } from "./parts";
-import { type BuiltinSceneKey, detectImageDark, SceneCanvas, SCENES } from "./scenes";
+import { type BuiltinSceneKey, detectImageDark, SceneCanvas, type SceneCategory, SCENES } from "./scenes";
 import { MODE_LABEL, PHASE_LABEL, timer, type TimerSettings, useTimer } from "./timer";
 import { PlayIcon, PauseIcon, StopIcon, SkipForwardIcon } from "@/ui/transport";
 
@@ -199,7 +199,12 @@ function ClockStylePicker({ value, onChange }: { value: ClockStyle; onChange: (s
 
 /* ---------------- Scene & Saved Image Library Picker ---------------- */
 
-type SceneTab = "all" | "ascii" | "atmosphere" | "images";
+type SceneTab = "all" | SceneCategory | "images";
+const GROUPS: { value: SceneCategory; label: string }[] = [
+  { value: "gradient", label: "Pixel gradients" },
+  { value: "atmosphere", label: "Scenes" },
+  { value: "ascii", label: "ASCII" },
+];
 
 function ScenePicker({
   selection,
@@ -220,12 +225,7 @@ function ScenePicker({
   const file = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<SceneTab>("all");
 
-  const builtinKeys = (Object.keys(SCENES) as BuiltinSceneKey[]).filter((k) => {
-    if (tab === "ascii") return SCENES[k].category === "ascii";
-    if (tab === "atmosphere") return SCENES[k].category === "atmosphere";
-    if (tab === "images") return false;
-    return true;
-  });
+  const groups = GROUPS.filter((g) => tab === "all" || tab === g.value);
 
   const showGallery = tab === "all" || tab === "images";
 
@@ -240,8 +240,9 @@ function ScenePicker({
             onChange={setTab}
             options={[
               { value: "all", label: "All" },
-              { value: "ascii", label: "ASCII" },
+              { value: "gradient", label: "Gradients" },
               { value: "atmosphere", label: "Scenes" },
+              { value: "ascii", label: "ASCII" },
               { value: "images", label: `Saved${gallery.length ? ` (${gallery.length})` : ""}` },
             ]}
           />
@@ -326,11 +327,11 @@ function ScenePicker({
             </div>
           )}
 
-          {builtinKeys.length > 0 && (
-            <div>
-              {showGallery && <div className="mb-1.5 px-1 text-2xs font-semibold uppercase tracking-[0.08em] text-fg-3">Built-in scenes</div>}
+          {groups.map((g) => (
+            <div key={g.value}>
+              {tab === "all" && <div className="mb-1.5 px-1 text-2xs font-semibold uppercase tracking-[0.08em] text-fg-3">{g.label}</div>}
               <div className="grid grid-cols-3 gap-2">
-                {builtinKeys.map((k) => {
+                {(Object.keys(SCENES) as BuiltinSceneKey[]).filter((k) => SCENES[k].category === g.value).map((k) => {
                   const active = selection === k;
                   return (
                     <button
@@ -356,7 +357,7 @@ function ScenePicker({
                 })}
               </div>
             </div>
-          )}
+          ))}
         </div>
 
         <input

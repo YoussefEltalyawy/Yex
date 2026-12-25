@@ -4,6 +4,7 @@ import { daysUntil, fmtMinutes, relativeDay, today } from "@/lib/dates";
 import { useRemove, useUpdate } from "@/lib/query";
 import { repeatLabel } from "@/lib/repeat";
 import { navigate, useApp } from "@/lib/store";
+import { fmtTime } from "@/lib/time";
 import type { Subject, Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { timer, useTimer } from "@/modules/focus/timer";
@@ -73,7 +74,7 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
           <span className={cn("bg-[linear-gradient(currentColor,currentColor)] bg-no-repeat bg-[position:0_58%] transition-[background-size] duration-500 ease-out", done ? "bg-[length:100%_1px]" : "bg-[length:0%_1px]")}>
           {task.title}</span>
         </div>
-        <Collapse open={!!(subject || subtasks.length > 0 || (showDate && task.due_date) || task.estimate_min || task.repeat !== "none" || focusing)}>
+        <Collapse open={!!(subject || subtasks.length > 0 || (showDate && task.due_date) || task.due_time || task.estimate_min || task.repeat !== "none" || focusing)}>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-0.5 text-xs text-fg-3">
             {focusing && (
               <span className="flex items-center gap-1 font-medium text-accent">
@@ -101,10 +102,11 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
                 {subtasksDone}/{subtasks.length}
               </button>
             )}
-            {showDate && task.due_date && (
+            {(showDate || task.due_time) && task.due_date && (
               <span className={cn("flex items-center gap-1", overdue && "text-danger")}>
                 <Icon icon={CalendarBlankIcon} size={12} />
-                {overdue && daysUntil(task.due_date) < -1 ? `${-daysUntil(task.due_date)} days overdue` : relativeDay(task.due_date)}
+                {showDate && (overdue && daysUntil(task.due_date) < -1 ? `${-daysUntil(task.due_date)} days overdue` : relativeDay(task.due_date))}
+                {showDate && !overdue && task.due_time && ","} {!(showDate && overdue) && task.due_time && fmtTime(task.due_time)}
               </span>
             )}
             {!!task.estimate_min && (

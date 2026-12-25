@@ -5,6 +5,7 @@ import type { Priority, Repeat, Subject, Weekday } from "@/lib/types";
 export interface ParsedTask {
   title: string;
   due_date?: string | null;
+  due_time?: string;
   priority?: Priority;
   estimate_min?: number;
   repeat?: Repeat;
@@ -18,7 +19,7 @@ const EVERY_DAYS = new RegExp(`\\s(?:every|each)\\s+(${DAY}(?:(?:\\s*[,&]\\s*(?:
 
 /**
  * Quick-add syntax: "Solve limits sheet tomorrow 45m !high #math every day".
- * Tokens: today/tomorrow/tmr/weekday names/next week, 30m/1h/1.5h, !high !med !low (or !!! / !!), #subject, daily/every day/weekly, every tue and sat.
+ * Tokens: 5pm, 5:30 pm, 17:00 or "at 5" (a study day has no 5 in the morning, so a bare 1 to 8 is the afternoon), today/tomorrow/tmr/weekday names/next week, 30m/1h/1.5h, !high !med !low (or !!! / !!), #subject, daily/every day/weekly, every tue and sat.
  */
 export function parseQuickTask(input: string, subjects: Subject[] = []): ParsedTask {
   let s = ` ${input} `;
@@ -44,6 +45,10 @@ export function parseQuickTask(input: string, subjects: Subject[] = []): ParsedT
     const diff = (target - now.getDay() + 7) % 7 || 7;
     out.due_date = toDateStr(addDays(now, diff));
   });
+  const time = (h: number, m: number) => h < 24 && m < 60 && (out.due_time = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+  take(/\s(?:at\s)?(1[0-2]|0?[1-9])(?::([0-5]\d))?\s?(am|pm)\s/i, (m) => time((Number(m[1]) % 12) + (m[3].toLowerCase() === "pm" ? 12 : 0), Number(m[2] ?? 0)));
+  if (!out.due_time) take(/\s(?:at\s)?([01]?\d|2[0-3]):([0-5]\d)\s/, (m) => time(Number(m[1]), Number(m[2])));
+  if (!out.due_time) take(/\sat\s(1?\d|2[0-3])\s/i, (m) => time(Number(m[1]) + (Number(m[1]) >= 1 && Number(m[1]) <= 8 ? 12 : 0), 0));
   take(/\s(\d+(?:\.\d+)?)\s?(h|hr|hrs|hours?)\s/i, (m) => (out.estimate_min = Math.round(parseFloat(m[1]) * 60)));
   take(/\s(\d+)\s?(m|min|mins|minutes?)\s/i, (m) => (out.estimate_min = parseInt(m[1])));
   take(/\s(!high|!h|!!!)\s/i, () => (out.priority = "high"));
@@ -56,6 +61,8 @@ export function parseQuickTask(input: string, subjects: Subject[] = []): ParsedT
     const hit = subjects.find((x) => x.name.toLowerCase().startsWith(q));
     if (hit) out.subject_id = hit.id;
   });
+  // A time is a time today, unless another day was named.
+  if (out.due_time) out.due_date ??= toDateStr(now);
   out.title = s.replace(/\s+/g, " ").trim();
   return out;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseQuickTask } from "@/modules/tasks/parse";
-import { parseDate, today } from "./dates";
+import { parseDate, shiftDate, today } from "./dates";
 import { nextDue, nextOn, repeatDays, repeatLabel, repeatRule } from "./repeat";
 import type { Weekday } from "./types";
 
@@ -36,6 +36,10 @@ describe("repeat", () => {
     expect(p.due_date! >= today()).toBe(true);
     expect([2, 6]).toContain(parseDate(p.due_date!).getDay());
     expect(parseQuickTask("Read every day")).toMatchObject({ title: "Read", repeat: "daily" });
+    expect(parseQuickTask("Physics sheet at 5pm 45m")).toMatchObject({ title: "Physics sheet", due_time: "17:00", due_date: today(), estimate_min: 45 });
+    expect(parseQuickTask("Revise limits tomorrow 17:30")).toMatchObject({ title: "Revise limits", due_time: "17:30", due_date: shiftDate(today(), 1) });
+    expect(parseQuickTask("Call at 4")).toMatchObject({ title: "Call", due_time: "16:00" });
+    expect(parseQuickTask("Read page 5 for 30 min")).toEqual({ title: "Read page 5 for", estimate_min: 30 });
     expect(parseQuickTask("Watch every monster film").repeat).toBeUndefined();
   });
 });

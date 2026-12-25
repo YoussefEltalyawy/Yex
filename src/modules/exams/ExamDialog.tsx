@@ -2,12 +2,12 @@ import { CalendarBlankIcon, ClockIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { relativeDay } from "@/lib/dates";
 import { useCreate } from "@/lib/query";
+import { fmtTime, parseTime } from "@/lib/time";
 import type { Exam, ExamKind, Subject } from "@/lib/types";
 import { cn, EXAM_KINDS } from "@/lib/utils";
 import { Button, Icon, Input, Kbd } from "@/ui/core";
 import { SubjectBadge, subjectIcon } from "@/ui/icons";
 import { DatePicker, Dialog, Segmented, Select } from "@/ui/overlay";
-import { parseTime } from "./parts";
 
 const KINDS = (Object.keys(EXAM_KINDS) as ExamKind[]).map((k) => ({ value: k, label: EXAM_KINDS[k] }));
 
@@ -100,10 +100,10 @@ export function ExamDialog({ open, onClose, onCreated, subjects, exams, defaults
               <label className={cn(box, "flex items-center gap-1.5", badTime && "shadow-[inset_0_0_0_1px_var(--color-danger)]")}>
                 <Icon icon={ClockIcon} size={14} className="text-fg-3" />
                 <input
-                  placeholder="HH:MM"
+                  placeholder={fmtTime("09:00")}
                   value={time}
                   onChange={(e) => setTime(e.target.value)}
-                  onBlur={() => parsedTime && setTime(parsedTime)}
+                  onBlur={() => parsedTime && setTime(fmtTime(parsedTime))}
                   className="w-full min-w-0 bg-transparent text-base tabular outline-none placeholder:text-fg-4"
                 />
               </label>

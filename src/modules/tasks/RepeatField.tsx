@@ -8,11 +8,14 @@ import { Icon } from "@/ui/core";
 import { Collapse } from "@/ui/Motion";
 import { SwitchRow } from "@/ui/overlay";
 
+/** A task, or a calendar event with its day as `due_date`. */
+type Repeating = Pick<Task, "title" | "due_date" | "repeat" | "repeat_days" | "increment">;
+
 /** Repeat days are the setting: pick the days, none means it doesn't repeat. */
-export function RepeatField({ task, onChange }: { task: Task; onChange: (p: Partial<Task>) => void }) {
+export function RepeatField({ task, now, onChange }: { task: Repeating; /** "Next" is the one after this day. */ now?: string; onChange: (p: Partial<Repeating>) => void }) {
   const days = repeatDays(task);
   const daily = days.length === 7;
-  const next = nextDue(task);
+  const next = nextDue(task, now);
   const bumped = bumpLastNumber(task.title);
 
   const set = (list: Weekday[]) => {

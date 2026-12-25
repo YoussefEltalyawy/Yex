@@ -147,5 +147,6 @@ pub fn migrate(conn: &Connection) -> Result<()> {
         }
     }
     crate::seed::seed_defaults(conn)?;
+    crate::archive::begin(conn)?;
     Ok(())
 }

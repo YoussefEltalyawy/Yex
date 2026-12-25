@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { play } from "./sound";
+import { type ClockStyle, clockStyle, setClockStyle } from "./time";
 
 export interface Route {
   name: string;
@@ -74,6 +75,9 @@ interface AppState {
   setPalette: (open: boolean) => void;
   /** The search pill in the top bar; Ctrl+K works either way. */
   searchBar: boolean;
+  /** AM/PM or 24-hour times. */
+  clock: ClockStyle;
+  setClock: (clock: ClockStyle) => void;
   setSearchBar: (on: boolean) => void;
   sidebarCollapsed: boolean;
   toggleSidebar: () => void;
@@ -159,6 +163,11 @@ export const useApp = create<AppState>((set, get) => ({
   mistakeDialog: null,
   paletteOpen: false,
   setPalette: (paletteOpen) => set({ paletteOpen }),
+  clock: clockStyle(),
+  setClock(clock) {
+    setClockStyle(clock);
+    set({ clock });
+  },
   searchBar: localStorage.getItem("yex-search-bar") !== "off",
   setSearchBar(searchBar) {
     localStorage.setItem("yex-search-bar", searchBar ? "on" : "off");

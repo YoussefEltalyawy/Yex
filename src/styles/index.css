@@ -392,6 +392,11 @@ html[data-material="acrylic"].dark {
   color: #000;
 }
 
+.btn-glass.btn-glass-danger {
+  --b: 212 48 54;
+  color: #fff;
+}
+
 /* ---------- Tabs: Pebble, Ink or Folio (Settings > Appearance). One highlight glides behind the open tab. ---------- */
 @property --tab-cut { syntax: "<length>"; inherits: true; initial-value: 0px; }
 .tabs { --tab-h: 28px; --tab-r: 14px; --tab-line: 0; height: 34px; transition: box-shadow 220ms var(--ease-out); }
@@ -597,6 +602,67 @@ button {
 .fold-out.fold-clip > * { overflow: hidden; }
 .panel-slot { display: flex; flex-shrink: 0; animation: panel-in 300ms var(--ease-out); }
 .panel-slot-closing { animation: panel-out 240ms cubic-bezier(0.4, 0, 0.6, 1) forwards; }
+
+/* Weeks and months: the page that leaves goes one way, the new one follows it. --dir is 1 or -1. */
+@keyframes slide-in { from { opacity: 0; transform: translateX(calc(var(--dir) * 36px)); } }
+@keyframes slide-out { to { opacity: 0; transform: translateX(calc(var(--dir) * -36px)); } }
+.slide-in { animation: slide-in 260ms var(--ease-out); }
+.slide-out { animation: slide-out 180ms var(--ease-out) forwards; }
+
+/* Too narrow for a week and its details side by side: the details lie over the week instead. */
+.panel-over { position: relative; container-type: inline-size; }
+@container (max-width: 940px) {
+  .panel-over-slot { position: absolute; inset: 0 0 0 auto; z-index: 40; display: flex; max-width: 100%; pointer-events: none; }
+  .panel-over-slot aside { pointer-events: auto; background: rgb(var(--surface-rgb)); box-shadow: var(--shadow-pop); }
+}
+
+/* Archive: something deleted lands in Settings, where the archive is; a restored row leaves the way the arrow turns. */
+@keyframes archive-landed { 0% { transform: none; } 30% { transform: translateY(2.5px) scale(1.06, 0.9); } 65% { transform: translateY(-1px) scale(0.98, 1.04); } 100% { transform: none; } }
+.archive-landed { animation: archive-landed 420ms var(--ease-out) 60ms; }
+.archive-row { transition: background-color 100ms, opacity 200ms var(--ease-out), transform 220ms var(--ease-out); }
+.archive-returning { opacity: 0; transform: translateX(-28px); }
+.archive-turn { transition: transform 260ms var(--ease-spring); }
+.group\/back:hover .archive-turn { transform: rotate(-40deg); }
+.archive-returning .archive-turn { transform: rotate(-360deg) !important; }
+
+.no-scrollbar { scrollbar-width: none; }
+.cal-dragging, .cal-dragging * { cursor: grabbing !important; user-select: none; }
+
+/* Calendar blocks. Opaque even under Mica, because focus bands and hour lines run behind them. */
+@keyframes cal-in { from { opacity: 0; transform: scale(0.86); } }
+@keyframes cal-out { to { opacity: 0; transform: scale(0.86); } }
+@keyframes cal-drop { 0% { transform: scale(1.025); } 60% { transform: scale(0.99); } 100% { transform: none; } }
+.cal-item { transition: left 240ms var(--ease-out), top 240ms var(--ease-out), width 240ms var(--ease-out), height 240ms var(--ease-out); }
+.cal-item[data-live] { transition-duration: 90ms; z-index: 30; }
+.cal-in { animation: cal-in 220ms var(--ease-spring); }
+.cal-out { animation: cal-out 150ms var(--ease-out) forwards; }
+.cal-block {
+  --fill: 13%;
+  background: color-mix(in srgb, rgb(var(--tint-rgb)) var(--fill), rgb(var(--surface-rgb)));
+  transition: background-color 150ms var(--ease-out), box-shadow 200ms var(--ease-out), transform 200ms var(--ease-out), opacity 200ms var(--ease-out);
+}
+.cal-block:hover, .cal-block[data-on] { --fill: 21%; }
+.cal-task { background: rgb(var(--surface-rgb)); box-shadow: var(--shadow-raised); }
+.cal-task:hover, .cal-task[data-on] { background: color-mix(in srgb, rgb(var(--fg-rgb)) 4%, rgb(var(--surface-rgb))); }
+/* An exam is the one thing on the day that can't move: its subject at full strength. */
+.cal-exam { background: var(--tint-fg); color: rgb(var(--surface-rgb)); }
+.cal-exam:hover, .cal-exam[data-on] { background: color-mix(in srgb, var(--tint-fg) 88%, rgb(var(--surface-rgb))); }
+.cal-plain { --fill: 0%; }
+.cal-plain:hover, .cal-plain[data-on] { --fill: 9%; }
+.cal-past { --fill: 24%; }
+.cal-later { background: transparent; box-shadow: none; outline: 1px dashed var(--color-stroke-strong); outline-offset: -1px; }
+[data-live] > .cal-block { box-shadow: var(--shadow-pop); transform: scale(1.025); }
+.cal-dropped > .cal-block { animation: cal-drop 260ms var(--ease-out); }
+.cal-band { background: rgb(var(--tint-rgb) / calc(var(--tint-alpha) * 0.75)); }
+/* "Today" was pressed: this is it. */
+@keyframes cal-here {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+  35% { transform: scale(1.16); }
+  100% { transform: none; box-shadow: 0 0 0 9px transparent; }
+}
+.cal-here { animation: cal-here 560ms var(--ease-out); }
+@keyframes cal-now { 50% { box-shadow: 0 0 0 4px rgb(var(--rose-rgb) / 0.16); } }
+.cal-now-dot { box-shadow: 0 0 0 0 rgb(var(--rose-rgb) / 0); animation: cal-now 2.8s ease-in-out infinite; }
 
 @keyframes card-shake {
   0%, 100% { transform: translateX(0); }

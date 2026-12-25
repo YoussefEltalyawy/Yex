@@ -1,9 +1,11 @@
 import { CalendarBlankIcon, CaretLeftIcon, CaretRightIcon, CheckIcon, CloudIcon, CoffeeIcon, MedalIcon, MoonIcon, SparkleIcon, SunIcon, TimerIcon, WarningCircleIcon } from "@phosphor-icons/react";
 
 import { useMemo, useState } from "react";
+import { fmtRange, type Occurrence, occurrences, toMin } from "@/lib/calendar";
 import { addDays, fmtMinutes, parseDate, toDateStr, today, weekStart } from "@/lib/dates";
 import { useList } from "@/lib/query";
 import { navigate } from "@/lib/store";
+import { fmtTime } from "@/lib/time";
 import type { Exam, FocusSession, JournalEntry, JournalMood, Mistake, Pillar, Subject, Task, Win } from "@/lib/types";
 import { cn, EXAM_KINDS, pct, plural } from "@/lib/utils";
 import { ScorePill } from "@/modules/exams/parts";
@@ -32,6 +34,8 @@ export interface DayFootprint {
   focusBySubject: { subject?: Subject; minutes: number }[];
   completedTasks: Task[];
   exams: Exam[];
+  /** Classes and other events of the day. */
+  events: Occurrence[];
   mistakesLogged: Mistake[];
   mistakesReviewedCount: number;
   wins: Win[];
@@ -46,6 +50,7 @@ export function useJournalData() {
   const { data: sessions = [] } = useList("focus_session", { filter: { kind: "focus" } });
   const { data: mistakes = [] } = useList("mistake");
   const { data: wins = [] } = useList("win");
+  const { data: events = [] } = useList("event");
   const { data: entries = [] } = useList("journal_entry", { order_by: "-date" });
 
   const bySubject = useMemo(() => Object.fromEntries(subjects.map((s) => [s.id, s])), [subjects]);
@@ -85,6 +90,7 @@ export function useJournalData() {
       const mistakesReviewedCount = mistakes.filter(
         (m) => m.last_reviewed_at && toDateStr(new Date(m.last_reviewed_at)) === date,
       ).length;
+      const dayEvents = events.flatMap((e) => occurrences(e, date, date)).sort((a, b) => ((a.time ?? "") < (b.time ?? "") ? -1 : 1));
       const dayWins = wins.filter((w) => w.date === date);
 
       return {
@@ -93,14 +99,15 @@ export function useJournalData() {
         focusBySubject,
         completedTasks,
         exams: dayExams,
+        events: dayEvents,
         mistakesLogged,
         mistakesReviewedCount,
         wins: dayWins,
         totalItems:
-          daySessions.length + completedTasks.length + dayExams.length + mistakesLogged.length + dayWins.length,
+          daySessions.length + completedTasks.length + dayExams.length + dayEvents.length + mistakesLogged.length + dayWins.length,
       };
     };
-  }, [sessions, tasks, exams, mistakes, wins, bySubject]);
+  }, [sessions, tasks, exams, events, mistakes, wins, bySubject]);
 
   return { entries, subjects, bySubject, pillars, byPillar, activityDates, footprintFor };
 }
@@ -196,7 +203,27 @@ export function DayFootprintCard({
                       {e.scope && <span className="min-w-0 flex-1 truncate text-xs text-fg-4">· {e.scope}</span>}
                       {!e.scope && <span className="flex-1" />}
                       <ScorePill exam={e} />
-                      {e.score == null && <span className="text-xs text-fg-3">{e.status === "upcoming" ? (e.time ?? "Scheduled") : e.status}</span>}
+                      {e.score == null && <span className="text-xs text-fg-3">{e.status === "upcoming" ? (e.time ? fmtTime(e.time) : "Scheduled") : e.status}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {fp.events.length > 0 && (
+            <div className="py-3">
+              <div className="mb-1.5 text-2xs font-semibold uppercase tracking-[0.08em] text-fg-4">Calendar</div>
+              <div className="space-y-1">
+                {fp.events.map((o) => {
+                  const s = o.event.subject_id ? bySubject[o.event.subject_id] : undefined;
+                  return (
+                    <button key={`${o.event.id}@${o.on}`} onClick={() => navigate("calendar", { event: o.event.id, on: o.on })} className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1 text-left text-sm hover:bg-hover">
+                      {s ? <SubjectBadge icon={s.icon} color={s.color} size={14} /> : <Icon icon={CalendarBlankIcon} size={14} className="text-fg-3" />}
+                      <span className="min-w-0 flex-1 truncate font-medium text-fg" dir="auto">
+                        {o.title}
+                      </span>
+                      <span className="text-xs text-fg-3 tabular">{o.time ? fmtRange(toMin(o.time), o.minutes) : "All day"}</span>
                     </button>
                   );
                 })}
