@@ -1,4 +1,5 @@
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { ahead, loadAhead, whenIdle } from "@/lib/ahead";
 import { backend, isTauri } from "@/lib/backend";
 import { invalidateAll } from "@/lib/query";
 import { navigate, useApp, useTabsInBar } from "@/lib/store";
@@ -6,16 +7,26 @@ import { TimerEngine } from "@/modules/focus/hooks";
 import { initFocusStateSync, useFocusRemote } from "@/modules/focus/remote";
 import { timer } from "@/modules/focus/timer";
 import { navItems, pages } from "@/modules/registry";
-import { MistakeEditor } from "@/modules/study/mistakes";
+import { prepareSounds } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { Empty } from "@/ui/core";
 import { Toaster } from "@/ui/Toaster";
-import { CommandPalette } from "./CommandPalette";
 import { PageHeader } from "./PageHeader";
 import { Sidebar } from "./Sidebar";
 import { Collapse } from "@/ui/Motion";
 import { TabStrip } from "./TabStrip";
 import { TopBar } from "./TopBar";
+
+// Both bring the note editor or the math engine with them, so they stay out of the first screen's code.
+const CommandPalette = ahead(async () => ({ default: (await import("./CommandPalette")).CommandPalette }));
+const MistakeEditor = ahead(async () => ({ default: (await import("@/modules/study/mistakes")).MistakeEditor }));
+
+/** False until first needed, then true for good, so closing can still animate. */
+function useOnceNeeded(needed: boolean) {
+  const [on, setOn] = useState(needed);
+  if (needed && !on) setOn(true);
+  return on || needed;
+}
 
 function useThemeSync() {
   const dark = useApp((s) => s.dark);
@@ -140,6 +151,16 @@ export function Shell() {
   useFocusRemote();
   useEffect(() => backend().onExternalChange(invalidateAll), []);
   useEffect(() => initFocusStateSync(), []);
+  // The first screen comes first; the other pages and the sounds are made ready behind it.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      loadAhead();
+      whenIdle(prepareSounds());
+    }, 600);
+    return () => clearTimeout(t);
+  }, []);
+  const paletteNeeded = useOnceNeeded(useApp((s) => s.paletteOpen));
+  const editorNeeded = useOnceNeeded(!!mistakeDialog);
   // Block the browser context menu except in editable fields (native-app feel).
   useEffect(() => {
     const h = (e: MouseEvent) => !(e.target as HTMLElement).closest("input, textarea, [contenteditable='true'], .selectable") && e.preventDefault();
@@ -164,8 +185,10 @@ export function Shell() {
           </main>
         </div>
       </div>
-      <CommandPalette />
-      <MistakeEditor open={!!mistakeDialog} onClose={() => useApp.setState({ mistakeDialog: null })} lessonId={mistakeDialog?.lessonId} />
+      <Suspense fallback={null}>
+        {paletteNeeded && <CommandPalette />}
+        {editorNeeded && <MistakeEditor open={!!mistakeDialog} onClose={() => useApp.setState({ mistakeDialog: null })} lessonId={mistakeDialog?.lessonId} />}
+      </Suspense>
       <Toaster />
       <TimerEngine />
     </div>

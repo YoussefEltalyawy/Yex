@@ -1,8 +1,8 @@
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
 use std::sync::Mutex;
-use std::time::Duration;
-use tauri::{Emitter, Manager, State};
+use std::time::{Duration, Instant};
+use tauri::{ipc::Response, Emitter, Manager, State};
 use yex_core::crud::{self, ListQuery};
 use yex_core::{db, hooks, overview, schema, sync, Result};
 
@@ -11,7 +11,28 @@ mod sync_worker;
 
 use sync_worker::{SyncHandle, SyncPairing, SyncStatus};
 
+/// The writing connection. Writes stay on the window's thread, which keeps them in the order they were made.
 pub struct Db(pub Mutex<db::Connection>);
+
+/// Spare read-only connections, so reads run beside each other and never hold up the window or a write.
+#[derive(Default)]
+pub struct Readers(Mutex<Vec<db::Connection>>);
+
+impl Readers {
+    fn read<T>(&self, f: impl FnOnce(&db::Connection) -> Result<T>) -> Result<T> {
+        let spare = self.0.lock().unwrap_or_else(|e| e.into_inner()).pop();
+        let conn = match spare {
+            Some(c) => c,
+            None => db::open_reader(&db::default_db_path())?,
+        };
+        let out = f(&conn);
+        let mut pool = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if pool.len() < 4 {
+            pool.push(conn);
+        }
+        out
+    }
+}
 
 fn with<T>(state: &State<Db>, f: impl FnOnce(&db::Connection) -> Result<T>) -> Result<T> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
@@ -23,14 +44,14 @@ fn db_schema() -> Value {
     serde_json::to_value(schema::ENTITIES).unwrap_or(Value::Null)
 }
 
-#[tauri::command]
-fn db_list(state: State<Db>, entity: String, query: Option<ListQuery>) -> Result<Vec<Value>> {
-    with(&state, |c| crud::list(c, &entity, &query.unwrap_or_default()))
+#[tauri::command(async)]
+fn db_list(readers: State<Readers>, entity: String, query: Option<ListQuery>) -> Result<Response> {
+    readers.read(|c| crud::list_json(c, &entity, &query.unwrap_or_default())).map(Response::new)
 }
 
-#[tauri::command]
-fn db_get(state: State<Db>, entity: String, id: String) -> Result<Value> {
-    with(&state, |c| crud::get(c, &entity, &id))
+#[tauri::command(async)]
+fn db_get(readers: State<Readers>, entity: String, id: String) -> Result<Value> {
+    readers.read(|c| crud::get(c, &entity, &id))
 }
 
 #[tauri::command]
@@ -75,14 +96,14 @@ fn flashcard_review(state: State<Db>, handle: State<SyncHandle>, id: String, gra
     Ok(out)
 }
 
-#[tauri::command]
-fn get_overview(state: State<Db>) -> Result<Value> {
-    with(&state, overview::overview)
+#[tauri::command(async)]
+fn get_overview(readers: State<Readers>) -> Result<Value> {
+    readers.read(overview::overview)
 }
 
-#[tauri::command]
-fn settings_all(state: State<Db>) -> Result<Map<String, Value>> {
-    with(&state, crud::all_settings)
+#[tauri::command(async)]
+fn settings_all(readers: State<Readers>) -> Result<Map<String, Value>> {
+    readers.read(crud::all_settings)
 }
 
 #[tauri::command]
@@ -228,29 +249,65 @@ fn app_info(app: tauri::AppHandle) -> Value {
     })
 }
 
-/// Polls SQLite's data_version on its own connection; fires when another
-/// process (e.g. the MCP server) commits, so the UI can refresh.
+/// When the window last reloaded its data, and whether something may have changed since.
+pub struct Freshness(Mutex<(Instant, String, bool)>);
+
+impl Default for Freshness {
+    fn default() -> Self {
+        Self(Mutex::new((Instant::now(), hooks::fmt_date(hooks::today()), false)))
+    }
+}
+
+/// Tells the window to reload its data.
+pub fn emit_changed(app: &tauri::AppHandle) {
+    if let Some(f) = app.try_state::<Freshness>() {
+        *f.0.lock().unwrap_or_else(|e| e.into_inner()) = (Instant::now(), hooks::fmt_date(hooks::today()), false);
+    }
+    let _ = app.emit("db-changed", ());
+}
+
+/// Coming back to the window reloads only if there is a reason to: a new day, a long absence, or a change that was
+/// put down to sync.
+fn refresh_on_focus(app: &tauri::AppHandle) {
+    let stale = app.try_state::<Freshness>().is_some_and(|f| {
+        let f = f.0.lock().unwrap_or_else(|e| e.into_inner());
+        f.2 || f.1 != hooks::fmt_date(hooks::today()) || f.0.elapsed() > Duration::from_secs(600)
+    });
+    if stale {
+        emit_changed(app);
+    }
+}
+
+/// Polls SQLite's data_version and fires when something other than this window commits (e.g. the MCP server).
+/// It asks the window's own writing connection, for which data_version ignores the window's own edits: those
+/// already refresh the screen themselves.
 fn spawn_db_watcher(app: tauri::AppHandle, handle: SyncHandle) {
+    use std::sync::atomic::Ordering::Relaxed;
+    let version = |app: &tauri::AppHandle| with(&app.state::<Db>(), db::data_version);
     std::thread::spawn(move || {
-        let Ok(conn) = db::open(&db::default_db_path()) else { return };
-        let mut last = db::data_version(&conn).unwrap_or(0);
+        let mut last = version(&app).unwrap_or(0);
+        let mut last_run = handle.runs.load(Relaxed);
         loop {
             std::thread::sleep(Duration::from_millis(250));
-            if let Ok(v) = db::data_version(&conn) {
+            let (run, syncing) = (handle.runs.load(Relaxed), handle.syncing.load(Relaxed));
+            if let Ok(v) = version(&app) {
                 if v != last {
                     last = v;
                     // The sync worker's own bookkeeping commits (cursor, last_sync_at) also bump data_version.
                     // Reacting to those re-woke sync after every run — an endless request loop. Only real
-                    // outbound edits (e.g. from the MCP server) need a sync; the UI refresh is still cheap.
-                    let dirty = yex_core::sync::dirty_count(&conn).unwrap_or(0) > 0;
+                    // outbound edits (e.g. from the MCP server) need a sync, and sync announces what it pulled.
+                    let dirty = with(&app.state::<Db>(), yex_core::sync::dirty_count).unwrap_or(0) > 0;
                     if dirty {
                         handle.wake();
                     }
-                    if dirty || !handle.syncing.load(std::sync::atomic::Ordering::Relaxed) {
-                        let _ = app.emit("db-changed", ());
+                    if dirty || (!syncing && run == last_run) {
+                        emit_changed(&app);
+                    } else {
+                        app.state::<Freshness>().0.lock().unwrap_or_else(|e| e.into_inner()).2 = true;
                     }
                 }
             }
+            last_run = run;
         }
     });
 }
@@ -283,6 +340,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Db(Mutex::new(conn)))
+        .manage(Readers::default())
+        .manage(Freshness::default())
         .manage(SyncHandle::default())
         .on_window_event(|window, event| {
             #[cfg(windows)]
@@ -292,7 +351,7 @@ pub fn run() {
                 }
             }
             if let tauri::WindowEvent::Focused(true) = event {
-                let _ = window.app_handle().emit("db-changed", ());
+                refresh_on_focus(window.app_handle());
             }
         })
         .setup(|app| {

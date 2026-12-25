@@ -8,7 +8,7 @@ import {
 } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { relativeDay } from "@/lib/dates";
-import { useCreate, useList, useRemove, useUpdate } from "@/lib/query";
+import { useCreate, useLessonOutline, useList, useRemove, useUpdate } from "@/lib/query";
 import { toast } from "@/lib/toast";
 import type { Flashcard, FlashcardFormat, FlashcardStatus, Id } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -143,7 +143,7 @@ export function FlashcardEditor({
   const create = useCreate("flashcard");
   const update = useUpdate("flashcard");
   const { data: subjects = [] } = useList("subject");
-  const { data: lessons = [] } = useList("lesson");
+  const { data: lessons = [] } = useLessonOutline();
 
   const [format, setFormat] = useState<FlashcardFormat>("basic");
   const [front, setFront] = useState("");

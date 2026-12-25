@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { daysUntil, parseDate, startOfDay } from "@/lib/dates";
+import { drawLoop } from "@/lib/draw-loop";
+import { daysUntil, formatDate, parseDate, startOfDay } from "@/lib/dates";
 import { useSetting } from "@/lib/query";
 import { navigate } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -24,7 +25,10 @@ const LINES = [
 
 type Star = { x: number; y: number; r: number; phase: number; speed: number };
 
-/** Twinkling starfield, paused when hidden. */
+/** Stars fade over seconds: 15 drawings a second look the same as every screen frame and cost a fraction of it. */
+const STAR_FPS = 15;
+
+/** Twinkling starfield, paused while it can't be seen. */
 function Stars({ className }: { className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -33,7 +37,8 @@ function Stars({ className }: { className?: string }) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     let stars: Star[] = [];
-    let raf = 0;
+    let stop = () => {};
+    let inView = true;
     let w = 0;
     let h = 0;
     const seed = () => {
@@ -53,7 +58,10 @@ function Stars({ className }: { className?: string }) {
       }));
     };
     seed();
-    const ro = new ResizeObserver(seed);
+    const ro = new ResizeObserver(() => {
+      seed();
+      draw(performance.now());
+    });
     ro.observe(canvas);
     const draw = (t: number) => {
       ctx.clearRect(0, 0, w, h);
@@ -66,17 +74,21 @@ function Stars({ className }: { className?: string }) {
         ctx.fill();
       }
       ctx.globalAlpha = 1;
-      raf = requestAnimationFrame(draw);
     };
     const vis = () => {
-      cancelAnimationFrame(raf);
-      if (!document.hidden) raf = requestAnimationFrame(draw);
+      stop();
+      if (!document.hidden && inView) stop = drawLoop(STAR_FPS, draw);
     };
     document.addEventListener("visibilitychange", vis);
-    raf = requestAnimationFrame(draw);
+    const io = new IntersectionObserver(([e]) => {
+      inView = e.isIntersecting;
+      vis();
+    });
+    io.observe(canvas);
     return () => {
-      cancelAnimationFrame(raf);
+      stop();
       ro.disconnect();
+      io.disconnect();
       document.removeEventListener("visibilitychange", vis);
     };
   }, []);
@@ -92,7 +104,7 @@ function useRotatingLine(ms = 7000) {
   return LINES[i];
 }
 
-const fmtLong = (s: string) => parseDate(s).toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+const fmtLong = (s: string) => formatDate(parseDate(s), { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 
 /** The countdown to the end of Thanaweya Amma — a night sky that brightens toward dawn as the journey progresses. */
 export function Countdown() {

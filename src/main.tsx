@@ -3,13 +3,13 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Shell } from "./app/Shell";
 import { initBackend } from "./lib/backend";
-import { queryClient } from "./lib/query";
+import { prefetchFirstScreen, queryClient } from "./lib/query";
 import "./styles/index.css";
 import { applyArabicScale } from "./lib/arabicFont";
 
 applyArabicScale();
 
-initBackend()
+initBackend(prefetchFirstScreen)
   .then(() =>
     createRoot(document.getElementById("root")!).render(
       <StrictMode>

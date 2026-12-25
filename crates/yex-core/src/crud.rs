@@ -63,6 +63,8 @@ pub struct ListQuery {
     pub include_deleted: bool,
     /// Case-insensitive substring search over the entity's searchable fields.
     pub search: Option<String>,
+    /// Only return these fields (plus id and timestamps). Lists that show names shouldn't carry every row's notes.
+    pub fields: Option<Vec<String>>,
 }
 
 fn kind_of(e: &Entity, name: &str) -> Result<Kind> {
@@ -150,21 +152,21 @@ fn from_sql(kind: Kind, v: ValueRef) -> Value {
     }
 }
 
-fn columns(e: &Entity) -> String {
+fn columns<'a>(fields: impl IntoIterator<Item = &'a Field>) -> String {
     META.iter()
         .copied()
-        .chain(e.fields.iter().map(|f| f.name))
+        .chain(fields.into_iter().map(|f| f.name))
         .map(|c| format!("\"{c}\""))
         .collect::<Vec<_>>()
         .join(", ")
 }
 
-fn row_to_json(e: &Entity, row: &rusqlite::Row) -> rusqlite::Result<Value> {
+fn row_to_json<'a>(fields: impl IntoIterator<Item = &'a Field>, row: &rusqlite::Row) -> rusqlite::Result<Value> {
     let mut m = Map::new();
     for (i, name) in META.iter().enumerate() {
         m.insert((*name).into(), from_sql(Kind::Text, row.get_ref(i)?));
     }
-    for (i, f) in e.fields.iter().enumerate() {
+    for (i, f) in fields.into_iter().enumerate() {
         m.insert(f.name.into(), from_sql(f.kind, row.get_ref(i + META.len())?));
     }
     Ok(Value::Object(m))
@@ -187,9 +189,68 @@ fn order_clause(e: &Entity, order: &str) -> Result<String> {
         .map(|v| v.join(", "))
 }
 
+/// The same row as `row_to_json`, appended as text: the app only forwards it to the window.
+fn write_row(out: &mut Vec<u8>, fields: &[&Field], row: &rusqlite::Row) -> Result<()> {
+    let put = |out: &mut Vec<u8>, i: usize, name: &str, kind: Kind| -> Result<()> {
+        out.extend_from_slice(if i == 0 { b"{\"" } else { b",\"" });
+        out.extend_from_slice(name.as_bytes());
+        out.extend_from_slice(b"\":");
+        match row.get_ref(i)? {
+            // Stored JSON is already text; only check that it is valid.
+            ValueRef::Text(t) if kind == Kind::Json && serde_json::from_slice::<serde::de::IgnoredAny>(t).is_ok() => {
+                out.extend_from_slice(t)
+            }
+            ValueRef::Text(t) => serde_json::to_writer(&mut *out, &String::from_utf8_lossy(t))?,
+            v => serde_json::to_writer(&mut *out, &from_sql(kind, v))?,
+        }
+        Ok(())
+    };
+    for (i, name) in META.iter().enumerate() {
+        put(out, i, name, Kind::Text)?;
+    }
+    for (i, f) in fields.iter().enumerate() {
+        put(out, i + META.len(), f.name, f.kind)?;
+    }
+    out.push(b'}');
+    Ok(())
+}
+
 pub fn list(conn: &Connection, entity_name: &str, q: &ListQuery) -> Result<Vec<Value>> {
+    let (sql, params, fields) = select(entity_name, q)?;
+    let mut stmt = conn.prepare_cached(&sql)?;
+    let rows = stmt.query_map(params_from_iter(params), |r| row_to_json(fields.iter().copied(), r))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// `list` as JSON text, without building a value tree first.
+pub fn list_json(conn: &Connection, entity_name: &str, q: &ListQuery) -> Result<String> {
+    let (sql, params, fields) = select(entity_name, q)?;
+    let mut stmt = conn.prepare_cached(&sql)?;
+    let mut rows = stmt.query(params_from_iter(params))?;
+    let mut out = Vec::with_capacity(4096);
+    out.push(b'[');
+    while let Some(row) = rows.next()? {
+        if out.len() > 1 {
+            out.push(b',');
+        }
+        write_row(&mut out, &fields, row)?;
+    }
+    out.push(b']');
+    Ok(String::from_utf8(out).map_err(|e| Error::Invalid(e.to_string()))?)
+}
+
+fn select(entity_name: &str, q: &ListQuery) -> Result<(String, Vec<Sql>, Vec<&'static Field>)> {
     let e = entity(entity_name)?;
-    let mut sql = format!("SELECT {} FROM {} WHERE 1=1", columns(e), e.table);
+    let fields: Vec<&'static Field> = match &q.fields {
+        None => e.fields.iter().collect(),
+        Some(names) => {
+            for n in names {
+                kind_of(e, n)?;
+            }
+            e.fields.iter().filter(|f| names.iter().any(|n| n == f.name)).collect()
+        }
+    };
+    let mut sql = format!("SELECT {} FROM {} WHERE 1=1", columns(fields.iter().copied()), e.table);
     let mut params: Vec<Sql> = vec![];
     if !q.include_deleted {
         sql.push_str(" AND deleted_at IS NULL");
@@ -251,19 +312,17 @@ pub fn list(conn: &Connection, entity_name: &str, q: &ListQuery) -> Result<Vec<V
         order_clause(e, q.order_by.as_deref().unwrap_or(e.default_order))?
     ));
     sql.push_str(&format!(" LIMIT {} OFFSET {}", q.limit.unwrap_or(-1), q.offset.unwrap_or(0).max(0)));
-    let mut stmt = conn.prepare(&sql)?;
-    let rows = stmt.query_map(params_from_iter(params), |r| row_to_json(e, r))?;
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
+    Ok((sql, params, fields))
 }
 
 pub(crate) fn get_raw(conn: &Connection, e: &Entity, id: &str, include_deleted: bool) -> Result<Option<Value>> {
     let sql = format!(
         "SELECT {} FROM {} WHERE id = ?{}",
-        columns(e),
+        columns(e.fields),
         e.table,
         if include_deleted { "" } else { " AND deleted_at IS NULL" }
     );
-    Ok(conn.query_row(&sql, [id], |r| row_to_json(e, r)).optional()?)
+    Ok(conn.prepare_cached(&sql)?.query_row([id], |r| row_to_json(e.fields, r)).optional()?)
 }
 
 pub fn get(conn: &Connection, entity_name: &str, id: &str) -> Result<Value> {

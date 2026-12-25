@@ -1,6 +1,6 @@
 import { CaretDownIcon, CheckIcon, NoteIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
-import { useList } from "@/lib/query";
+import { useLessonOutline, useList } from "@/lib/query";
 import type { Id } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/ui/core";
@@ -11,7 +11,7 @@ import { SubjectBadge } from "@/ui/icons";
 export function LessonPicker({ value, onChange, className }: { value: Id | null; onChange: (id: Id | null) => void; className?: string }) {
   const p = usePopover();
   const [q, setQ] = useState("");
-  const { data: lessons = [] } = useList("lesson", { order_by: "position, created_at" });
+  const { data: lessons = [] } = useLessonOutline();
   const { data: chapters = [] } = useList("chapter");
   const { data: subjects = [] } = useList("subject");
   const rows = useMemo(

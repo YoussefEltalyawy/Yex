@@ -304,3 +304,58 @@ fn flashcards_inheritance_validation_and_review_ladder() {
     assert_eq!(ov["flashcards_due_for_review"].as_array().unwrap().len(), 50);
     assert_eq!(ov["flashcards_due_count"].as_i64().unwrap(), before + 59);
 }
+
+#[test]
+fn list_json_matches_list_and_fields_narrow_it() {
+    let c = conn_for_lists();
+    for (name, q) in [
+        ("lesson", ListQuery::default()),
+        ("mistake", ListQuery::default()),
+        ("task", ListQuery { order_by: Some("-created_at".into()), limit: Some(1), ..Default::default() }),
+        ("exam", ListQuery::default()),
+        ("win", ListQuery::default()),
+        ("lesson", ListQuery { fields: Some(vec!["name".into(), "chapter_id".into()]), ..Default::default() }),
+    ] {
+        let rows = crud::list(&c, name, &q).unwrap();
+        let text = crud::list_json(&c, name, &q).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&text).unwrap(), Value::Array(rows), "{name}");
+    }
+    let q = ListQuery { fields: Some(vec!["name".into()]), ..Default::default() };
+    let row = crud::list(&c, "lesson", &q).unwrap()[0].clone();
+    assert!(row["name"].is_string() && row["id"].is_string() && row.get("notes").is_none());
+    let bad = ListQuery { fields: Some(vec!["nope".into()]), ..Default::default() };
+    assert!(crud::list(&c, "lesson", &bad).is_err());
+}
+
+fn conn_for_lists() -> crate::db::Connection {
+    let c = db::open_in_memory().unwrap();
+    let s = crud::list(&c, "subject", &ListQuery::default()).unwrap()[0]["id"].clone();
+    let ch = crud::create(&c, "chapter", obj(json!({"subject_id": s, "name": "فصل \"1\""}))).unwrap()["id"].clone();
+    let l = crud::create(&c, "lesson", obj(json!({"chapter_id": ch, "name": "L \\ 1", "notes": "a\n\t\"b\" \u{1} 😀"}))).unwrap()["id"].clone();
+    crud::create(&c, "mistake", obj(json!({"question": "$x$", "lesson_id": l, "choices": ["a", "ب", ""], "marks": 1.5, "max_marks": 2}))).unwrap();
+    // A damaged JSON column must still produce valid output.
+    c.execute("UPDATE mistakes SET tags = '[broken'", []).unwrap();
+    crud::create(&c, "task", obj(json!({"title": "t", "done": true, "estimate_min": 5}))).unwrap();
+    crud::create(&c, "exam", obj(json!({"title": "e", "date": "2026-12-25", "score": 40, "max_score": 60.0}))).unwrap();
+    c
+}
+
+#[test]
+fn readers_see_commits_and_cannot_write() {
+    let dir = std::env::temp_dir().join(format!("yex-reader-{}", crud::new_id()));
+    let path = dir.join("yex.db");
+    let c = db::open(&path).unwrap();
+    let r = db::open_reader(&path).unwrap();
+    crud::create(&c, "task", obj(json!({"title": "t"}))).unwrap();
+    assert_eq!(crud::list(&r, "task", &ListQuery::default()).unwrap().len(), 1);
+    assert!(crud::create(&r, "task", obj(json!({"title": "no"}))).is_err());
+    // The writer's own edits don't count as outside changes; another connection's do.
+    let v = db::data_version(&c).unwrap();
+    crud::create(&c, "task", obj(json!({"title": "mine"}))).unwrap();
+    assert_eq!(db::data_version(&c).unwrap(), v);
+    let other = db::open(&path).unwrap();
+    crud::create(&other, "task", obj(json!({"title": "theirs"}))).unwrap();
+    assert_ne!(db::data_version(&c).unwrap(), v);
+    drop((c, r, other));
+    let _ = std::fs::remove_dir_all(dir);
+}

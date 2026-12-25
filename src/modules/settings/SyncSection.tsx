@@ -1,5 +1,6 @@
 import { ArrowClockwiseIcon, ArrowsDownUpIcon, CheckIcon, CloudIcon, CopyIcon, DeviceMobileIcon, KeyIcon, QrCodeIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
+import { formatDate } from "@/lib/dates";
 import { backend } from "@/lib/backend";
 import { toast } from "@/lib/toast";
 import type { SyncStatus } from "@/lib/types";
@@ -69,7 +70,7 @@ function fmtTime(iso: string | null) {
   const diff = Date.now() - d.getTime();
   if (diff < 60_000) return "just now";
   if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} min ago`;
-  return d.toLocaleString("en", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return formatDate(d, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 export default function SyncSection() {

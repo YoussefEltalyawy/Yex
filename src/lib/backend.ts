@@ -3,6 +3,8 @@ import type { AppInfo, EntityMap, EntityName, Id, ListQuery, Overview, ReviewGra
 /** Everything the UI needs from storage. Implemented by Tauri (real) and an in-browser mock (dev/tests). */
 export interface Backend {
   kind: "tauri" | "mock";
+  /** Settles once file links work; data can be asked for before that. */
+  ready?: Promise<unknown>;
   list<E extends EntityName>(entity: E, query?: ListQuery): Promise<EntityMap[E][]>;
   get<E extends EntityName>(entity: E, id: Id): Promise<EntityMap[E]>;
   create<E extends EntityName>(entity: E, data: Partial<EntityMap[E]>): Promise<EntityMap[E]>;
@@ -36,9 +38,12 @@ export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in
 
 let instance: Backend | null = null;
 
-export async function initBackend(): Promise<Backend> {
+/** `early` runs as soon as data can be asked for, before the rest of the start-up is done. */
+export async function initBackend(early?: () => void): Promise<Backend> {
   if (instance) return instance;
-  instance = isTauri ? await (await import("./backend-tauri")).createTauriBackend() : (await import("./backend-mock")).createMockBackend();
+  instance = isTauri ? (await import("./backend-tauri")).createTauriBackend() : (await import("./backend-mock")).createMockBackend();
+  early?.();
+  await instance.ready;
   return instance;
 }
 

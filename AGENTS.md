@@ -72,6 +72,14 @@ After every change/version, run `npm run app:build` — it builds the installer 
 
 - Window dragging uses `data-tauri-drag-region` only. Never use CSS `app-region`: WebView2 recalculates those areas on the window's own thread whenever anything near them moves, and animated tabs froze the app for up to 20 seconds.
 
+## Performance rules
+- Reads (`db_list`, `db_get`, `get_overview`, `settings_all`) are async commands on the read-only `Readers` pool. Writes stay on the window's thread, which keeps their order. Never add a slow command without `(async)`.
+- Lessons only named or counted come from `useLessonOutline()`, review dates from `useReviewSchedule()`: notes and card text are most of the database. Use `fields` in a `ListQuery` for new cases.
+- The window's own writes don't fire `db-changed`. Write through the hooks in `src/lib/query.ts`; a direct `backend()` write must refresh the cache itself.
+- Pages and heavy dialogs load through `ahead()` (`src/lib/ahead.ts`), never a static import from the shell: the note editor and the math engine must stay out of the first screen's code.
+- Anything drawn in a loop needs a frame limit and must stop while it can't be seen.
+- Measure the real app with a made-up database, never the user's, and set `WEBVIEW2_USER_DATA_FOLDER` outside AppData when an agent launches it: the agent app's private AppData adds about 4 seconds to every start.
+
 ## Versioning & releases
 - `package.json` `version` is the single source of truth for the desktop app. `src-tauri/tauri.conf.json` points at it (`"version": "../package.json"`); `scripts/version.mjs` mirrors it into the Cargo workspace, `package-lock.json`, `Cargo.lock` and `sync-relay/package.json`.
 - Bump: `npm run version:bump -- patch|minor|major|X.Y.Z`, add a `CHANGELOG.md` entry, commit `Release vX.Y.Z`, tag `vX.Y.Z`, push with `--tags`. `npm run app:build` runs `version.mjs --check` and fails on drift.

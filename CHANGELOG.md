@@ -6,10 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
 ### Desktop
 - Added: "Any order" on fill-in-the-blank cards, for lists. An answer counts in whichever blank it is typed, each one once. Agents can set `any_order`.
 - Added: tasks repeat on any days you pick, such as every Tuesday and Saturday, and numbering counts up on each one. Quick add understands "every tue and sat". Agents can set `repeat_days`.
 - Added: subtasks, for the parts of a lecture such as explanation video, classwork and homework. Repeating tasks start the next one with the same parts unticked.
+- Changed: YEX is faster throughout. Pages load ahead in the background, lists read only what they show, reading data no longer holds up the window, and a change refreshes the screen once instead of several times.
+- Changed: Home uses far less of the processor while it sits open.
+- Fixed: the first click after opening YEX no longer hitches while the sounds are made.
 - Added: three tab styles in Settings: Pebble, Ink and Folio (the default). Tabs fit their names, grow in, shrink away, and one highlight glides between them.
 - Added: ten focus backgrounds: Andromeda, Saturn, Liftoff, Waterfall and Golden field in ASCII, and Above the clouds, Winter cabin, Lighthouse, Night train and Deep sea in pixel art.
 - Added: a setting to hide the search bar. Tabs then move up into the top bar beside the window buttons, or the bar slims when tabs are off. Ctrl+K still opens search.
@@ -209,7 +214,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SwiftUI iPhone companion app with widgets, notifications, stats, RTL support, and sync.
 - Light and dark themes, interface zoom, color palettes, Mica/Acrylic/solid window materials, and Arabic-aware Markdown rendering.
 
-[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.3...v0.5.0
 [0.4.3]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.1...v0.4.2

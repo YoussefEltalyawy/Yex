@@ -1,7 +1,7 @@
 import { CalendarBlankIcon, CaretRightIcon, CheckIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
-import { addDays, daysUntil, fmtClock, fmtFullDate, fmtMinutes, greeting, parseDate, startOfDay, toDateStr } from "@/lib/dates";
-import { useList, useOverview, useSetting } from "@/lib/query";
+import { addDays, daysUntil, fmtClock, fmtFullDate, fmtMinutes, formatDate, greeting, parseDate, startOfDay, toDateStr } from "@/lib/dates";
+import { useList, useOverview, useReviewSchedule, useSetting } from "@/lib/query";
 import { navigate } from "@/lib/store";
 import type { Exam, Subject, Task } from "@/lib/types";
 import { cn, EXAM_KINDS, plural } from "@/lib/utils";
@@ -40,7 +40,7 @@ function CardTitle({ children, action, sub }: { children: React.ReactNode; actio
 function Clock() {
   const now = useNow(1000 * 10);
   const d = new Date(now);
-  return <Odometer value={d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} className="font-quote text-[44px] font-normal leading-none tracking-[-0.02em] text-fg-2" />;
+  return <Odometer value={formatDate(d, { hour: "2-digit", minute: "2-digit" }, "en-GB")} className="font-quote text-[44px] font-normal leading-none tracking-[-0.02em] text-fg-2" />;
 }
 
 function FocusCard() {
@@ -95,10 +95,10 @@ function FocusCard() {
 function DayTile({ date }: { date: string }) {
   const n = daysUntil(date);
   const d = parseDate(date);
-  const rel = n === 0 ? "Today" : n === 1 ? "Tomorrow" : d.toLocaleDateString("en", { weekday: "long" });
+  const rel = n === 0 ? "Today" : n === 1 ? "Tomorrow" : formatDate(d, { weekday: "long" });
   return (
     <div className={cn("w-[92px] shrink-0 rounded-xl px-3 py-2", n <= 1 ? "bg-accent-soft" : "bg-selected")}>
-      <div className="text-[13px] font-semibold">{d.toLocaleDateString("en", { month: "short", day: "numeric" })}</div>
+      <div className="text-[13px] font-semibold">{formatDate(d, { month: "short", day: "numeric" })}</div>
       <div className={cn("text-[13px] font-semibold", n <= 1 ? "text-accent" : "text-fg-3")}>{rel}</div>
     </div>
   );
@@ -164,9 +164,9 @@ function WeekCard({ days, streak, done, tasks }: { days: { date: Date; min: numb
           {days.map(({ date, min }, i) => {
             const now = i === days.length - 1;
             return (
-              <div key={i} className="flex h-full min-w-0 max-w-[34px] flex-1 flex-col items-center justify-end gap-1.5" title={`${date.toLocaleDateString("en", { weekday: "long" })}: ${fmtMinutes(min)}`}>
+              <div key={i} className="flex h-full min-w-0 max-w-[34px] flex-1 flex-col items-center justify-end gap-1.5" title={`${formatDate(date, { weekday: "long" })}: ${fmtMinutes(min)}`}>
                 <div className={cn("w-full rounded-md transition-[height] duration-500 ease-out", now ? "bg-accent" : min ? "bg-fg/15" : "bg-fg/[0.06]")} style={{ height: Math.max(min ? 6 : 3, (min / max) * 58) }} />
-                <span className={cn("text-2xs leading-none", now ? "font-semibold text-fg-2" : "text-fg-4")}>{date.toLocaleDateString("en", { weekday: "narrow" })}</span>
+                <span className={cn("text-2xs leading-none", now ? "font-semibold text-fg-2" : "text-fg-4")}>{formatDate(date, { weekday: "narrow" })}</span>
               </div>
             );
           })}
@@ -187,9 +187,8 @@ function WeekCard({ days, streak, done, tasks }: { days: { date: Date; min: numb
 function ReviewCard({ mistakes, cards, subjects }: { mistakes: number; cards: number; subjects: Subject[] }) {
   const total = mistakes + cards;
   const n = Math.round(useCountUp(total));
-  const open = { filter: { status: { ne: "mastered" } } };
-  const { data: allCards = [] } = useList("flashcard", open);
-  const { data: allMistakes = [] } = useList("mistake", open);
+  const { data: allCards = [] } = useReviewSchedule("flashcard");
+  const { data: allMistakes = [] } = useReviewSchedule("mistake");
   const split = useMemo(() => {
     const td = toDateStr(new Date());
     const count = new Map<string, number>();

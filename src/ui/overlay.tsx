@@ -2,7 +2,7 @@ import { CaretLeftIcon, CaretRightIcon, CheckIcon } from "@phosphor-icons/react"
 import * as SwitchPrimitive from "@radix-ui/react-switch";
 import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { addDays, parseDate, toDateStr, today as todayStr, weekStart } from "@/lib/dates";
+import { addDays, formatDate, parseDate, toDateStr, today as todayStr, weekStart } from "@/lib/dates";
 import { cn, pageZoom } from "@/lib/utils";
 import { play } from "@/lib/sound";
 import { Icon, type IconType } from "./core";
@@ -464,7 +464,7 @@ export function DatePanel({ value, onChange, allowClear = true }: { value: strin
         ))}
       </div>
       <div className="flex items-center justify-between px-1 py-1">
-        <span className="text-sm font-semibold">{month.toLocaleDateString("en", { month: "long", year: "numeric" })}</span>
+        <span className="text-sm font-semibold">{formatDate(month, { month: "long", year: "numeric" })}</span>
         <div className="flex">
           <button className="grid size-6 place-items-center rounded-md text-fg-3 hover:bg-hover" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
             <Icon icon={CaretLeftIcon} size={14} />

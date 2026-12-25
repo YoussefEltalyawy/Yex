@@ -1,11 +1,12 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { backend } from "./backend";
-import type { EntityMap, EntityName, Id, ListQuery, ReviewGrade } from "./types";
+import type { EntityMap, EntityName, Flashcard, Id, Lesson, ListQuery, Mistake, ReviewGrade } from "./types";
 import { toast } from "./toast";
 
+/** Kept for the whole run: the data is local and small, and every page opens with what it last showed. */
 export const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 30_000, gcTime: 5 * 60_000, refetchOnWindowFocus: false, retry: false, structuralSharing: true },
+    queries: { staleTime: 30_000, gcTime: Infinity, refetchOnWindowFocus: false, retry: false, structuralSharing: true },
   },
 });
 
@@ -22,6 +23,38 @@ export function useList<E extends EntityName>(entity: E, query?: ListQuery, enab
     queryFn: () => backend().list(entity, query),
     enabled,
   });
+}
+
+const OUTLINE_FIELDS = ["chapter_id", "subject_id", "name", "position", "status"] as const;
+export type LessonOutline = Omit<Lesson, "notes" | "notes_updated_at">;
+const outlineQuery: ListQuery = { fields: [...OUTLINE_FIELDS] };
+
+/** Every lesson without its notes, which are most of the database's text. Use it wherever lessons are only named. */
+export function useLessonOutline(enabled = true) {
+  return useList("lesson", outlineQuery, enabled) as { data?: LessonOutline[]; isLoading: boolean };
+}
+
+const SCHEDULE_FIELDS = ["subject_id", "chapter_id", "lesson_id", "next_review_at", "last_reviewed_at"] as const;
+export type Scheduled = Pick<Flashcard & Mistake, "id" | (typeof SCHEDULE_FIELDS)[number]>;
+const scheduleQuery: ListQuery = { filter: { status: { ne: "mastered" } }, fields: [...SCHEDULE_FIELDS] };
+
+/** When every unmastered card or mistake comes up, without its text. */
+export function useReviewSchedule(entity: "flashcard" | "mistake") {
+  return useList(entity, scheduleQuery) as { data?: Scheduled[]; isLoading: boolean };
+}
+
+/** Asks for what the first screen needs before React has even started. */
+export function prefetchFirstScreen() {
+  const list = (entity: EntityName, query?: ListQuery) =>
+    queryClient.prefetchQuery({ queryKey: ["db", entity, "list", query ?? {}], queryFn: () => backend().list(entity, query) });
+  void list("subject", { filter: { archived: false } });
+  void list("subject");
+  void list("chapter");
+  void list("lesson", outlineQuery);
+  void list("flashcard", scheduleQuery);
+  void list("mistake", scheduleQuery);
+  void queryClient.prefetchQuery({ queryKey: ["db", "overview"], queryFn: () => backend().overview() });
+  void queryClient.prefetchQuery({ queryKey: ["settings"], queryFn: () => backend().settings(), staleTime: Infinity });
 }
 
 export function useRow<E extends EntityName>(entity: E, id: Id | null | undefined) {

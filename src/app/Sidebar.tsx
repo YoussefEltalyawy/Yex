@@ -1,9 +1,9 @@
 import { CaretRightIcon, GearSixIcon, MoonIcon, NoteIcon, PencilSimpleIcon, PlusIcon, SunIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { fmtClock } from "@/lib/dates";
-import { useList, useOverview, useRemove } from "@/lib/query";
+import { type LessonOutline, useLessonOutline, useList, useOverview, useRemove } from "@/lib/query";
 import { navigate, useApp } from "@/lib/store";
-import type { Chapter, Lesson, Subject } from "@/lib/types";
+import type { Chapter, Subject } from "@/lib/types";
 import { cn, groupBy } from "@/lib/utils";
 import { useTimerView } from "@/modules/focus/hooks";
 import { PHASE_LABEL, timer } from "@/modules/focus/timer";
@@ -47,7 +47,7 @@ function NavRow({ active, icon, label, badge, onClick, collapsed, shortcut, tabR
 
 type R = { name: string; params: Record<string, string> };
 
-function LessonNode({ lesson: l, route }: { lesson: Lesson; route: R }) {
+function LessonNode({ lesson: l, route }: { lesson: LessonOutline; route: R }) {
   const ctx = useContextMenu();
   const remove = useRemove("lesson", "Lesson");
   const on = route.name === "lesson" && route.params.id === l.id;
@@ -81,7 +81,7 @@ function LessonNode({ lesson: l, route }: { lesson: Lesson; route: R }) {
   );
 }
 
-function ChapterNode({ chapter: c, lessons, route }: { chapter: Chapter; lessons: Lesson[]; route: R }) {
+function ChapterNode({ chapter: c, lessons, route }: { chapter: Chapter; lessons: LessonOutline[]; route: R }) {
   const open = useApp((s) => !!s.expanded[c.id]);
   const toggle = useApp((s) => s.toggleExpanded);
   const ctx = useContextMenu();
@@ -117,7 +117,7 @@ function ChapterNode({ chapter: c, lessons, route }: { chapter: Chapter; lessons
   );
 }
 
-function SubjectTree({ subject, chapters, lessons, route }: { subject: Subject; chapters: Chapter[]; lessons: Record<string, Lesson[]>; route: { name: string; params: Record<string, string> } }) {
+function SubjectTree({ subject, chapters, lessons, route }: { subject: Subject; chapters: Chapter[]; lessons: Record<string, LessonOutline[]>; route: { name: string; params: Record<string, string> } }) {
   const open = useApp((s) => !!s.expanded[subject.id]);
   const toggle = useApp((s) => s.toggleExpanded);
   const ctx = useContextMenu();
@@ -202,7 +202,7 @@ export function Sidebar() {
   const dark = useApp((s) => s.dark);
   const { data: subjects = [] } = useList("subject", { filter: { archived: false } });
   const { data: chapters = [] } = useList("chapter");
-  const { data: lessons = [] } = useList("lesson", { order_by: "position, created_at" });
+  const { data: lessons = [] } = useLessonOutline();
   const { data: ov } = useOverview();
   const [adding, setAdding] = useState(false);
 
@@ -218,7 +218,7 @@ export function Sidebar() {
     <aside className={cn("relative isolate flex h-full shrink-0 flex-col transition-[width] duration-200 ease-out", collapsed ? "w-[60px]" : "w-[248px]")}>
       <NavHighlight />
       <div className={cn("flex h-10 shrink-0 items-center gap-2.5 px-4", collapsed && "justify-center px-0")}>
-        <img src="/yex.png" alt="" className="pointer-events-none size-[22px] rounded-[6px]" draggable={false} />
+        <img src="/yex-icon.png" alt="" className="pointer-events-none size-[22px] rounded-[6px]" draggable={false} />
         {!collapsed && <span className="text-[14px] font-semibold tracking-[-0.01em]">YEX</span>}
       </div>
       <div className="space-y-px px-2 pb-3">

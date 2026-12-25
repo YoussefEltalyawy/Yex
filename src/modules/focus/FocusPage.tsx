@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { backend } from "@/lib/backend";
 import { fmtClock, fmtMinutes, startOfDay } from "@/lib/dates";
-import { useList, useSettings } from "@/lib/query";
+import { useList, useSetting, useSettings } from "@/lib/query";
 import { play } from "@/lib/sound";
 import { useApp } from "@/lib/store";
 import { toast } from "@/lib/toast";
@@ -381,6 +381,7 @@ export default function FocusPage(_: PageProps) {
   const t = useTimerView();
   const appDark = useApp((s) => s.dark);
   const { data: settingsData } = useSettings();
+  const [, setStoredGallery] = useSetting<SavedSceneImage[]>("focus.gallery", []);
   const [gallery, setGallery] = useState<SavedSceneImage[]>(loadInitialGallery);
   const [selection, setSelection] = useState<SceneSelection>(() => loadInitialScene(loadInitialGallery()));
   const [clockStyle, setClockStyle] = useState<ClockStyle>(() => (localStorage.getItem(CLOCK_STYLE_KEY) as ClockStyle) || "default");
@@ -399,7 +400,7 @@ export default function FocusPage(_: PageProps) {
   const saveGallery = (next: SavedSceneImage[]) => {
     setGallery(next);
     localStorage.setItem(GALLERY_KEY, JSON.stringify(next));
-    void backend().setSetting("focus.gallery", next);
+    setStoredGallery(next);
   };
 
   const selectScene = (next: SceneSelection) => {

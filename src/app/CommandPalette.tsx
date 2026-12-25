@@ -19,13 +19,14 @@ function useEntitySearch(q: string) {
     queryKey: ["db", "palette", q],
     enabled: q.trim().length > 0,
     placeholderData: (prev) => prev,
+    gcTime: 60_000,
     queryFn: async (): Promise<Command[]> => {
       const b = backend();
       const opts = { search: q, limit: 6 };
       const [subjects, chapters, lessons, tasks, exams, mistakes, pillars, goals, wins, entries] = await Promise.all([
         b.list("subject", opts),
         b.list("chapter", opts),
-        b.list("lesson", opts),
+        b.list("lesson", { ...opts, fields: ["name"] }),
         b.list("task", { ...opts, order_by: "done, -created_at" }),
         b.list("exam", { ...opts, order_by: "-date" }),
         b.list("mistake", opts),

@@ -2,7 +2,9 @@ use crate::schema::{Field, ENTITIES};
 use crate::Result;
 pub use rusqlite::Connection;
 use serde_json::Value;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 pub const APP_IDENTIFIER: &str = "app.yex.desktop";
 
@@ -22,9 +24,25 @@ pub fn open(path: &Path) -> Result<Connection> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
+    // The structure only needs checking once per process; the sync worker reopens the file many times a minute.
+    static CHECKED: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);
+    let is_checked = path.exists()
+        && CHECKED.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|s| s.contains(path));
     let conn = Connection::open(path)?;
     configure(&conn)?;
-    migrate(&conn)?;
+    if !is_checked {
+        migrate(&conn)?;
+        CHECKED.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashSet::new).insert(path.to_path_buf());
+    }
+    Ok(conn)
+}
+
+/// A connection that can only read. In WAL mode it never waits for a writer, and sees everything committed so far.
+/// The file must already have been set up by `open`.
+pub fn open_reader(path: &Path) -> Result<Connection> {
+    let conn = Connection::open(path)?;
+    configure(&conn)?;
+    conn.execute_batch("PRAGMA query_only = ON;")?;
     Ok(conn)
 }
 
@@ -37,6 +55,7 @@ pub fn open_in_memory() -> Result<Connection> {
 
 fn configure(conn: &Connection) -> Result<()> {
     conn.busy_timeout(std::time::Duration::from_secs(5))?;
+    conn.set_prepared_statement_cache_capacity(64);
     conn.execute_batch(
         "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = OFF; PRAGMA temp_store = MEMORY;",
     )?;

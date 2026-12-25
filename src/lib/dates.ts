@@ -23,6 +23,16 @@ export function daysUntil(s: string) {
   return Math.round((parseDate(s).getTime() - startOfDay().getTime()) / 86_400_000);
 }
 
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+/** Like `toLocaleDateString`, which sets up a new formatter on every call: slow enough to feel in lists and animations. */
+export function formatDate(d: Date, options: Intl.DateTimeFormatOptions, locale = "en") {
+  const key = locale + JSON.stringify(options);
+  let f = formats.get(key);
+  if (!f) formats.set(key, (f = new Intl.DateTimeFormat(locale, options)));
+  return f.format(d);
+}
+
 const weekday = new Intl.DateTimeFormat("en", { weekday: "short" });
 const weekdayLong = new Intl.DateTimeFormat("en", { weekday: "long" });
 const monthDay = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });

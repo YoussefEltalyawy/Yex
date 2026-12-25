@@ -44,6 +44,8 @@ pub struct SyncHandle {
     pub run_lock: Arc<Mutex<()>>,
     pub syncing: Arc<AtomicBool>,
     pub ws_connected: Arc<AtomicBool>,
+    /// Counts sync runs, so the watcher can tell their bookkeeping from real changes.
+    pub runs: Arc<AtomicU64>,
     /// ms timestamp of the last local edit wake (debounce bursts like typing).
     pub last_local_wake: Arc<AtomicU64>,
 }
@@ -66,6 +68,7 @@ impl Default for SyncHandle {
             run_lock: Arc::new(Mutex::new(())),
             syncing: Arc::new(AtomicBool::new(false)),
             ws_connected: Arc::new(AtomicBool::new(false)),
+            runs: Arc::new(AtomicU64::new(0)),
             last_local_wake: Arc::new(AtomicU64::new(0)),
         }
     }
@@ -133,6 +136,7 @@ struct SyncingGuard<'a> {
 
 impl Drop for SyncingGuard<'_> {
     fn drop(&mut self) {
+        self.handle.runs.fetch_add(1, Ordering::Relaxed);
         self.handle.syncing.store(false, Ordering::Relaxed);
         emit_status(self.app, self.handle);
     }
@@ -154,6 +158,7 @@ fn http_error(context: &str, err: impl std::fmt::Display) -> String {
 pub fn run_sync_once(app: &tauri::AppHandle, handle: &SyncHandle) -> std::result::Result<SyncStatus, String> {
     let _run_guard = handle.run_lock.lock().unwrap_or_else(|e| e.into_inner());
     handle.syncing.store(true, Ordering::Relaxed);
+    handle.runs.fetch_add(1, Ordering::Relaxed);
     emit_status(app, handle);
     let _guard = SyncingGuard { app, handle };
 
@@ -162,7 +167,7 @@ pub fn run_sync_once(app: &tauri::AppHandle, handle: &SyncHandle) -> std::result
     match result {
         Ok((applied, downloaded)) => {
             if applied > 0 || downloaded > 0 {
-                let _ = app.emit("db-changed", ());
+                crate::emit_changed(app);
             }
             status_of(&conn, handle).map_err(|e| e.to_string())
         }

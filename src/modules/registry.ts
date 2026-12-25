@@ -1,18 +1,18 @@
 import { BrainIcon, CalendarBlankIcon, ChartBarIcon, CompassIcon, FeatherIcon, HouseIcon, ListChecksIcon, MedalIcon, TimerIcon } from "@phosphor-icons/react";
-import { lazy } from "react";
+import { ahead } from "@/lib/ahead";
 import type { Command, ModuleDef, NavItem } from "./types";
 import { navigate, useApp } from "@/lib/store";
 import { timer } from "./focus/timer";
 
 const home: ModuleDef = {
   id: "home",
-  pages: { home: lazy(() => import("./home/HomePage")) },
+  pages: { home: ahead(() => import("./home/HomePage")) },
   nav: [{ label: "Home", icon: HouseIcon, route: "home", tint: "sky", order: 0, shortcut: "Ctrl+1" }],
 };
 
 const focus: ModuleDef = {
   id: "focus",
-  pages: { focus: lazy(() => import("./focus/FocusPage")) },
+  pages: { focus: ahead(() => import("./focus/FocusPage")) },
   nav: [{ label: "Focus", icon: TimerIcon, route: "focus", tint: "rose", order: 1, shortcut: "Ctrl+2" }],
   commands: [
     { id: "focus.toggle", label: "Start / pause focus timer", group: "Focus", icon: TimerIcon, hint: "Ctrl+Shift+Space", run: () => timer.toggle() },
@@ -22,14 +22,14 @@ const focus: ModuleDef = {
 
 const tasks: ModuleDef = {
   id: "tasks",
-  pages: { tasks: lazy(() => import("./tasks/TasksPage")) },
+  pages: { tasks: ahead(() => import("./tasks/TasksPage")) },
   nav: [{ label: "Tasks", icon: ListChecksIcon, route: "tasks", tint: "peach", order: 2, shortcut: "Ctrl+3" }],
   commands: [{ id: "tasks.new", label: "New task", group: "Create", icon: ListChecksIcon, hint: "Ctrl+N", run: () => navigate("tasks", { new: "1" }) }],
 };
 
 const exams: ModuleDef = {
   id: "exams",
-  pages: { exams: lazy(() => import("./exams/ExamsPage")) },
+  pages: { exams: ahead(() => import("./exams/ExamsPage")) },
   nav: [{ label: "Exams", icon: CalendarBlankIcon, route: "exams", tint: "lilac", order: 3, shortcut: "Ctrl+4" }],
   commands: [{ id: "exams.new", label: "New quiz / trial", group: "Create", icon: CalendarBlankIcon, run: () => navigate("exams", { new: "1" }) }],
 };
@@ -37,9 +37,9 @@ const exams: ModuleDef = {
 const study: ModuleDef = {
   id: "study",
   pages: {
-    subject: lazy(() => import("./study/SubjectPage")),
-    lesson: lazy(() => import("./study/LessonPage")),
-    review: lazy(() => import("./study/ReviewPage")),
+    subject: ahead(() => import("./study/SubjectPage")),
+    lesson: ahead(() => import("./study/LessonPage")),
+    review: ahead(() => import("./study/ReviewPage")),
   },
   nav: [{ label: "Review", icon: BrainIcon, route: "review", tint: "mint", order: 4, shortcut: "Ctrl+5" }],
   commands: [
@@ -51,13 +51,13 @@ const study: ModuleDef = {
 
 const analytics: ModuleDef = {
   id: "analytics",
-  pages: { analytics: lazy(() => import("./analytics/AnalyticsPage")) },
+  pages: { analytics: ahead(() => import("./analytics/AnalyticsPage")) },
   nav: [{ label: "Analytics", icon: ChartBarIcon, route: "analytics", tint: "teal", order: 5, shortcut: "Ctrl+6" }],
 };
 
 const vision: ModuleDef = {
   id: "vision",
-  pages: { vision: lazy(() => import("./vision/VisionPage")) },
+  pages: { vision: ahead(() => import("./vision/VisionPage")) },
   nav: [{ label: "Vision", icon: CompassIcon, route: "vision", tint: "butter", order: 6, shortcut: "Ctrl+7" }],
   commands: [
     { id: "vision.goal", label: "New life goal", group: "Create", icon: CompassIcon, keywords: "vision pillar goal target habit", run: () => navigate("vision", { new: "goal" }) },
@@ -67,7 +67,7 @@ const vision: ModuleDef = {
 
 const journal: ModuleDef = {
   id: "journal",
-  pages: { journal: lazy(() => import("./journal/JournalPage")) },
+  pages: { journal: ahead(() => import("./journal/JournalPage")) },
   nav: [{ label: "Journal", icon: FeatherIcon, route: "journal", tint: "rose", order: 7, shortcut: "Ctrl+8" }],
   commands: [
     { id: "journal.today", label: "Open today's journal", group: "Create", icon: FeatherIcon, hint: "Ctrl+J", keywords: "diary daily note reflection journey", run: () => navigate("journal") },
@@ -77,7 +77,7 @@ const journal: ModuleDef = {
 
 const settings: ModuleDef = {
   id: "settings",
-  pages: { settings: lazy(() => import("./settings/SettingsPage")) },
+  pages: { settings: ahead(() => import("./settings/SettingsPage")) },
   commands: [
     { id: "settings.open", label: "Open settings", group: "App", run: () => navigate("settings") },
     { id: "settings.agents", label: "Connect an AI agent (MCP)", group: "App", keywords: "mcp claude cursor api", run: () => navigate("settings", { section: "agents" }) },

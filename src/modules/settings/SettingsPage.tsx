@@ -15,7 +15,7 @@ import type { PageProps } from "@/modules/types";
 import { Button, Card, Icon, type IconType, Input, Kbd } from "@/ui/core";
 import { Collapse } from "@/ui/Motion";
 import { DatePicker, Segmented, Switch } from "@/ui/overlay";
-import { parseDate } from "@/lib/dates";
+import { formatDate, parseDate } from "@/lib/dates";
 import { DEFAULT_EXAM_DATE, DEFAULT_START_DATE } from "@/modules/home/Countdown";
 
 function Section({ id, icon, title, desc, children }: { id: string; icon: IconType; title: string; desc?: string; children: React.ReactNode }) {
@@ -115,7 +115,7 @@ const SHORTCUTS: [string, string][] = [
   ["Ctrl Enter", "Save a mistake"],
 ];
 
-const fmtDate = (s: string) => parseDate(s).toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
+const fmtDate = (s: string) => formatDate(parseDate(s), { month: "long", day: "numeric", year: "numeric" });
 
 function ThanaweyaSection() {
   const [examDate, setExamDate] = useSetting("thanaweya.exam_date", DEFAULT_EXAM_DATE);
@@ -373,7 +373,7 @@ export default function SettingsPage({ params }: PageProps) {
           </Section>
 
           <div className="flex items-center gap-3 pt-2 text-xs text-fg-4">
-            <img src="/yex.png" alt="" className="size-6 rounded-[6px]" />
+            <img src="/yex-icon.png" alt="" className="size-6 rounded-[6px]" />
             YEX {info?.version} · made for focused study
           </div>
         </div>

@@ -3,6 +3,7 @@
  * Pixel-art scenes render to a low-res buffer scaled with `image-rendering: pixelated`;
  * ASCII scenes render crisp character grids. Pauses automatically when hidden.
  */
+import { drawLoop } from "@/lib/draw-loop";
 import { useEffect, useRef } from "react";
 import { clamp, DENSITY, lerp, mix, ridge, rng, type SceneImpl } from "./scene-kit";
 import { cabin, clouds, deepsea, galaxy, liftoff, lighthouse, saturn, train, waterfall, wheat } from "./scenes-extra";
@@ -873,8 +874,6 @@ export function SceneCanvas({ scene, imageUrl, preview }: { scene: BuiltinSceneK
     if (!make || !cv) return;
     const impl = make();
     const ctx = cv.getContext("2d")!;
-    let raf = 0;
-    let last = 0;
     const targetFps = preview ? 8 : (impl.fps ?? 24);
     const size = () => {
       const r = cv.getBoundingClientRect();
@@ -896,15 +895,9 @@ export function SceneCanvas({ scene, imageUrl, preview }: { scene: BuiltinSceneK
     size();
     const ro = new ResizeObserver(size);
     ro.observe(cv);
-    const frame = (t: number) => {
-      raf = requestAnimationFrame(frame);
-      if (document.hidden || t - last < 1000 / targetFps) return;
-      last = t;
-      impl.draw(ctx, cv.width, cv.height, t);
-    };
-    raf = requestAnimationFrame(frame);
+    const stop = drawLoop(targetFps, (t) => impl.draw(ctx, cv.width, cv.height, t));
     return () => {
-      cancelAnimationFrame(raf);
+      stop();
       ro.disconnect();
     };
   }, [scene, preview]);

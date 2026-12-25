@@ -1,7 +1,7 @@
 import { BookIcon, CalendarBlankIcon, ClockIcon, FlagIcon, NoteIcon, TimerIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { fmtMinutes, relativeDay, timeAgo } from "@/lib/dates";
-import { useList, useRemove, useRow, useUpdate } from "@/lib/query";
+import { useLessonOutline, useList, useRemove, useRow, useUpdate } from "@/lib/query";
 import { navigate } from "@/lib/store";
 import type { Id, Priority } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -45,7 +45,8 @@ export function TaskDetail({ id, onClose }: { id: Id; onClose: () => void }) {
   const update = useUpdate("task");
   const remove = useRemove("task", "Task");
   const { data: subjects = [] } = useList("subject");
-  const { data: lessons = [] } = useList("lesson", { filter: task?.subject_id ? { subject_id: task.subject_id } : {} }, !!task);
+  const { data: allLessons = [] } = useLessonOutline(!!task);
+  const lessons = task?.subject_id ? allLessons.filter((l) => l.subject_id === task.subject_id) : allLessons;
   const { data: sessions = [] } = useList("focus_session", { filter: { task_id: id } });
   const [title, setTitle] = useState("");
   useEffect(() => setTitle(task?.title ?? ""), [task?.id, task?.title]);

@@ -149,7 +149,12 @@ export function createMockBackend(): Backend {
       return 0;
     });
     const off = q.offset ?? 0;
-    return rows.slice(off, q.limit && q.limit > 0 ? off + q.limit : undefined).map((r) => ({ ...r }));
+    const page = rows.slice(off, q.limit && q.limit > 0 ? off + q.limit : undefined);
+    if (!q.fields) return page.map((r) => ({ ...r }));
+    const unknown = q.fields.find((k) => !META.includes(k) && !e.fields.some((f) => f.name === k));
+    if (unknown) throw new Error(`unknown field '${unknown}' on ${entity}`);
+    const keep = [...META, ...q.fields];
+    return page.map((r) => Object.fromEntries(keep.map((k) => [k, r[k] ?? null])) as Rec);
   }
 
   function validate(e: EntityDef, data: Record<string, unknown>) {

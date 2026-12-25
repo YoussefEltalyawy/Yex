@@ -235,6 +235,8 @@ export interface ListQuery {
   offset?: number;
   include_deleted?: boolean;
   search?: string;
+  /** Only these fields (plus id and timestamps). Read such lists through a hook in query.ts whose type says so. */
+  fields?: string[];
 }
 
 export interface Overview {

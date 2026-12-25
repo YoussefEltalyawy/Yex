@@ -14,11 +14,11 @@ import {
 } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
-import { addDays, toDateStr, today } from "@/lib/dates";
-import { useList, useSetting } from "@/lib/query";
+import { addDays, formatDate, toDateStr, today } from "@/lib/dates";
+import { type LessonOutline, type Scheduled, useLessonOutline, useList, useReviewSchedule, useSetting } from "@/lib/query";
 import { navigate } from "@/lib/store";
 import { toast } from "@/lib/toast";
-import type { Chapter, Flashcard, Lesson, Mistake, Subject } from "@/lib/types";
+import type { Chapter, Subject } from "@/lib/types";
 import { cn, plural } from "@/lib/utils";
 import { Button, Card, Empty, Icon, IconButton, Input } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
@@ -112,10 +112,10 @@ function Forecast({ days }: { days: number[] }) {
       {days.map((n, i) => {
         const d = addDays(new Date(), i);
         return (
-          <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5" title={`${n} due ${i === 0 ? "today" : d.toLocaleDateString("en", { weekday: "long" })}`}>
+          <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5" title={`${n} due ${i === 0 ? "today" : formatDate(d, { weekday: "long" })}`}>
             <span className={cn("text-2xs leading-none tabular", i === 0 ? "font-semibold text-fg" : "text-fg-4")}>{n || ""}</span>
             <div className={cn("w-full max-w-[30px] rounded-md", i === 0 ? "bg-accent" : n ? "bg-fg/15" : "bg-fg/[0.06]")} style={{ height: Math.max(n ? 8 : 3, (n / max) * 48) }} />
-            <span className={cn("text-2xs leading-none", i === 0 ? "font-semibold text-fg-2" : "text-fg-4")}>{i === 0 ? "Today" : d.toLocaleDateString("en", { weekday: "short" })}</span>
+            <span className={cn("text-2xs leading-none", i === 0 ? "font-semibold text-fg-2" : "text-fg-4")}>{i === 0 ? "Today" : formatDate(d, { weekday: "short" })}</span>
           </div>
         );
       })}
@@ -128,12 +128,11 @@ function Forecast({ days }: { days: number[] }) {
 /** Pick-what-to-study hub: today's numbers, saved presets, and a selectable subject → chapter → lesson tree. */
 export function ReviewHome() {
   const td = today();
-  const openFilter = { filter: { status: { ne: "mastered" } } };
-  const { data: cards = [], isLoading: lc } = useList("flashcard", openFilter);
-  const { data: mistakes = [], isLoading: lm } = useList("mistake", openFilter);
+  const { data: cards = [], isLoading: lc } = useReviewSchedule("flashcard");
+  const { data: mistakes = [], isLoading: lm } = useReviewSchedule("mistake");
   const { data: subjects = [] } = useList("subject");
   const { data: chapters = [] } = useList("chapter");
-  const { data: lessons = [] } = useList("lesson");
+  const { data: lessons = [] } = useLessonOutline();
   const [presets, setPresets] = useSetting<ReviewPreset[]>("review.presets", []);
 
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -155,7 +154,7 @@ export function ReviewHome() {
     const days = forecast.map((_, i) => toDateStr(addDays(new Date(), i)));
     let reviewedToday = 0;
     const get = (m: Map<string, Tally>, k: string) => m.get(k) ?? m.set(k, empty()).get(k)!;
-    const add = (item: Flashcard | Mistake, kind: "cards" | "mistakes") => {
+    const add = (item: Scheduled, kind: "cards" | "mistakes") => {
       const isNow = isDue(item.next_review_at, td);
       const targets = [total, item.subject_id ? get(bySubject, item.subject_id) : general];
       if (item.chapter_id) targets.push(get(byChapter, item.chapter_id));
@@ -180,7 +179,7 @@ export function ReviewHome() {
 
   const subjectRows = subjects.filter((s: Subject) => bySubject.has(s.id));
   const chaptersOf = (sid: string) => chapters.filter((c: Chapter) => c.subject_id === sid && byChapter.has(c.id)).sort((a, b) => a.position - b.position);
-  const lessonsOf = (cid: string) => lessons.filter((l: Lesson) => l.chapter_id === cid && byLesson.has(l.id)).sort((a, b) => a.position - b.position);
+  const lessonsOf = (cid: string) => lessons.filter((l: LessonOutline) => l.chapter_id === cid && byLesson.has(l.id)).sort((a, b) => a.position - b.position);
   const subjectOf = (id: string | null | undefined) => subjects.find((s) => s.id === id);
   const loading = lc || lm;
   const dueTotal = due(total);

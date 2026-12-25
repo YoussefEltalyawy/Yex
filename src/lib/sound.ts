@@ -10,8 +10,9 @@ let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
 let roomBuf: AudioBuffer | null = null;
+/** Fixed, so sounds can be made before the speakers are opened. */
+const SAMPLE_RATE = 48_000;
 const buffers = new Map<SoundName, AudioBuffer>();
-const rendering = new Map<SoundName, Promise<AudioBuffer>>();
 
 const prefs = () => {
   try {
@@ -30,19 +31,33 @@ export const soundPrefs = {
   },
 };
 
-function audio() {
+/** Opening the output takes a moment, so it is opened ahead; it stays silent until the first sound. */
+function speakers() {
   if (!ctx) {
     ctx = new AudioContext({ latencyHint: "interactive" });
     master = ctx.createGain();
     master.gain.value = prefs().vol;
     master.connect(ctx.destination);
-    const sr = ctx.sampleRate;
-    noiseBuf = ctx.createBuffer(1, sr, sr);
+  }
+  return ctx;
+}
+
+function audio() {
+  const ctx = speakers();
+  if (ctx.state === "suspended") void ctx.resume();
+  return ctx;
+}
+
+/** The noise and the echo every sound is made from. */
+function materials() {
+  if (!noiseBuf) {
+    const sr = SAMPLE_RATE;
+    noiseBuf = new AudioBuffer({ numberOfChannels: 1, length: sr, sampleRate: sr });
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // Small, dark stereo room: decaying noise smoothed by a one-pole low-pass.
     const len = Math.floor(sr * 1.1);
-    roomBuf = ctx.createBuffer(2, len, sr);
+    roomBuf = new AudioBuffer({ numberOfChannels: 2, length: len, sampleRate: sr });
     for (let ch = 0; ch < 2; ch++) {
       const out = roomBuf.getChannelData(ch);
       let lp = 0;
@@ -52,10 +67,13 @@ function audio() {
         out[i] = lp * Math.exp(-t * 6.5) * (t < 0.008 ? t / 0.008 : 1);
       }
     }
-    for (const name of Object.keys(recipes) as SoundName[]) void render(name);
   }
-  if (ctx.state === "suspended") void ctx.resume();
-  return ctx;
+}
+
+/** The work behind the first sound, in small steps for quiet moments. Done inside a click, it was felt as a hitch. */
+export function prepareSounds(): (() => unknown)[] {
+  if (!prefs().on) return [];
+  return [materials, render, speakers];
 }
 
 type V = { c: BaseAudioContext; out: AudioNode };
@@ -149,49 +167,61 @@ const recipes: Record<SoundName, Recipe> = {
   flip: { len: 0.12, level: 0.14, wet: 0.03, run: (v, t) => { noise(v, t, 0.02, 0.8, 3800, 0.7, "highpass"); noise(v, t + 0.016, 0.018, 0.5, 1600, 1.2); } },
 };
 
-async function render(name: SoundName): Promise<AudioBuffer> {
-  const cached = buffers.get(name);
-  if (cached) return cached;
-  const pending = rendering.get(name);
-  if (pending) return pending;
-  const r = recipes[name];
-  const sr = ctx!.sampleRate;
-  const job = (async () => {
-    const off = new OfflineAudioContext(2, Math.ceil(sr * (r.len + (r.wet ? 0.6 : 0))), sr);
-    const bus = off.createGain();
-    const shelf = off.createBiquadFilter();
-    shelf.type = "highshelf";
-    shelf.frequency.value = 5200;
-    shelf.gain.value = -5;
-    const hp = off.createBiquadFilter();
-    hp.type = "highpass";
-    hp.frequency.value = 70;
-    bus.connect(hp).connect(shelf).connect(off.destination);
-    if (r.wet) {
-      const conv = off.createConvolver();
-      conv.buffer = roomBuf;
+/** Room for a sound's echo to end, and silence before the next one so none leaks into another. */
+const TAIL = 0.6;
+const APART = 1.2;
+/** The engine works in steps of 128 samples; a sound that starts between two of them comes out slightly different. */
+const STEP = 128 / SAMPLE_RATE;
+let made: Promise<void> | null = null;
+
+/** Makes every sound in one pass through one room, then cuts them apart. A room for each held about 10 MB. */
+function render() {
+  return (made ??= (async () => {
+    materials();
+    const sr = SAMPLE_RATE;
+    const names = Object.keys(recipes) as SoundName[];
+    const at = new Map<SoundName, number>();
+    let end = 0;
+    for (const name of names) {
+      at.set(name, end);
+      end += Math.ceil((recipes[name].len + TAIL + APART) / STEP) * STEP;
+    }
+    const off = new OfflineAudioContext(2, Math.ceil(sr * end), sr);
+    const conv = off.createConvolver();
+    conv.buffer = roomBuf;
+    conv.connect(off.destination);
+    for (const name of names) {
+      const r = recipes[name];
+      const bus = off.createGain();
+      const shelf = off.createBiquadFilter();
+      shelf.type = "highshelf";
+      shelf.frequency.value = 5200;
+      shelf.gain.value = -5;
+      const hp = off.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 70;
+      bus.connect(hp).connect(shelf).connect(off.destination);
       const wet = off.createGain();
       wet.gain.value = r.wet;
-      shelf.connect(conv).connect(wet).connect(off.destination);
+      shelf.connect(wet).connect(conv);
+      r.run({ c: off, out: bus }, at.get(name)! + 0.003);
     }
-    r.run({ c: off, out: bus }, 0.003);
-    const buf = await off.startRendering();
-    let peak = 0;
-    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
-      const d = buf.getChannelData(ch);
-      for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
+    const all = await off.startRendering();
+    for (const name of names) {
+      const r = recipes[name];
+      const buf = new AudioBuffer({ numberOfChannels: 2, length: Math.ceil(sr * (r.len + TAIL)), sampleRate: sr });
+      const from = Math.round(at.get(name)! * sr);
+      const parts = [0, 1].map((ch) => all.getChannelData(ch).subarray(from, from + buf.length));
+      let peak = 0;
+      for (const d of parts) for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
+      const k = peak > 0 ? r.level / peak : 1;
+      parts.forEach((d, ch) => {
+        const to = buf.getChannelData(ch);
+        for (let i = 0; i < d.length; i++) to[i] = d[i] * k;
+      });
+      buffers.set(name, buf);
     }
-    const k = peak > 0 ? r.level / peak : 1;
-    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
-      const d = buf.getChannelData(ch);
-      for (let i = 0; i < d.length; i++) d[i] *= k;
-    }
-    buffers.set(name, buf);
-    rendering.delete(name);
-    return buf;
-  })();
-  rendering.set(name, job);
-  return job;
+  })());
 }
 
 let last: Partial<Record<SoundName, number>> = {};
@@ -214,8 +244,11 @@ export function play(name: SoundName) {
     if ((last[name] ?? 0) > now - 0.04) return; // de-bounce bursts
     last = { ...last, [name]: now };
     const buf = buffers.get(name);
-    if (buf) start(c, name, buf);
-    else void render(name).then((b) => start(c, name, b)).catch(() => {});
+    if (buf) return start(c, name, buf);
+    // Only in the first moments after opening. A sound that comes late is worse than none.
+    void render()
+      .then(() => c.currentTime - now < 0.15 && start(c, name, buffers.get(name)!))
+      .catch(() => {});
   } catch {
     /* audio is best-effort */
   }

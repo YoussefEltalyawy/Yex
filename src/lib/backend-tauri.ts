@@ -3,10 +3,11 @@ import { listen } from "@tauri-apps/api/event";
 import type { Backend } from "./backend";
 import type { AppInfo } from "./types";
 
-export async function createTauriBackend(): Promise<Backend> {
-  const { data_dir: dataDir } = await invoke<AppInfo>("app_info");
+export function createTauriBackend(): Backend {
+  let dataDir = "";
   return {
     kind: "tauri",
+    ready: invoke<AppInfo>("app_info").then((i) => (dataDir = i.data_dir)),
     list: (entity, query) => invoke("db_list", { entity, query: query ?? null }),
     get: (entity, id) => invoke("db_get", { entity, id }),
     create: (entity, data) => invoke("db_create", { entity, data }),

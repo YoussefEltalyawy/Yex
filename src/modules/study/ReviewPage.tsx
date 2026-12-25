@@ -2,7 +2,7 @@ import { BrainIcon, CaretRightIcon, CheckCircleIcon, EyeIcon, EyeSlashIcon, Fire
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { today } from "@/lib/dates";
-import { useList, useReview, useReviewFlashcard, useRow } from "@/lib/query";
+import { useLessonOutline, useList, useReview, useReviewFlashcard, useRow } from "@/lib/query";
 import { play } from "@/lib/sound";
 import { navigate } from "@/lib/store";
 import type { Flashcard, Mistake, ReviewGrade } from "@/lib/types";
@@ -87,7 +87,7 @@ function ReviewSession({ params }: PageProps) {
   const { data: fetchedMistakes, isLoading: loadingM } = useList("mistake", { filter: mistakeFilter, order_by: "next_review_at, created_at" }, wantMistakes);
   const { data: fetchedCards, isLoading: loadingC } = useList("flashcard", { filter: cardFilter, order_by: "next_review_at, created_at" }, wantCards);
   const { data: subjects = [] } = useList("subject");
-  const { data: lessons = [] } = useList("lesson");
+  const { data: lessons = [] } = useLessonOutline();
   const { data: scopeLesson } = useRow("lesson", params.lesson);
   const { data: scopeSubject } = useRow("subject", params.subject);
   const reviewMistake = useReview();
