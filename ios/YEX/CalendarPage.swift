@@ -229,8 +229,11 @@ private struct DayTimeline: View {
     private let shortest: CGFloat = 26
     var body: some View {
         let twelve = model.twelveHour
+        // A day opens an hour before its first thing, so an evening session isn't hidden below an empty morning.
         let starts = items.compactMap(\.start) + bands.map(\.start)
-        let first = min(8, (starts.min() ?? 8 * 60) / 60)
+        let opening = starts.min().map { max(0, $0 / 60 - 1) } ?? 8
+        let current = day == Dates.day() ? Dates.calendar.component(.hour, from: Date()) : 24
+        let first = min(opening, current, 16)
         let itemsEnd = items.map { ($0.start ?? 0) + $0.minutes }.max() ?? 0
         let bandsEnd = bands.map { $0.start + $0.minutes }.max() ?? 0
         let last = min(24, max(22, (max(itemsEnd, bandsEnd) + 59) / 60))

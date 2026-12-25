@@ -43,7 +43,7 @@ struct EventSheet: View {
                 if timed {
                     TimeField(title: "Starts", minutes: $time)
                     LengthPicker(minutes: $length)
-                    LabeledContent("Time", value: DayTime.span(time, length, twelve: model.twelveHour)).monospacedDigit()
+                    LabeledContent("Ends", value: DayTime.text((time + length) % (24 * 60), twelve: model.twelveHour)).monospacedDigit()
                 }
             }
             Section {

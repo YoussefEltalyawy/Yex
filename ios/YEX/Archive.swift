@@ -287,7 +287,7 @@ private struct ArchiveRow: View {
         HStack(spacing: 12) {
             Tile(icon: item.icon.isEmpty ? kind.icon : subjectIcon(item.icon), color: item.color.isEmpty ? kind.tint : item.color, size: 34)
             VStack(alignment: .leading, spacing: 2) {
-                InlineRow(value: archiveTitle(item)).font(.subheadline.weight(.medium)).lineLimit(1)
+                InlineRow(value: archiveTitle(item)).font(.subheadline.weight(.medium)).lineLimit(2)
                 Text(meta).font(.caption).foregroundStyle(theme.muted).lineLimit(2)
                 Text(item.daysLeft == 0 ? "Goes today" : "\(item.daysLeft) day\(item.daysLeft == 1 ? "" : "s") left")
                     .font(.caption2.weight(.medium)).monospacedDigit().foregroundStyle(item.daysLeft <= 3 ? theme.tint("rose") : theme.muted)
