@@ -232,11 +232,11 @@ private struct DayTimeline: View {
         // A day opens an hour before its first thing, so an evening session isn't hidden below an empty morning.
         let starts = items.compactMap(\.start) + bands.map(\.start)
         let opening = starts.min().map { max(0, $0 / 60 - 1) } ?? 8
-        let current = day == Dates.day() ? Dates.calendar.component(.hour, from: Date()) : 24
+        let current = day == Dates.day() ? Dates.calendar.component(.hour, from: Date()) : 16
         let first = min(opening, current, 16)
         let itemsEnd = items.map { ($0.start ?? 0) + $0.minutes }.max() ?? 0
         let bandsEnd = bands.map { $0.start + $0.minutes }.max() ?? 0
-        let last = min(24, max(22, (max(itemsEnd, bandsEnd) + 59) / 60))
+        let last = min(24, max(22, (max(itemsEnd, bandsEnd) + 59) / 60, current + 1))
         let places = EventSeries.layout(items.map { EventSeries.Span(id: $0.id, start: $0.start ?? 0, minutes: $0.minutes) }, shortest: Int(shortest / hour * 60) + 2)
         let height = CGFloat(last - first) * hour
         HStack(alignment: .top, spacing: 8) {
@@ -361,6 +361,7 @@ struct TodaySessions: View {
                         }
                         if live && !over { Badge(title: "Now", color: "rose") }
                     }
+                    .textDirection(o.title)
                     .opacity(over ? 0.5 : 1)
                     .contentShape(Rectangle()).onTapGesture { open = o }
                 }
