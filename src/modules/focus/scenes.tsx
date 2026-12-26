@@ -440,7 +440,8 @@ function waves(): SceneImpl {
 function aurora(): SceneImpl {
   const RAY_CHARS = " ·:;|!I";
   return {
-    fps: 18,
+    // Thousands of characters a frame, and slow to change.
+    fps: 10,
     draw(c, w, h, t) {
       c.fillStyle = "#040812";
       c.fillRect(0, 0, w, h);
@@ -940,6 +941,8 @@ export function SceneCanvas({ scene, imageUrl, preview }: { scene: BuiltinSceneK
     const ctx = cv.getContext("2d")!;
     const targetFps = preview ? 8 : (impl.fps ?? 24);
     let ready = "";
+    /** The scene's own time, which stands still while it rests. */
+    let clock = performance.now();
     const size = () => {
       const r = cv.getBoundingClientRect();
       // The observer reports once straight away: starting over then would only repeat the work.
@@ -958,7 +961,7 @@ export function SceneCanvas({ scene, imageUrl, preview }: { scene: BuiltinSceneK
       }
       ctx.imageSmoothingEnabled = false;
       impl.setup?.(cv.width, cv.height);
-      impl.draw(ctx, cv.width, cv.height, performance.now());
+      impl.draw(ctx, cv.width, cv.height, clock);
     };
     size();
     const ro = new ResizeObserver(size);
@@ -966,7 +969,7 @@ export function SceneCanvas({ scene, imageUrl, preview }: { scene: BuiltinSceneK
     let stop: (() => void) | null = null;
     // The picker holds dozens of previews: only those scrolled into view move.
     const seen = new IntersectionObserver((entries) => {
-      if (entries[entries.length - 1].isIntersecting) stop ??= drawLoop(targetFps, (t) => impl.draw(ctx, cv.width, cv.height, t));
+      if (entries[entries.length - 1].isIntersecting) stop ??= drawLoop(targetFps, (t) => impl.draw(ctx, cv.width, cv.height, (clock = t)), clock);
       else stop = (stop?.(), null);
     });
     seen.observe(cv);

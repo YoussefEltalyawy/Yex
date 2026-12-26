@@ -110,7 +110,7 @@ export function MotionList({ children, clip }: { children: ReactNode; clip?: boo
 /** Rolling digits: each changed character slides in from above (odometer feel). */
 export function Odometer({ value, className }: { value: string; className?: string }) {
   return (
-    <span className={cn("inline-flex tabular", className)} aria-label={value}>
+    <span data-calm className={cn("inline-flex tabular", className)} aria-label={value}>
       {value.split("").map((ch, i) => (
         <span key={i} className="relative inline-block [overflow-clip-margin:0.1em] [overflow:clip]">
           <span key={ch} className="inline-block" style={{ animation: "digit-in 360ms var(--ease-spring)" }}>

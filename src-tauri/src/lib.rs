@@ -268,6 +268,22 @@ fn app_info(app: tauri::AppHandle) -> Value {
     })
 }
 
+/// Whether YEX is the window in use. The page's own focus events can miss a switch, Windows doesn't.
+#[tauri::command(async)]
+fn window_in_front(window: tauri::WebviewWindow) -> bool {
+    #[cfg(windows)]
+    {
+        #[link(name = "user32")]
+        extern "system" {
+            fn GetForegroundWindow() -> isize;
+        }
+        // SAFETY: takes nothing and only returns a handle, which is compared and never used.
+        window.hwnd().is_ok_and(|h| h.0 as isize == unsafe { GetForegroundWindow() })
+    }
+    #[cfg(not(windows))]
+    window.is_focused().unwrap_or(true)
+}
+
 /// When the window last reloaded its data, and whether something may have changed since.
 pub struct Freshness(Mutex<(Instant, String, bool)>);
 
@@ -382,6 +398,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            window_in_front,
             db_schema,
             db_list,
             db_get,

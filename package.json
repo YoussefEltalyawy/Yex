@@ -1,7 +1,7 @@
 {
   "name": "yex",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "YEX — a local-first study and life dashboard",
   "license": "MIT",
   "author": "Youssef Eltalyawy",

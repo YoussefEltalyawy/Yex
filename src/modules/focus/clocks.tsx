@@ -363,15 +363,16 @@ function BarClock({ seconds, progress, mode, dark, paused }: { seconds: number; 
 
 /* ---------------- Unified Clock Renderer ---------------- */
 
-export function FocusClock({
-  style,
-  seconds,
-  progress,
-  mode,
-  dark,
-  running,
-  paused,
-}: {
+export function FocusClock(props: ClockProps) {
+  // Ticks for hours: calm-motion.ts sets its pace.
+  return (
+    <div data-calm>
+      <Clock {...props} />
+    </div>
+  );
+}
+
+interface ClockProps {
   style: ClockStyle;
   seconds: number;
   progress: number;
@@ -379,10 +380,22 @@ export function FocusClock({
   dark: boolean;
   running: boolean;
   paused: boolean;
-}) {
+}
+
+function Clock({
+  style,
+  seconds,
+  progress,
+  mode,
+  dark,
+  running,
+  paused,
+}: ClockProps) {
+  // About a pixel at a time: gliding along between pixels can't be seen, but never lets the screen rest.
+  const stepped = Math.round(progress * 500) / 500;
   const visualProgress = mode === "stopwatch" ? (seconds % 60) / 60 : progress;
   // Gauge and bar tick with the digits, so they turn over with the minute instead of half a second later.
-  const ticked = mode === "stopwatch" ? (shown(seconds) % 60) / 60 : progress;
+  const ticked = mode === "stopwatch" ? (shown(seconds) % 60) / 60 : stepped;
 
   if (style === "flip") return <FlipClock seconds={seconds} dark={dark} paused={paused} />;
   if (style === "matrix") return <DotMatrixClock seconds={seconds} dark={dark} paused={paused} running={running} />;
@@ -399,13 +412,13 @@ export function FocusClock({
           paused && "opacity-50",
           dark ? "text-white drop-shadow-[0_2px_24px_rgb(0_0_0/0.35)]" : "text-fg",
         )}
-        style={running ? { animation: "float-slow 6s ease-in-out infinite" } : undefined}
+        style={running ? { animation: "float-slow 6s ease-in-out infinite", willChange: "transform" } : undefined}
       >
         <Odometer value={fmtClock(seconds)} />
       </div>
       {mode !== "stopwatch" && (
         <div className={cn("mt-6 h-[3px] w-[380px] max-w-[82vw] overflow-hidden rounded-full", dark ? "bg-white/15" : "bg-press")}>
-          <div className={cn("h-full rounded-full transition-[width] duration-500 ease-linear", dark ? "bg-white" : "bg-fg")} style={{ width: `${progress * 100}%` }} />
+          <div className={cn("h-full rounded-full transition-[width] duration-500 ease-linear", dark ? "bg-white" : "bg-fg")} style={{ width: `${stepped * 100}%` }} />
         </div>
       )}
     </div>

@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### iOS companion 1.8.0 (build 24)
 - Added: a reminder before each session or event with a set time, 30 minutes ahead unless you pick another time in Notifications. Cancelled ones stay quiet, and moved ones remind at their new time.
 
+## [0.7.1] - 2026-12-26
+
+### Desktop
+- Fixed: a running focus timer kept the processor busy, most of all on fast screens. The clock no longer redraws on every frame of the screen.
+- Changed: focus backgrounds and small repeating motion rest while another window is in use, and go on where they were when you come back or point at YEX. The time counts as before.
+- Changed: the Aurora and Andromeda backgrounds take about half the work.
+
 ## [0.7.0] - 2026-12-25
 
 ### Desktop
@@ -243,7 +250,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SwiftUI iPhone companion app with widgets, notifications, stats, RTL support, and sync.
 - Light and dark themes, interface zoom, color palettes, Mica/Acrylic/solid window materials, and Arabic-aware Markdown rendering.
 
-[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/YoussefEltalyawy/Yex/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.4.3...v0.5.0

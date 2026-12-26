@@ -80,7 +80,7 @@ After every change/version, run `npm run app:build` — it builds the installer 
 - The window's own writes don't fire `db-changed`. Write through the hooks in `src/lib/query.ts`; a direct `backend()` write must refresh the cache itself.
 - Pages and heavy dialogs load through `ahead()` (`src/lib/ahead.ts`), never a static import from the shell: the note editor and the math engine must stay out of the first screen's code.
 - Focus backgrounds: `scenes.tsx` (list, switching), `scenes-extra.ts`, and `scenes-gradients.ts`, where a new pixel gradient is one `tiles({ paint })` entry. Level 0 is the calm ground words sit on, so it must contrast with the scene's `dark` text.
-- Anything drawn in a loop needs a frame limit and must stop while it can't be seen.
+- Anything drawn in a loop needs a frame limit and must stop while it can't be seen. CSS animations run at the screen's full rate (180 Hz here), so `src/lib/calm-motion.ts` paces the ones that repeat forever, and everything inside `[data-calm]` (put it on whatever ticks). A value that creeps, such as a timer's bar, moves in visible steps instead of a transition that never ends.
 - Measure the real app with a made-up database, never the user's, and set `WEBVIEW2_USER_DATA_FOLDER` outside AppData when an agent launches it: the agent app's private AppData adds about 4 seconds to every start.
 
 ## Versioning & releases

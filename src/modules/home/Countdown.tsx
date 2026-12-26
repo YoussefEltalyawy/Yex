@@ -58,12 +58,14 @@ function Stars({ className }: { className?: string }) {
       }));
     };
     seed();
+    let clock = performance.now();
     const ro = new ResizeObserver(() => {
       seed();
-      draw(performance.now());
+      draw(clock);
     });
     ro.observe(canvas);
     const draw = (t: number) => {
+      clock = t;
       ctx.clearRect(0, 0, w, h);
       for (const s of stars) {
         const a = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(s.phase + (t / 1000) * s.speed));
@@ -77,7 +79,7 @@ function Stars({ className }: { className?: string }) {
     };
     const vis = () => {
       stop();
-      if (!document.hidden && inView) stop = drawLoop(STAR_FPS, draw);
+      if (!document.hidden && inView) stop = drawLoop(STAR_FPS, draw, clock);
     };
     document.addEventListener("visibilitychange", vis);
     const io = new IntersectionObserver(([e]) => {

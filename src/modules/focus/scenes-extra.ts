@@ -8,7 +8,7 @@ const glyph = (v: number) => DENSITY[Math.min(DENSITY.length - 1, Math.floor(cla
 /** Spiral galaxy turning slowly around a warm core. */
 export function galaxy(): SceneImpl {
   return {
-    fps: 16,
+    fps: 10,
     draw(c, w, h, t) {
       const { cols, rows, cw, ch } = asciiGrid(c, w, h, 9, 15, "#05060d");
       const scale = Math.max(w, h * 1.3) * 0.5;
