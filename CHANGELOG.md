@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### iOS companion 1.8.0 (build 24)
+- Added: a reminder before each session or event with a set time, 30 minutes ahead unless you pick another time in Notifications. Cancelled ones stay quiet, and moved ones remind at their new time.
+
 ## [0.7.0] - 2026-12-25
 
 ### Desktop

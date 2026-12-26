@@ -50,11 +50,12 @@ struct MorePage: View {
         }
     }
     @AppStorage("notify.exams") private var notifyExams = true
+    @AppStorage("notify.sessions") private var notifySessions = true
     @AppStorage("notify.reviews") private var notifyReviews = true
     @AppStorage("notify.tasks") private var notifyTasks = true
     private var notificationsSummary: String {
-        let n = [notifyExams, notifyReviews, notifyTasks].filter { $0 }.count
-        return n == 0 ? "Off" : n == 3 ? "On" : "\(n) of 3"
+        let n = [notifyExams, notifySessions, notifyReviews, notifyTasks].filter { $0 }.count
+        return n == 0 ? "Off" : n == 4 ? "On" : "\(n) of 4"
     }
     private var statusColor: Color? {
         guard model.paired else { return nil }

@@ -57,7 +57,7 @@ final class AppModel {
     @ObservationIgnored private var reminders: Task<Void, Never>?
     /// Local edits push after 1.5 s of quiet (at most 8 s after the first); remote wakes and user actions sync immediately.
     @ObservationIgnored private lazy var localEdits = Debouncer(quiet: .milliseconds(1500), maxWait: .seconds(8)) { [weak self] in self?.requestSync() }
-    /// Debounced rebuild of local notifications after exam, task or mistake changes.
+    /// Debounced rebuild of local notifications after exam, session, task or review changes.
     func scheduleReminders() {
         reminders?.cancel()
         reminders = Task { [weak self] in
@@ -107,7 +107,7 @@ final class AppModel {
                 if next != table.rows {
                     table.rows = next
                     revision &+= 1
-                    if ["exam", "task", "mistake", "flashcard"].contains(name) { scheduleReminders() }
+                    if ["exam", "event", "task", "mistake", "flashcard"].contains(name) { scheduleReminders() }
                     if ["exam", "task", "mistake", "flashcard", "subject", "focus_session"].contains(name) { widgetData = true }
                 }
             }

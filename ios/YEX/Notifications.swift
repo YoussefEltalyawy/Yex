@@ -1,9 +1,11 @@
 import SwiftUI
 import UserNotifications
 
-/// Local reminders, rebuilt from current data whenever exams, tasks or mistakes change.
+/// Local reminders, rebuilt from current data whenever exams, sessions, tasks or reviews change.
 enum Reminders {
     static let prefix = "yex."
+    /// How long before a session its reminder comes, until the setting says otherwise. Enough to get to a centre.
+    static let sessionLead = 30
     static func enabled(_ key: String) -> Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
     static func minutes(_ key: String, _ fallback: Int) -> Int { UserDefaults.standard.object(forKey: key) as? Int ?? fallback }
 
@@ -35,6 +37,21 @@ enum Reminders {
                 let before = Dates.day(Dates.add(-1, to: Dates.parseDay(e["date"]) ?? now))
                 add("exam.\(e.id).before", before, 18 * 60, "Tomorrow: \(e["title"])", body)
                 add("exam.\(e.id).day", e["date"], 7 * 60, "Today: \(e["title"])", body)
+            }
+        }
+        if enabled("notify.sessions") {
+            let lead = minutes("notify.sessionLead", sessionLead)
+            // One day further: just after midnight is still reminded the evening before.
+            let end = Dates.day(Dates.add(days.count, to: now))
+            for event in model.records("event") {
+                let subject = model.title("subject", event["subject_id"])
+                for o in EventSeries.occurrences(event, from: days[0], to: end) {
+                    guard let start = o.start else { continue }
+                    let early = start < lead
+                    let details = ["Starts at \(model.time(o.time))", o.title.localizedCaseInsensitiveContains(subject) ? "" : subject, event["location"]]
+                    add("session.\(o.id)", early ? DayNumber.shift(o.date, -1) : o.date, early ? start - lead + 24 * 60 : start - lead,
+                        o.title, details.filter { !$0.isEmpty }.joined(separator: " · "))
+                }
             }
         }
         if enabled("notify.reviews") {
@@ -77,6 +94,8 @@ struct NotificationSettings: View {
     @Environment(\.theme) private var theme
     @Environment(\.scenePhase) private var phase
     @AppStorage("notify.exams") private var exams = true
+    @AppStorage("notify.sessions") private var sessions = true
+    @AppStorage("notify.sessionLead") private var sessionLead = Reminders.sessionLead
     @AppStorage("notify.reviews") private var reviews = true
     @AppStorage("notify.tasks") private var tasks = true
     @AppStorage("notify.reviewTime") private var reviewTime = 20 * 60
@@ -95,16 +114,28 @@ struct NotificationSettings: View {
             Card {
                 Toggle(isOn: $exams) { label("Exams", "Day before at \(DayTime.hour(18, twelve: model.twelveHour)) and the morning of at \(DayTime.hour(7, twelve: model.twelveHour))", "calendar", "rose") }
                 Divider()
+                Toggle(isOn: $sessions) { label("Sessions", "Before each session or event with a set time", "clock", "sky") }
+                if sessions {
+                    LabeledContent("Remind me") {
+                        Picker("Remind me", selection: $sessionLead) {
+                            ForEach([0, 5, 10, 15, 30, 45, 60, 90, 120], id: \.self) { Text($0 == 0 ? "At the start" : "\(fmtMinutes(Double($0))) before").tag($0) }
+                        }
+                        .labelsHidden()
+                    }
+                    .font(.subheadline).padding(.leading, 44)
+                }
+                Divider()
                 Toggle(isOn: $reviews) { label("Due reviews", "When flashcards or mistakes are due", "brain.head.profile", "lilac") }
                 if reviews { time("Remind at", $reviewTime) }
                 Divider()
                 Toggle(isOn: $tasks) { label("Today's tasks", "Morning list of tasks due", "checklist", "mint") }
                 if tasks { time("Remind at", $taskTime) }
             }
+            .animation(.snappy(duration: 0.3), value: [sessions, reviews, tasks])
             Text(pending == 0 ? "No reminders scheduled." : "\(pending) reminder\(pending == 1 ? "" : "s") scheduled for the next week.")
                 .font(.caption).foregroundStyle(theme.muted).frame(maxWidth: .infinity)
         }
-        .task(id: "\(exams)\(reviews)\(tasks)\(reviewTime)\(taskTime)\(phase == .active)") {
+        .task(id: "\(exams)\(sessions)\(sessionLead)\(reviews)\(tasks)\(reviewTime)\(taskTime)\(phase == .active)") {
             await Reminders.reschedule(model)
             status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
             pending = await UNUserNotificationCenter.current().pendingNotificationRequests().filter { $0.identifier.hasPrefix(Reminders.prefix) }.count

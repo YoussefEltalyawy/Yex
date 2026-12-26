@@ -403,6 +403,45 @@ final class ReminderTests: XCTestCase {
         defer { UserDefaults.standard.removeObject(forKey: "notify.reviews") }
         XCTAssertTrue(Reminders.requests(model, now: now).allSatisfy { !$0.identifier.hasPrefix("yex.review.") })
     }
+
+    func testSessionsRemindBeforeTheyStart() throws {
+        let keys = ["notify.sessions", "notify.sessionLead"]
+        func reset() { keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
+        reset()
+        defer { reset() }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let model = try AppModel(db: Database(directory: dir))
+        let now = try XCTUnwrap(Dates.parseDay("2026-01-03")).addingTimeInterval(12 * 3600)
+        XCTAssertTrue(model.save("subject", nil, ["name": .text("Physics")]))
+        XCTAssertTrue(model.save("event", nil, [
+            "title": .text("Lecture 1"), "subject_id": .text(model.records("subject")[0].id), "date": .text("2026-01-03"), "time": .text("16:30"),
+            "location": .text("Centre"), "repeat": .text("weekly"), "repeat_days": .array([.text("sat"), .text("mon"), .text("wed")]), "increment": .bool(true),
+            "exceptions": .array([.object(["on": .text("2026-01-05"), "skip": .bool(true)]), .object(["on": .text("2026-01-07"), "time": .text("00:10")])])
+        ]))
+        XCTAssertTrue(model.save("event", nil, ["title": .text("Trip"), "date": .text("2026-01-04")]))
+        XCTAssertTrue(model.save("event", nil, ["title": .text("Over"), "date": .text("2026-01-03"), "time": .text("09:00")]))
+        let id = try XCTUnwrap(model.records("event").first { $0["title"] == "Lecture 1" }).id
+
+        func sessions() -> [UNNotificationRequest] { Reminders.requests(model, now: now).filter { $0.identifier.hasPrefix("yex.session.") } }
+        func fires(_ on: String) -> String {
+            guard let c = (sessions().first { $0.identifier == "yex.session.\(id)@\(on)" }?.trigger as? UNCalendarNotificationTrigger)?.dateComponents else { return "none" }
+            return "\(c.month ?? 0)/\(c.day ?? 0) \(c.hour ?? 0):\(c.minute ?? 0)"
+        }
+        // The cancelled one, the all-day trip and what is already over stay quiet.
+        XCTAssertEqual(sessions().count, 3)
+        XCTAssertEqual(fires("2026-01-03"), "1/3 16:0")
+        XCTAssertEqual(fires("2026-01-05"), "none")
+        XCTAssertEqual(fires("2026-01-07"), "1/6 23:40")
+        let first = try XCTUnwrap(sessions().first { $0.identifier.hasSuffix("@2026-01-03") })
+        XCTAssertEqual(first.content.title, "Lecture 1")
+        XCTAssertEqual(first.content.body, "Starts at 4:30 PM · Physics · Centre")
+
+        UserDefaults.standard.set(0, forKey: "notify.sessionLead")
+        XCTAssertEqual(fires("2026-01-03"), "1/3 16:30")
+        UserDefaults.standard.set(false, forKey: "notify.sessions")
+        XCTAssertTrue(sessions().isEmpty)
+    }
 }
 
 @MainActor
