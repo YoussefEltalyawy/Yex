@@ -1,4 +1,4 @@
-import { ArrowDownRightIcon, ArrowUpRightIcon, BrainIcon, BrainIcon as BrainIc, CalendarBlankIcon, CaretRightIcon, ChartBarIcon, ChartLineIcon, ChartLineIcon as LineIc, ChartPieSliceIcon, ChartPieSliceIcon as PieIc, ListChecksIcon, TimerIcon } from "@phosphor-icons/react";
+import { ArrowDownRightIcon, ArrowUpRightIcon, BrainIcon, BrainIcon as BrainIc, CalendarBlankIcon, CaretRightIcon, ChartBarIcon, ChartLineIcon, ChartLineIcon as LineIc, ChartPieSliceIcon, ChartPieSliceIcon as PieIc, HourglassMediumIcon, ListChecksIcon, TimerIcon } from "@phosphor-icons/react";
 import { type ReactNode, useMemo, useState } from "react";
 import { subjectIcon } from "@/ui/icons";
 import { PageHeader } from "@/app/PageHeader";
@@ -13,6 +13,7 @@ import { Segmented } from "@/ui/overlay";
 import { BarRow, Donut, MiniBars, mix, Sparkline, StackBar, TipLine, useGrow } from "./charts";
 import { bucketDays, emptyDay, lastDays, NONE, percentDelta, type Range, satIndex, scoreTint, streaks, subjectColor, subjectFg, WEEKDAYS } from "./data";
 import { FocusChart, Heatmap } from "./focus";
+import { UsualTimes } from "./UsualTimes";
 
 const WINDOW = 182;
 const HEAT_WEEKS = 20;
@@ -474,6 +475,10 @@ export default function AnalyticsPage(_: PageProps) {
               )}
             </Card>
 
+            <Card className="anim-rise col-span-12 flex flex-col" style={{ animationDelay: "330ms" }}>
+              <CardHeader title="What things take you" icon={HourglassMediumIcon} sub="usual time, and the range" />
+              <UsualTimes byId={byId} />
+            </Card>
           </div>
         </div>
       </div>

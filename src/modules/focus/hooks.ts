@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useRow } from "@/lib/query";
+import { pickPart } from "./partTimes";
 import { elapsedSeconds, targetSeconds, timer, useTimer } from "./timer";
 
 /** Re-renders every `ms` while the timer runs. */
@@ -22,8 +24,21 @@ export function useTimerView() {
   return { ...s, elapsed, target, remaining, progress };
 }
 
+/** Keeps the timer on an open subtask, wherever it was ticked: here, in Tasks, on the phone or by an agent. */
+function usePartEngine() {
+  const taskId = useTimer((s) => s.taskId);
+  const part = useTimer((s) => s.part);
+  const task = useRow("task", taskId).data;
+  useEffect(() => {
+    if (taskId && !task) return;
+    const next = pickPart(!task || task.done ? [] : (task.subtasks ?? []), part);
+    if (next?.id !== part?.id || next?.title !== part?.title) timer.setPart(next);
+  }, [taskId, task, part]);
+}
+
 /** Mounted once in the shell: detects completion even when the Focus page is closed. */
 export function TimerEngine() {
+  usePartEngine();
   const status = useTimer((s) => s.status);
   useEffect(() => {
     if (status !== "running") return;

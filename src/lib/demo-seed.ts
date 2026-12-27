@@ -224,6 +224,16 @@ export function seedDemo({ create, remove, settings }: { create: Create; remove:
   create("task", { title: "Physics problem sheet 4", due_date: d(0), due_time: "20:30", priority: "high", estimate_min: 60, subject_id: subjects.Physics });
   create("task", { title: "Revise limits", due_date: d(1), due_time: "14:00", priority: "medium", estimate_min: 45, subject_id: subjects.Math });
 
+  // Finished lectures with the time each part took, so YEX can say what one usually takes.
+  const lecture = [["v", "Explanation video"], ["c", "Classwork"], ["h", "Homework"]];
+  [[7, "Magnetism", 118, 150, 75], [8, "Magnetic flux", 105, 140, 60], [9, "Forces on wires", 112, 125, 70], [10, "Motors", 98, 118, 55], [11, "Faraday's law", 92, 110, 62]].forEach(([n, name, ...min], i) => {
+    const day = 30 - i * 6;
+    const parts = lecture.map(([id, title], k) => ({ id, title, sec: (min[k] as number) * 60 }));
+    const task = create("task", { title: `Lecture ${n}: ${name}`, due_date: d(-day), subject_id: subjects.Physics, subtasks: parts.map(({ id, title }) => ({ id, title, done: true })), done: true });
+    create("focus_session", { started_at: ago(day, 14, 0), duration_sec: parts.reduce((a, p) => a + p.sec, 0), mode: "stopwatch", task_id: task.id, subject_id: subjects.Physics, parts });
+  });
+  create("task", { title: "Lecture 12: Electromagnetic induction", due_date: d(0), priority: "high", subject_id: subjects.Physics, subtasks: lecture.map(([id, title]) => ({ id, title, done: false })) });
+
   const names = Object.keys(subjects);
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);

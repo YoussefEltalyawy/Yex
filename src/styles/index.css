@@ -608,6 +608,12 @@ button {
 @keyframes slide-out { to { opacity: 0; transform: translateX(calc(var(--dir) * -36px)); } }
 .slide-in { animation: slide-in 260ms var(--ease-out); }
 .slide-out { animation: slide-out 180ms var(--ease-out) forwards; }
+@keyframes roll-in { from { opacity: 0; transform: translateY(16px); } }
+@keyframes roll-out { to { opacity: 0; transform: translateY(-16px); } }
+.roll-in { animation: roll-in 300ms var(--ease-out) both; }
+.roll-out { animation: roll-out 220ms var(--ease-out) forwards; }
+@keyframes part-bar { from { transform: scaleX(0); } }
+.part-bar { transform-origin: left; animation: part-bar 520ms var(--ease-out) backwards; transition: flex-grow 320ms var(--ease-out); }
 
 /* Too narrow for a week and its details side by side: the details lie over the week instead. */
 .panel-over { position: relative; container-type: inline-size; }

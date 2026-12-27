@@ -1,4 +1,4 @@
-import { CalendarBlankIcon, CaretRightIcon, ClockIcon, DotsThreeIcon, PencilSimpleIcon, RepeatIcon, TimerIcon, TrashIcon } from "@phosphor-icons/react";
+import { CalendarBlankIcon, CaretRightIcon, ClockIcon, DotsThreeIcon, HourglassMediumIcon, PencilSimpleIcon, RepeatIcon, TimerIcon, TrashIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { daysUntil, fmtMinutes, relativeDay, today } from "@/lib/dates";
 import { useRemove, useUpdate } from "@/lib/query";
@@ -6,6 +6,7 @@ import { repeatLabel } from "@/lib/repeat";
 import { navigate, useApp } from "@/lib/store";
 import { fmtTime } from "@/lib/time";
 import type { Subject, Task } from "@/lib/types";
+import { fmtUsual, useUsual } from "@/lib/usual";
 import { cn } from "@/lib/utils";
 import { timer, useTimer } from "@/modules/focus/timer";
 import { Icon, IconButton } from "@/ui/core";
@@ -22,6 +23,8 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
   const remove = useRemove("task", "Task");
   const menu = usePopover();
   const focusing = useTimer((s) => s.taskId === task.id && s.status !== "idle");
+  const usual = useUsual();
+  const expected = task.done || task.estimate_min ? null : usual.task(task);
   const [open, setOpen] = useState(false);
   const subtasks = task.subtasks ?? [];
   const subtasksDone = subtasks.filter((s) => s.done).length;
@@ -74,7 +77,7 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
           <span className={cn("bg-[linear-gradient(currentColor,currentColor)] bg-no-repeat bg-[position:0_58%] transition-[background-size] duration-500 ease-out", done ? "bg-[length:100%_1px]" : "bg-[length:0%_1px]")}>
           {task.title}</span>
         </div>
-        <Collapse open={!!(subject || subtasks.length > 0 || (showDate && task.due_date) || task.due_time || task.estimate_min || task.repeat !== "none" || focusing)}>
+        <Collapse open={!!(subject || subtasks.length > 0 || (showDate && task.due_date) || task.due_time || task.estimate_min || expected || task.repeat !== "none" || focusing)}>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-0.5 text-xs text-fg-3">
             {focusing && (
               <span className="flex items-center gap-1 font-medium text-accent">
@@ -113,6 +116,12 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
               <span className="flex items-center gap-1">
                 <Icon icon={ClockIcon} size={12} />
                 {fmtMinutes(task.estimate_min)}
+              </span>
+            )}
+            {expected && (
+              <span className="flex items-center gap-1" title={`From your last ${expected.times} like it`}>
+                <Icon icon={HourglassMediumIcon} size={12} />
+                usually {fmtUsual(expected.min)}
               </span>
             )}
             {task.repeat !== "none" && (

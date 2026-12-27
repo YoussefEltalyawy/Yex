@@ -1,8 +1,10 @@
 import { ListChecksIcon, PlusIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
+import { fmtMinutes } from "@/lib/dates";
 import { useList, useUpdate } from "@/lib/query";
 import { play } from "@/lib/sound";
 import type { Subtask, Task } from "@/lib/types";
+import { fmtUsual, useUsual } from "@/lib/usual";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/ui/core";
 import { Collapse, MotionList } from "@/ui/Motion";
@@ -12,13 +14,13 @@ import { Check } from "@/ui/overlay";
 const LECTURE_PARTS = ["Explanation video", "Classwork", "Homework"];
 
 /** Subtasks are one array on the task, so quick edits must build on each other, not on the last render. */
-function useSubtasks(task: Task) {
+export function useSubtasks(task: Task) {
   const update = useUpdate("task");
   const latest = useRef<Subtask[]>([]);
   latest.current = task.subtasks ?? [];
   const set = (fn: (list: Subtask[]) => Subtask[]) => {
     latest.current = fn(latest.current);
-    update.mutate({ id: task.id, patch: { subtasks: latest.current } });
+    return update.mutateAsync({ id: task.id, patch: { subtasks: latest.current } }).catch(() => {});
   };
   return {
     list: task.subtasks ?? [],
@@ -56,8 +58,19 @@ function SubtaskTitle({ value, done, onCommit, onEnter }: { value: string; done:
   );
 }
 
+/** How long a part took, or usually takes. Gives its place to the remove button on hover. */
+function PartTime({ min = 0, usual }: { min?: number; usual?: number }) {
+  if (min < 0.5 && !usual) return <span className="w-6 shrink-0" />;
+  return (
+    <span className="shrink-0 pr-1.5 text-sm tabular text-fg-3 transition-opacity group-focus-within/sub:opacity-0 group-hover/sub:opacity-0">
+      {min >= 0.5 ? fmtMinutes(min) : `usually ${fmtUsual(usual!)}`}
+    </span>
+  );
+}
+
 /** Editable checklist for the task panel. */
-export function SubtaskEditor({ task }: { task: Task }) {
+export function SubtaskEditor({ task, times }: { task: Task; /** Minutes focused on each subtask. */ times: Map<string, number> }) {
+  const usual = useUsual();
   const { list, add, toggle, rename, remove } = useSubtasks(task);
   const suggested = useSuggestedParts(task);
   const [text, setText] = useState("");
@@ -86,14 +99,15 @@ export function SubtaskEditor({ task }: { task: Task }) {
       </div>
       <MotionList>
         {list.map((s) => (
-          <div key={s.id} className="group/sub flex h-8 items-center gap-2.5 pl-3.5 pr-2 transition-colors hover:bg-hover">
+          <div key={s.id} className="group/sub relative flex h-8 items-center gap-2.5 pl-3.5 pr-2 transition-colors hover:bg-hover">
             <Check checked={s.done} size={16} onChange={(v) => toggle(s.id, v)} />
             <SubtaskTitle value={s.title} done={s.done} onCommit={(t) => (t ? rename(s.id, t) : remove(s.id))} onEnter={() => addRef.current?.focus()} />
+            <PartTime min={times.get(s.id)} usual={s.done || task.done ? undefined : usual.part(task, s.title)?.min} />
             <button
               type="button"
               aria-label={`Remove ${s.title}`}
               onClick={() => remove(s.id)}
-              className="grid size-6 place-items-center rounded-md text-fg-4 opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover/sub:opacity-100"
+              className="absolute right-2 grid size-6 place-items-center rounded-md text-fg-4 opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover/sub:opacity-100"
             >
               <Icon icon={XIcon} size={12} />
             </button>

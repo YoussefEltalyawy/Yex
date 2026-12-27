@@ -9,6 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### iOS companion 1.8.0 (build 24)
 - Added: a reminder before each session or event with a set time, 30 minutes ahead unless you pick another time in Notifications. Cancelled ones stay quiet, and moved ones remind at their new time.
 
+## [0.8.0] - 2026-12-26
+
+### Desktop
+- Added: Focus times each part of a task. The subtask you are on sits under the task name; tick it and its time is saved and the next one begins, while the clock runs on. Open the line to see every part, switch between them, add one or correct a time. Tasks without subtasks look as before.
+- Added: a summary when a session with parts ends, with the time each part took. Times can be corrected there too. The task's panel adds them up over days.
+- Added: YEX learns what things usually take you, from your last ten of a kind, and says so once there are three: beside subtasks and tasks, on the Focus page, in the session summary, in Home's planned time and in a new Analytics card.
+- Fixed: switching to another task in the middle of a session gave all the time to the last one. Each task now keeps its own.
+
 ## [0.7.1] - 2026-12-26
 
 ### Desktop
@@ -250,7 +258,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SwiftUI iPhone companion app with widgets, notifications, stats, RTL support, and sync.
 - Light and dark themes, interface zoom, color palettes, Mica/Acrylic/solid window materials, and Arabic-aware Markdown rendering.
 
-[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/YoussefEltalyawy/Yex/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.5.0...v0.6.0

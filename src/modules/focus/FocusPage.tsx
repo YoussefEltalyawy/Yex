@@ -14,6 +14,7 @@ import { Button, Icon, IconButton } from "@/ui/core";
 import { Popover, Segmented, SwitchRow, usePopover } from "@/ui/overlay";
 import { CLOCK_STYLES, type ClockStyle, FocusClock } from "./clocks";
 import { useTimerView } from "./hooks";
+import { PartLine, SessionSummary } from "./PartLine";
 import { TaskPicker } from "./parts";
 import { type BuiltinSceneKey, detectImageDark, SceneCanvas, type SceneCategory, SCENES } from "./scenes";
 import { MODE_LABEL, PHASE_LABEL, timer, type TimerSettings, useTimer } from "./timer";
@@ -468,7 +469,7 @@ export default function FocusPage(_: PageProps) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest("input, textarea, [contenteditable='true']")) return;
+      if ((e.target as HTMLElement).closest("input, textarea, [contenteditable='true'], [role='dialog']")) return;
       if (e.code === "Space" && !e.ctrlKey) {
         e.preventDefault();
         timer.toggle();
@@ -563,6 +564,7 @@ export default function FocusPage(_: PageProps) {
         )}
 
         <TaskPicker className={cn("mt-7 text-md", glass, dark && "hover:bg-white/15")} />
+        <PartLine dark={dark} elapsed={t.elapsed} />
 
         <div className="mt-7 flex items-center gap-3">
           <IconButton icon={ArrowCounterClockwiseIcon} label="Reset" size="lg" className={cn("rounded-full", glass)} onClick={timer.reset} disabled={t.status === "idle" && t.elapsed === 0} />
@@ -590,6 +592,7 @@ export default function FocusPage(_: PageProps) {
           Per aspera ad astra
         </div>
       </div>
+      <SessionSummary />
     </div>
   );
 }

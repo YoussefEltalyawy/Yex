@@ -85,6 +85,7 @@ export function initFocusStateSync() {
         cycle: s.cycle,
         task_id: s.taskId,
         subject_id: s.subjectId,
+        part: s.part?.title ?? null,
         accumulated: Math.round(s.accumulated * 10) / 10,
         run_started_at: s.runStartedAt,
         session_started_at: s.sessionStartedAt,

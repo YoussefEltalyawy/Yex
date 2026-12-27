@@ -1,9 +1,10 @@
-import { BookIcon, CalendarBlankIcon, ClockIcon, FlagIcon, NoteIcon, SunHorizonIcon, TimerIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
+import { BookIcon, CalendarBlankIcon, ClockIcon, FlagIcon, HourglassMediumIcon, NoteIcon, SunHorizonIcon, TimerIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { fmtMinutes, relativeDay, timeAgo } from "@/lib/dates";
 import { useLessonOutline, useList, useRemove, useRow, useUpdate } from "@/lib/query";
 import { navigate } from "@/lib/store";
 import type { Id, Priority } from "@/lib/types";
+import { fmtUsual, useUsual } from "@/lib/usual";
 import { cn } from "@/lib/utils";
 import { timer, useTimer } from "@/modules/focus/timer";
 import { Button, Icon, IconButton, SidePanel } from "@/ui/core";
@@ -56,8 +57,12 @@ export function TaskDetail({ id, onClose }: { id: Id; onClose: () => void }) {
   useEffect(() => setEstimate(String(task?.estimate_min ?? "")), [task?.id, task?.estimate_min]);
   const focusing = useTimer((s) => s.taskId === id && s.status !== "idle");
 
+  const usual = useUsual();
   if (!task) return null;
   const patch = (p: Parameters<typeof update.mutate>[0]["patch"]) => update.mutate({ id, patch: p });
+  const times = new Map<string, number>();
+  for (const p of sessions.flatMap((s) => s.parts ?? [])) times.set(p.id, (times.get(p.id) ?? 0) + p.sec / 60);
+  const expected = usual.task(task);
   const spent = sessions.reduce((a, s) => a + s.duration_sec, 0) / 60;
 
   return (
@@ -83,7 +88,7 @@ export function TaskDetail({ id, onClose }: { id: Id; onClose: () => void }) {
         </div>
 
         <Group className="mt-4">
-          <SubtaskEditor task={task} />
+          <SubtaskEditor task={task} times={times} />
         </Group>
 
         <Group className="mt-3">
@@ -117,6 +122,22 @@ export function TaskDetail({ id, onClose }: { id: Id; onClose: () => void }) {
             </label>
           </Field>
         </Group>
+
+        <Collapse open={!!expected && !task.done}>
+          {expected && (
+            <div className="flex items-center gap-2 px-3.5 pt-2.5 text-sm text-fg-3">
+              <Icon icon={HourglassMediumIcon} size={15} className="shrink-0" />
+              <span className="min-w-0 flex-1 truncate" title={`Your last ${expected.times}: ${fmtMinutes(expected.low)} to ${fmtMinutes(expected.high)}`}>
+                Usually takes {fmtUsual(expected.min)}
+              </span>
+              <Collapse open={task.estimate_min !== Math.round(expected.min / 5) * 5}>
+                <button type="button" onClick={() => patch({ estimate_min: Math.max(5, Math.round(expected.min / 5) * 5) })} className="-mr-2 rounded-md px-2 py-0.5 font-medium text-accent transition-colors hover:bg-hover">
+                  Use as estimate
+                </button>
+              </Collapse>
+            </div>
+          )}
+        </Collapse>
 
         <Group className="mt-3">
           <RepeatField task={task} onChange={patch} />

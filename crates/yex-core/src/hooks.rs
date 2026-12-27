@@ -44,6 +44,15 @@ pub fn before_write(conn: &Connection, e: &Entity, data: &mut Map<String, Value>
                 }
             }
         }
+        "focus_session" => {
+            if let Some(parts) = data.get("parts").filter(|v| !v.is_null()) {
+                let text = |p: &Value, k: &str| p[k].as_str().is_some_and(|s| !s.is_empty());
+                let ok = parts.as_array().is_some_and(|a| a.iter().all(|p| text(p, "id") && text(p, "title") && p["sec"].as_i64().is_some_and(|n| n >= 0)));
+                if !ok {
+                    return invalid("parts must be an array of {id, title, sec}");
+                }
+            }
+        }
         "lesson" => {
             if data.contains_key("notes") && !data.contains_key("notes_updated_at") {
                 data.insert("notes_updated_at".into(), json!(now_iso()));

@@ -142,6 +142,18 @@ fn subtasks_are_normalized_and_reset_on_repeat() {
 }
 
 #[test]
+fn focus_sessions_keep_the_time_of_each_part() {
+    let c = setup();
+    let row = |parts: Value| obj(json!({"started_at": "2026-12-26T10:00:00Z", "duration_sec": 6000, "parts": parts}));
+    let s = crud::create(&c, "focus_session", row(json!([{"id": "a", "title": "Classwork", "sec": 5000}]))).unwrap();
+    assert_eq!(s["parts"][0]["sec"], 5000);
+    let plain = crud::create(&c, "focus_session", obj(json!({"started_at": "2026-12-26T10:00:00Z", "duration_sec": 60}))).unwrap();
+    assert_eq!(plain["parts"], json!([]));
+    assert!(crud::create(&c, "focus_session", row(json!([{"id": "a", "sec": 5}]))).is_err());
+    assert!(crud::create(&c, "focus_session", row(json!([{"id": "a", "title": "x", "sec": -5}]))).is_err());
+}
+
+#[test]
 fn weekly_task_repeats_on_chosen_days() {
     use chrono::{Datelike, Duration, NaiveDate, Weekday};
     let d = |s: &str| NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap();

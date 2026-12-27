@@ -375,6 +375,7 @@ pub static ENTITIES: &[Entity] = &[
             reference("subject_id", "subject", "Subject (derived from task if omitted)"),
             boolean("completed", "Ran to completion").def("true"),
             text("note", "Optional note"),
+            json("parts", "Time spent on each subtask of the task: array of {id, title, sec}, where id is the subtask's id. What is left of duration_sec belongs to no part").def("[]"),
         ],
         inherit: &[inh("subject_id", "task_id", "subject_id")],
     },

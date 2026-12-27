@@ -159,6 +159,14 @@ export interface FocusSession extends Row {
   subject_id: Id | null;
   completed: boolean;
   note: string | null;
+  /** Time spent on each subtask; whatever is left of duration_sec belongs to none. */
+  parts?: PartTime[] | null;
+}
+
+export interface PartTime {
+  id: string;
+  title: string;
+  sec: number;
 }
 
 export interface Pillar extends Row {

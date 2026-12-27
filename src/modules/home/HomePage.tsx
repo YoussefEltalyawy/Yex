@@ -6,6 +6,7 @@ import { useList, useOverview, useReviewSchedule, useSetting } from "@/lib/query
 import { navigate } from "@/lib/store";
 import { fmtTime, timeParts } from "@/lib/time";
 import type { Exam, Subject, Task } from "@/lib/types";
+import { fmtUsual, useUsual } from "@/lib/usual";
 import { cn, EXAM_KINDS, plural } from "@/lib/utils";
 import { useNow, useTimerView } from "@/modules/focus/hooks";
 import { TodaySchedule, useToday } from "@/modules/calendar/TodaySchedule";
@@ -267,6 +268,7 @@ export default function HomePage(_: PageProps) {
   const { data: ov } = useOverview();
   const { data: subjects = [] } = useList("subject");
   const [name] = useSetting("profile.name", "");
+  const usual = useUsual();
   const [showDone, setShowDone] = useState(false);
   const since = useMemo(() => addDays(startOfDay(), -60).toISOString(), []);
   const { data: sessions = [] } = useList("focus_session", { filter: { kind: "focus", started_at: { gte: since } }, order_by: "started_at" });
@@ -292,7 +294,7 @@ export default function HomePage(_: PageProps) {
   const overdue = ov?.overdue_tasks ?? [];
   const open = tasks.filter((t) => !t.done);
   const done = tasks.filter((t) => t.done);
-  const plannedMin = open.reduce((a, t) => a + (t.estimate_min ?? 0), 0);
+  const plannedMin = open.reduce((a, t) => a + (t.estimate_min || usual.task(t)?.min || 0), 0);
   const nextExam = ov?.upcoming_exams[0];
   const mistakesDue = ov?.mistakes_due_count ?? 0;
   const cardsDue = ov?.flashcards_due_count ?? 0;
@@ -338,7 +340,7 @@ export default function HomePage(_: PageProps) {
         <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <DocCard>
             <CardTitle
-              sub={tasks.length > 0 && `${done.length} of ${tasks.length}${plannedMin ? ` · ${fmtMinutes(plannedMin)} planned` : ""}`}
+              sub={tasks.length > 0 && `${done.length} of ${tasks.length}${plannedMin ? ` · about ${fmtUsual(plannedMin)} planned` : ""}`}
               action={
                 <Button size="sm" variant="ghost" iconRight={CaretRightIcon} onClick={() => navigate("tasks")}>
                   All tasks
