@@ -1,11 +1,12 @@
 import { BrainIcon, CaretRightIcon, CheckCircleIcon, EyeIcon, EyeSlashIcon, FireIcon, LeafIcon, ListNumbersIcon, MedalIcon, PlusIcon, ShuffleIcon, XCircleIcon } from "@phosphor-icons/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
+import { backend } from "@/lib/backend";
 import { today } from "@/lib/dates";
 import { useLessonOutline, useList, useReview, useReviewFlashcard, useRow } from "@/lib/query";
 import { play } from "@/lib/sound";
 import { navigate } from "@/lib/store";
-import type { Flashcard, Mistake, ReviewGrade } from "@/lib/types";
+import type { ReviewGrade } from "@/lib/types";
 import { cn, MISTAKE_KINDS, plural } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
 import { ReviewHome } from "./ReviewHome";
@@ -18,6 +19,7 @@ import { ClozeSentence } from "./ClozeSentence";
 import { clozeOrder, parseCloze, scoreClozeAnswer } from "./cloze";
 import { FLASHCARD_FORMAT_LABEL, FlashcardEditor } from "./flashcards";
 import { ChoiceList, KeyPoints, KIND_TINT, letter, MarksPill } from "./mistakes";
+import { catchUp, type FormatFilter, inOrder, type QueueItem, sessionOf, type SourceFilter } from "./reviewSession";
 
 const LADDER = [1, 3, 7, 14, 30, 60];
 const stage = (n: number) => LADDER[Math.min(Math.max(n, 0), LADDER.length - 1)];
@@ -51,22 +53,19 @@ const GRADES: { g: ReviewGrade; label: string; key: string; cls: string }[] = [
 /** Replaces `yex-review-shuffle`, which an unlabelled icon could leave off unnoticed; starting over puts shuffle back on. */
 const ORDER_KEY = "yex-review-order";
 
-type SourceFilter = "all" | "flashcards" | "mistakes";
-type FormatFilter = "all" | "mcq" | "essay";
-type QueueItem = { kind: "mistake"; item: Mistake } | { kind: "flashcard"; item: Flashcard };
-
 /** Bare /review opens the hub; a chosen deck (start/lesson/subject/source) runs a session. */
 export default function ReviewPage(props: PageProps) {
   const p = props.params;
-  return p.start || p.lesson || p.subject || p.source || p.lessons || p.chapters ? <ReviewSession {...props} /> : <ReviewHome />;
+  return p.start || p.lesson || p.subject || p.source || p.lessons || p.chapters ? <ReviewSession key={sessionOf(p).key} {...props} /> : <ReviewHome />;
 }
 
 function ReviewSession({ params }: PageProps) {
-  const initialSource: SourceFilter =
-    params.source === "flashcards" || params.source === "mistakes" ? params.source : "all";
-  const [source, setSource] = useState<SourceFilter>(initialSource);
-  const [all, setAll] = useState(params.all === "1");
-  const [format, setFormat] = useState<FormatFilter>("all");
+  // Another tab or page takes this one off the screen, so the session is kept outside it and picked up again here.
+  const session = sessionOf(params);
+  const [left] = useState(session.saved);
+  const [source, setSource] = useState<SourceFilter>(left?.source ?? (params.source === "flashcards" || params.source === "mistakes" ? params.source : "all"));
+  const [all, setAll] = useState(left?.all ?? params.all === "1");
+  const [format, setFormat] = useState<FormatFilter>(left?.format ?? "all");
   const [addingCard, setAddingCard] = useState(false);
 
   // Multi-deck sessions: any items in these lessons or chapters (selection / presets from the review home).
@@ -96,43 +95,26 @@ function ReviewSession({ params }: PageProps) {
   const isLoading = (wantMistakes && loadingM) || (wantCards && loadingC);
 
   // Freeze queue at session start so graded cards don't reshuffle it mid-session.
-  const [queue, setQueue] = useState<QueueItem[] | null>(null);
-  const [idx, setIdx] = useState(0);
-  const [revealed, setRevealed] = useState(false);
-  const [hintShown, setHintShown] = useState(false);
-  const [picked, setPicked] = useState<number | null>(null);
-  const [pickedBool, setPickedBool] = useState<boolean | null>(null);
-  const [clozeInputs, setClozeInputs] = useState<string[]>([]);
-  const [clozeChecked, setClozeChecked] = useState(false);
-  const [attempt, setAttempt] = useState("");
-  const [covered, setCovered] = useState<boolean[]>([]);
-  const [tally, setTally] = useState<Record<ReviewGrade, number>>({ again: 0, hard: 0, good: 0, easy: 0 });
+  const [queue, setQueue] = useState<QueueItem[] | null>(left?.queue ?? null);
+  const [idx, setIdx] = useState(left?.idx ?? 0);
+  const [revealed, setRevealed] = useState(left?.revealed ?? false);
+  const [hintShown, setHintShown] = useState(left?.hintShown ?? false);
+  const [picked, setPicked] = useState<number | null>(left?.picked ?? null);
+  const [pickedBool, setPickedBool] = useState<boolean | null>(left?.pickedBool ?? null);
+  const [clozeInputs, setClozeInputs] = useState<string[]>(left?.clozeInputs ?? []);
+  const [clozeChecked, setClozeChecked] = useState(left?.clozeChecked ?? false);
+  const [attempt, setAttempt] = useState(left?.attempt ?? "");
+  const [covered, setCovered] = useState<boolean[]>(left?.covered ?? []);
+  const [tally, setTally] = useState<Record<ReviewGrade, number>>(left?.tally ?? { again: 0, hard: 0, good: 0, easy: 0 });
   const [feedback, setFeedback] = useState<{ kind: "correct" | "wrong"; n: number } | null>(null);
-  const [streak, setStreak] = useState(0);
-  const celebratedRef = useRef(false);
-
-  useEffect(() => {
-    const nextSource: SourceFilter = params.source === "flashcards" || params.source === "mistakes" ? params.source : "all";
-    setSource(nextSource);
-    setAll(params.all === "1");
-    setFormat("all");
-    setQueue(null);
-    setIdx(0);
-    setRevealed(false);
-    setHintShown(false);
-    setPicked(null);
-    setPickedBool(null);
-    setClozeInputs([]);
-    setClozeChecked(false);
-    setAttempt("");
-    setCovered([]);
-    setFeedback(null);
-    celebratedRef.current = false;
-  }, [params.lesson, params.subject, params.source, params.all, params.start, params.lessons, params.chapters]);
+  const [streak, setStreak] = useState(left?.streak ?? 0);
+  const celebratedRef = useRef(left?.celebrated ?? false);
+  /** Finished before it was left: the confetti has been. */
+  const [oldNews, setOldNews] = useState(left?.celebrated ?? false);
 
   // Shuffled by default: a fixed order lets the previous card cue the next; mixing topics/formats (interleaving) improves recall.
-  const [shuffle, setShuffleState] = useState(() => localStorage.getItem(ORDER_KEY) !== "in-order");
-  const baseOrder = useRef<QueueItem[]>([]);
+  const [shuffle, setShuffleState] = useState(() => left?.shuffle ?? localStorage.getItem(ORDER_KEY) !== "in-order");
+  const baseOrder = useRef<string[]>(left?.order ?? []);
   const shuffled = (items: QueueItem[]) => {
     const a = [...items];
     for (let i = a.length - 1; i > 0; i--) {
@@ -148,10 +130,7 @@ function ReviewSession({ params }: PageProps) {
     // Reorder only what's still ahead; the current card stays put.
     setQueue((q) => {
       if (!q) return q;
-      const head = q.slice(0, idx + 1);
-      const keep = new Set(head);
-      const rest = baseOrder.current.filter((x) => !keep.has(x));
-      return [...head, ...(on ? shuffled(rest) : rest)];
+      return [...q.slice(0, idx + 1), ...(on ? shuffled(q.slice(idx + 1)) : inOrder(q, idx, baseOrder.current))];
     });
   };
 
@@ -162,9 +141,31 @@ function ReviewSession({ params }: PageProps) {
     const next: QueueItem[] = [];
     if (wantCards && fetchedCards) for (const item of fetchedCards) if (inSelection(item)) next.push({ kind: "flashcard", item });
     if (wantMistakes && fetchedMistakes) for (const item of fetchedMistakes) if (inSelection(item)) next.push({ kind: "mistake", item });
-    baseOrder.current = next;
+    baseOrder.current = next.map((q) => q.item.id);
     setQueue(shuffle ? shuffled(next) : next);
   }, [fetchedMistakes, fetchedCards, wantMistakes, wantCards, queue]);
+
+  useLayoutEffect(() => {
+    session.saved = { source, all, format, shuffle, queue, order: baseOrder.current, idx, revealed, hintShown, picked, pickedBool, clozeInputs, clozeChecked, attempt, covered, tally, streak, celebrated: celebratedRef.current };
+  });
+  const live = useRef({ queue, idx });
+  live.current = { queue, idx };
+  // Back from another tab: the order stands, and the cards ahead catch up with what was changed meanwhile.
+  useEffect(() => {
+    if (!left?.queue?.length) return;
+    let gone = false;
+    const ids = (kind: QueueItem["kind"]) => ({ filter: { id: { in: [...new Set(left.queue!.filter((q) => q.kind === kind).map((q) => q.item.id))] } } });
+    void Promise.all([backend().list("mistake", ids("mistake")), backend().list("flashcard", ids("flashcard"))])
+      .then(([mistakes, cards]) => {
+        const { queue: q, idx: at } = live.current;
+        if (gone || !q) return;
+        const now = catchUp(q, at, new Map([...mistakes, ...cards].map((c) => [c.id, c])), all || params.lesson ? null : today());
+        setQueue(now.queue);
+        if (now.changed) resetCard();
+      })
+      .catch(() => {});
+    return () => void (gone = true);
+  }, []);
 
   const current = queue?.[idx];
   const m = current?.kind === "mistake" ? current.item : undefined;
@@ -176,6 +177,7 @@ function ReviewSession({ params }: PageProps) {
   useEffect(() => {
     if (done && queue && queue.length > 0 && !celebratedRef.current) {
       celebratedRef.current = true;
+      if (session.saved) session.saved.celebrated = true;
       play("complete");
     }
   }, [done, queue]);
@@ -339,6 +341,8 @@ function ReviewSession({ params }: PageProps) {
     setFormat(nextFormat);
     setQueue(null);
     setIdx(0);
+    celebratedRef.current = false;
+    setOldNews(false);
     resetCard();
   };
 
@@ -740,7 +744,7 @@ function ReviewSession({ params }: PageProps) {
 
           {done && queue!.length > 0 && (
             <div className="anim-rise my-auto text-center">
-              <ConfettiBurst active />
+              <ConfettiBurst active={!oldNews} />
               <div
                 style={{ animation: "check-pop 420ms var(--ease-spring)" }}
                 className="mx-auto mb-4 grid size-16 place-items-center rounded-2xl tint-butter tint-bg tint-text"

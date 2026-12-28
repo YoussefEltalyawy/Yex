@@ -265,7 +265,7 @@ export default function SettingsPage({ params }: PageProps) {
             <Row label="Search bar" hint="Show the search box at the top. Ctrl+K opens search either way; without the box, tabs move up into its place">
               <Switch label="Search bar" checked={searchBar} onChange={(v) => useApp.getState().setSearchBar(v)} />
             </Row>
-            <Row label="Tabs" hint="Keep several pages open, like a browser — Ctrl+T new tab, Ctrl+W close, Ctrl+Tab switch, Ctrl/middle-click a sidebar item to open it in a new tab">
+            <Row label="Tabs" hint="Keep several pages open, like a browser — Ctrl+T new tab, Ctrl+W close, Ctrl+Tab switch, right-click a tab to close several, Ctrl/middle-click a sidebar item to open it in a new tab">
               <Switch label="Tabs" checked={tabsEnabled} onChange={(v) => useApp.getState().setTabsEnabled(v)} />
             </Row>
             <Collapse open={tabsEnabled}>

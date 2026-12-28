@@ -92,6 +92,10 @@ interface AppState {
   activeTab: string;
   openTab: (route?: Route, opts?: { background?: boolean }) => void;
   closeTab: (id: string) => void;
+  /** Closes the tabs around this one, which opens if the open tab was among them. */
+  closeTabsAround: (id: string, side: "left" | "right" | "both") => void;
+  /** Leaves one fresh Home tab. */
+  closeAllTabs: () => void;
   switchTab: (id: string) => void;
   cycleTab: (dir: 1 | -1) => void;
   moveTab: (id: string, toIndex: number) => void;
@@ -193,9 +197,7 @@ export const useApp = create<AppState>((set, get) => ({
   openTab(route, opts) {
     const s = get();
     const tab: Tab = { id: newTabId(), route: route ?? { name: "home", params: {} }, back: [], forward: [] };
-    const tabs = withActiveSaved(s);
-    const at = tabs.findIndex((t) => t.id === s.activeTab) + 1;
-    tabs.splice(at, 0, tab);
+    const tabs = [...withActiveSaved(s), tab];
     if (opts?.background) return set({ tabs });
     play("nav");
     history.replaceState(null, "", toHash(tab.route));
@@ -211,6 +213,22 @@ export const useApp = create<AppState>((set, get) => ({
     const next = tabs[Math.min(i, tabs.length - 1)];
     history.replaceState(null, "", toHash(next.route));
     set({ tabs, activeTab: next.id, route: next.route, back: next.back, forward: next.forward });
+  },
+  closeTabsAround(id, side) {
+    const s = get();
+    const at = s.tabs.findIndex((t) => t.id === id);
+    if (at < 0) return;
+    const tabs = withActiveSaved(s).filter((_, i) => i === at || (side === "left" ? i > at : side === "right" && i < at));
+    if (tabs.length === s.tabs.length) return;
+    if (tabs.some((t) => t.id === s.activeTab)) return set({ tabs });
+    const next = tabs.find((t) => t.id === id)!;
+    history.replaceState(null, "", toHash(next.route));
+    set({ tabs, activeTab: id, route: next.route, back: next.back, forward: next.forward });
+  },
+  closeAllTabs() {
+    const tab: Tab = { id: newTabId(), route: { name: "home", params: {} }, back: [], forward: [] };
+    history.replaceState(null, "", toHash(tab.route));
+    set({ tabs: [tab], activeTab: tab.id, route: tab.route, back: [], forward: [] });
   },
   switchTab(id) {
     const s = get();

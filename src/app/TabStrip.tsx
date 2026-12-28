@@ -1,11 +1,12 @@
-import { ArchiveIcon, FileTextIcon, GearSixIcon, PlusIcon, XIcon } from "@phosphor-icons/react";
-import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { ArchiveIcon, ArrowLineLeftIcon, ArrowLineRightIcon, FileTextIcon, GearSixIcon, PlusIcon, SubtractSquareIcon, XIcon, XSquareIcon } from "@phosphor-icons/react";
+import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { useRow } from "@/lib/query";
 import { type Tab, useApp, useTabsInBar } from "@/lib/store";
 import { cn, pageZoom } from "@/lib/utils";
 import { navItems } from "@/modules/registry";
 import { Icon, type IconType } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
+import { Menu, type MenuItem, useContextMenu } from "@/ui/overlay";
 
 /** Title + icon for a tab, resolving subject/lesson names. */
 function useTabMeta(tab: Tab): { title: string; icon?: IconType; badge?: { icon: string; color: string } } {
@@ -40,6 +41,23 @@ const EASE = "cubic-bezier(0.4, 0, 0.2, 1)";
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const GONE = { width: "0px", minWidth: "0px", paddingLeft: "0px", paddingRight: "0px", marginRight: `${-GAP}px`, opacity: 0 };
 
+/** Opening a page drops frames in the very moment a tab grows or shrinks: step by at most one frame's worth, so it never jumps. */
+function stepped(motion: Animation, duration: number) {
+  motion.pause();
+  let last = performance.now();
+  const step = () => {
+    if (motion.playState !== "paused") return;
+    const now = performance.now();
+    const at = Number(motion.currentTime ?? 0) + Math.min(now - last, 20);
+    last = now;
+    if (at >= duration) return motion.finish();
+    motion.currentTime = at;
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+  return motion;
+}
+
 interface TabItemProps {
   tab: Tab;
   active: boolean;
@@ -52,10 +70,13 @@ interface TabItemProps {
   shift: number;
   /** Many tabs open: keep little more than the icons. */
   dense: boolean;
+  /** Its right-click menu is open. */
+  marked: boolean;
   onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => void;
+  onContextMenu: (e: ReactMouseEvent) => void;
 }
 
-function TabItem({ tab, active, only, enter, closing, onGone, drag, shift, dense, onPointerDown }: TabItemProps) {
+function TabItem({ tab, active, only, enter, closing, onGone, drag, shift, dense, marked, onPointerDown, onContextMenu }: TabItemProps) {
   const meta = useTabMeta(tab);
   const { closeTab } = useApp.getState();
   const mine = drag?.id === tab.id;
@@ -75,28 +96,12 @@ function TabItem({ tab, active, only, enter, closing, onGone, drag, shift, dense
     node.toggleAttribute("data-resizing", label.scrollWidth <= label.clientWidth);
     const timing = { duration: calm() ? 1 : RESIZE_MS, easing: EASE };
     if (closing) {
-      motion.current = node.animate([{ width: `${from ?? to}px` }, GONE], { ...timing, fill: "forwards" });
+      motion.current = stepped(node.animate([{ width: `${from ?? to}px` }, GONE], { ...timing, fill: "forwards" }), timing.duration);
       motion.current.onfinish = () => onGone(tab.id);
     } else if (from == null) {
-      if (enter) {
-        // The new page mounts in this same moment and drops frames: step by at most one frame's worth, so growing never jumps.
-        const grow = node.animate([GONE, { width: `${to}px` }], timing);
-        motion.current = grow;
-        grow.pause();
-        let last = performance.now();
-        const step = () => {
-          if (grow.playState !== "paused") return;
-          const now = performance.now();
-          const at = Number(grow.currentTime ?? 0) + Math.min(now - last, 20);
-          last = now;
-          if (at >= timing.duration) return grow.finish();
-          grow.currentTime = at;
-          requestAnimationFrame(step);
-        };
-        requestAnimationFrame(step);
-      }
+      if (enter) motion.current = stepped(node.animate([GONE, { width: `${to}px` }], timing), timing.duration);
     } else if (Math.abs(from - to) > 0.5) {
-      motion.current = node.animate([{ width: `${from}px` }, { width: `${to}px` }], timing);
+      motion.current = stepped(node.animate([{ width: `${from}px` }, { width: `${to}px` }], timing), timing.duration);
     }
     const moving = motion.current;
     if (moving?.playState === "running" || moving?.playState === "paused") moving.finished.then(() => motion.current === moving && node.removeAttribute("data-resizing")).catch(() => {});
@@ -112,6 +117,7 @@ function TabItem({ tab, active, only, enter, closing, onGone, drag, shift, dense
       aria-selected={active}
       inert={closing}
       onPointerDown={onPointerDown}
+      onContextMenu={onContextMenu}
       onAuxClick={(e) => e.button === 1 && !only && closeTab(tab.id)}
       title={meta.title}
       style={{
@@ -122,7 +128,7 @@ function TabItem({ tab, active, only, enter, closing, onGone, drag, shift, dense
       className={cn(
         "tab group/tab relative flex max-w-[200px] cursor-default touch-none select-none items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-medium",
         dense ? "min-w-[31px] px-2" : "min-w-[42px] px-3",
-        active ? "text-fg" : "text-fg-3 hover:bg-hover hover:text-fg",
+        active ? "text-fg" : marked ? "bg-hover text-fg" : "text-fg-3 hover:bg-hover hover:text-fg",
         mine ? "z-20" : drag ? "z-0" : "z-10",
       )}
     >
@@ -162,6 +168,22 @@ export function TabStrip() {
   const strip = useRef<HTMLDivElement>(null);
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
+
+  const ctx = useContextMenu();
+  const [menuTab, setMenuTab] = useState("");
+  const menuItems = (): MenuItem[] => {
+    const { closeTab, closeTabsAround, closeAllTabs } = useApp.getState();
+    const at = tabs.findIndex((t) => t.id === menuTab);
+    const only = tabs.length === 1;
+    return [
+      { label: "Close", icon: XIcon, hint: menuTab === activeTab && !only ? "Ctrl+W" : undefined, disabled: only, onSelect: () => closeTab(menuTab) },
+      { label: "Close others", icon: SubtractSquareIcon, disabled: only, onSelect: () => closeTabsAround(menuTab, "both") },
+      { label: "Close to the left", icon: ArrowLineLeftIcon, disabled: at <= 0, onSelect: () => closeTabsAround(menuTab, "left") },
+      { label: "Close to the right", icon: ArrowLineRightIcon, disabled: at === tabs.length - 1, onSelect: () => closeTabsAround(menuTab, "right") },
+      { separator: true, label: "" },
+      { label: "Close all", icon: XSquareIcon, disabled: only && tabs[0].route.name === "home", onSelect: closeAllTabs },
+    ];
+  };
 
   // Closed tabs stay on screen, after the tab they followed, until they have shrunk away.
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -320,7 +342,12 @@ export function TabStrip() {
               drag={drag}
               shift={open ? shiftFor(i) : 0}
               dense={tabs.length > 12}
+              marked={ctx.open && menuTab === tab.id}
               onPointerDown={(e) => begin(e, tab.id, i)}
+              onContextMenu={(e) => {
+                setMenuTab(tab.id);
+                ctx.onContextMenu(e);
+              }}
             />
           );
         })}
@@ -334,6 +361,7 @@ export function TabStrip() {
           <Icon icon={PlusIcon} size={14} />
         </button>
       </div>
+      <Menu open={ctx.open} onClose={ctx.close} anchor={ctx.anchor} point={ctx.point} items={menuItems()} />
     </div>
   );
 }

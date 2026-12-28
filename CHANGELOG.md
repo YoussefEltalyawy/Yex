@@ -9,6 +9,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### iOS companion 1.8.0 (build 24)
 - Added: a reminder before each session or event with a set time, 30 minutes ahead unless you pick another time in Notifications. Cancelled ones stay quiet, and moved ones remind at their new time.
 
+## [0.8.2] - 2026-12-28
+
+### Desktop
+- Added: right-click a tab to close it, the others, everything to its left or right, or all of them. Closing all leaves a fresh Home tab.
+- Changed: a new tab opens at the end of the row, not beside the open one.
+- Fixed: a review keeps its place when you switch tabs or go back to it. It used to start again with the cards shuffled anew, forgetting the ones marked Again, the streak and a half-written answer. It still notices cards that were edited, deleted or reviewed elsewhere meanwhile.
+- Fixed: turning shuffle on or off mid-review no longer drops the cards waiting for a second go.
+- Fixed: in dark mode, the words, clock and buttons on Focus were nearly invisible over light backgrounds such as Moss. They now turn dark there, as in light mode.
+- Fixed: a closing or renamed tab could jump to its new size when a heavy page opened in the same moment.
+
 ## [0.8.1] - 2026-12-27
 
 ### Desktop
@@ -264,7 +274,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SwiftUI iPhone companion app with widgets, notifications, stats, RTL support, and sync.
 - Light and dark themes, interface zoom, color palettes, Mica/Acrylic/solid window materials, and Arabic-aware Markdown rendering.
 
-[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/YoussefEltalyawy/Yex/compare/v0.7.0...v0.7.1

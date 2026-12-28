@@ -75,6 +75,8 @@ After every change/version, run `npm run app:build` — it builds the installer 
 
   - **Micro-interactions are part of every feature**, not polish: decide how each thing appears, leaves, moves and responds before writing it. Nothing may pop in or vanish. Use `Collapse`, `MotionList` and `usePresence` from `src/ui/Motion.tsx`; `Popover`, `Menu`, `Dialog` and `PanelSlot` already animate both ways. Closing content is `inert`.
 
+- A part of the page can have its own theme: `.dark` inside light mode, `.light` inside dark mode (Focus scenes). New colour tokens and `.dark` rules must cover both.
+- Switching tabs unmounts the page. What must survive it is kept by the route's `params` object, as `src/modules/study/reviewSession.ts` does.
 - Window dragging uses `data-tauri-drag-region` only. Never use CSS `app-region`: WebView2 recalculates those areas on the window's own thread whenever anything near them moves, and animated tabs froze the app for up to 20 seconds.
 
 ## Performance rules
