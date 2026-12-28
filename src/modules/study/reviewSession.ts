@@ -52,9 +52,10 @@ const asked = ({ item }: QueueItem) =>
 /**
  * Catches up with what happened to the cards while the review was away: edits show, and what was deleted,
  * mastered or already reviewed elsewhere is gone. `dueBy` is null when the session isn't limited to due cards.
+ * Practice is the other way round: it goes over mastered cards, and one that stopped being mastered is gone.
  * Cards already passed are left alone. `changed` says the card on screen now asks something else.
  */
-export function catchUp(queue: QueueItem[], idx: number, fresh: Map<string, Mistake | Flashcard>, dueBy: string | null): { queue: QueueItem[]; changed: boolean } {
+export function catchUp(queue: QueueItem[], idx: number, fresh: Map<string, Mistake | Flashcard>, dueBy: string | null, practice = false): { queue: QueueItem[]; changed: boolean } {
   const seen = new Set(queue.slice(0, idx).map((q) => q.item.id));
   const next = queue.slice(0, idx);
   for (const q of queue.slice(idx)) {
@@ -62,7 +63,7 @@ export function catchUp(queue: QueueItem[], idx: number, fresh: Map<string, Mist
     if (!item) continue;
     // A card marked "Again" was just moved to tomorrow, and is still owed its second go.
     const again = seen.has(item.id);
-    if (!again && (item.status === "mastered" || (dueBy && (item.next_review_at ?? "") > dueBy))) continue;
+    if (!again && ((item.status === "mastered") !== practice || (dueBy && (item.next_review_at ?? "") > dueBy))) continue;
     seen.add(item.id);
     next.push({ kind: q.kind, item } as QueueItem);
   }

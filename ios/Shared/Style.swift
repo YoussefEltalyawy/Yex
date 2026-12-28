@@ -33,9 +33,28 @@ extension Color {
         self.init(red: Double((hex >> 16) & 255) / 255, green: Double((hex >> 8) & 255) / 255, blue: Double(hex & 255) / 255)
     }
 }
+/// Whether the first letter a reader sees is Arabic. Formatting such as `<mark data-tint="sky">` or `[!tip]` is written in
+/// Latin letters but never shown, so it doesn't count.
 func isRTL(_ text: String) -> Bool {
-    for c in text.unicodeScalars where CharacterSet.letters.contains(c) {
-        return (0x0590...0x08FF).contains(c.value) || (0xFB1D...0xFEFF).contains(c.value)
+    let s = text.unicodeScalars
+    var i = s.startIndex
+    while i < s.endIndex {
+        let c = s[i]
+        let next = s.index(after: i)
+        if next < s.endIndex, c == "<" || c == "[" {
+            let after = s[next]
+            let opensTag = c == "<" && (after == "/" || (after.isASCII && after.properties.isAlphabetic))
+            let opensCallout = c == "[" && after == "!"
+            let close: Unicode.Scalar = c == "<" ? ">" : "]"
+            if opensTag || opensCallout, let end = s[next...].firstIndex(of: close) {
+                i = s.index(after: end)
+                continue
+            }
+        }
+        if CharacterSet.letters.contains(c) {
+            return (0x0590...0x08FF).contains(c.value) || (0xFB1D...0xFEFF).contains(c.value)
+        }
+        i = next
     }
     return false
 }

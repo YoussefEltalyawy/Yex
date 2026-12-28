@@ -43,6 +43,7 @@ final class AppModel {
     private(set) var attachmentsVersion = 0
     /// Bumped whenever any table's rows change.
     private(set) var revision = 0
+    @ObservationIgnored private var usualTimes: UsualTimes?
     @ObservationIgnored let db: Database
     @ObservationIgnored let deviceID: String
     @ObservationIgnored private let syncDB: Database
@@ -107,6 +108,7 @@ final class AppModel {
                 if next != table.rows {
                     table.rows = next
                     revision &+= 1
+                    if name == "task" || name == "focus_session" { usualTimes = nil }
                     if ["exam", "event", "task", "mistake", "flashcard"].contains(name) { scheduleReminders() }
                     if ["exam", "task", "mistake", "flashcard", "subject", "focus_session"].contains(name) { widgetData = true }
                 }
@@ -133,6 +135,14 @@ final class AppModel {
     func setting(_ key: String, _ value: Value) { perform(["kv"]) { try db.setSetting(key, value) } }
     func review(_ id: String, _ grade: String, entity: String = "mistake") -> Bool {
         perform([entity]) { _ = try db.review(id, grade: grade, entity: entity) }
+    }
+    /// Worked out once per change, not once per task row.
+    var usual: UsualTimes {
+        let tasks = records("task"), sessions = records("focus_session")
+        if let usualTimes { return usualTimes }
+        let fresh = UsualTimes(tasks: tasks, sessions: sessions)
+        usualTimes = fresh
+        return fresh
     }
     var dueCards: [Row] {
         let today = Dates.day()

@@ -93,7 +93,7 @@ export const BareInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLIn
   return <input ref={ref} dir="auto" className={cn("w-full bg-transparent outline-none placeholder:text-fg-4", className)} {...rest} />;
 });
 
-export function AutoTextarea({ className, value, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function AutoTextarea({ className, value, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { "data-attempt"?: boolean }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;

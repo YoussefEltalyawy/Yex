@@ -117,7 +117,7 @@ struct TaskRow: View {
                 let subtasks = Subtask.list(task.data.values("subtasks"))
                 let progress = subtasks.isEmpty ? "" : "\(subtasks.filter(\.done).count)/\(subtasks.count)"
                 let meta = [subject?["name"] ?? "", progress, showDue || overdue ? relativeDay(task["due_date"]) : "", model.time(task["due_time"]),
-                            repeatDays.isEmpty ? "" : RepeatRule.label(repeatDays)].filter { !$0.isEmpty }
+                            repeatDays.isEmpty ? "" : RepeatRule.label(repeatDays), usually(done)].filter { !$0.isEmpty }
                 if !meta.isEmpty {
                     HStack(spacing: 5) {
                         if let subject { Circle().fill(theme.tint(subject["color"])).frame(width: 6, height: 6) }
@@ -134,6 +134,10 @@ struct TaskRow: View {
             }
         }
         .textDirection(task["title"])
+    }
+    private func usually(_ done: Bool) -> String {
+        guard !done, task.data["estimate_min"]?.number == nil else { return "" }
+        return model.usual.task(id: task.id, subject: task["subject_id"], title: task["title"]).map { "usually \($0.text)" } ?? ""
     }
     /// Completing plays the tick and draws the strike first, then saves so the row can leave.
     private func toggle() {
@@ -173,11 +177,18 @@ struct TaskSheet: View {
     @State private var loaded = false
     var body: some View {
         Sheet(title: task == nil ? "New task" : "Edit task", save: save) {
+            let usual = model.usual
             Section {
                 TextField("What needs doing?", text: $title).textDirection(title)
                 TextField("Notes", text: $notes, axis: .vertical).lineLimit(2...6).textDirection(notes)
+            } footer: {
+                if let u = usual.task(id: task?.id ?? "", subject: subject, title: title) {
+                    Text("Usually takes you \(u.text), from the last \(u.times) like it.")
+                }
             }
-            SubtasksSection(items: $subtasks, draft: $newSubtask)
+            SubtasksSection(items: $subtasks, draft: $newSubtask) { part in
+                usual.part(part, id: task?.id ?? "", subject: subject, title: title)?.text
+            }
             Section {
                 Picker("Priority", selection: $priority) { ForEach(["none", "low", "medium", "high"], id: \.self) { Text(pretty($0)).tag($0) } }
                     .pickerStyle(.segmented)

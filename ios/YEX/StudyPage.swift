@@ -113,7 +113,8 @@ struct SubjectPage: View {
         let byChapter = Dictionary(grouping: lessons) { $0["chapter_id"] }
         let byLesson = Dictionary(grouping: mistakes) { $0["lesson_id"] }
         let open = mistakes.filter { $0["status"] != "mastered" }.count
-        let openCards = model.records("flashcard").filter { $0["subject_id"] == subjectID && $0["status"] != "mastered" }.count
+        let cards = model.records("flashcard").filter { $0["subject_id"] == subjectID }
+        let openCards = cards.filter { $0["status"] != "mastered" }.count
         let done = lessons.filter(isDone).count
         let today = Dates.day()
         let exams = model.records("exam").filter { $0["subject_id"] == subjectID && $0["status"] == "upcoming" && $0["date"] >= today }.sorted { $0["date"] < $1["date"] }
@@ -138,10 +139,12 @@ struct SubjectPage: View {
                         ProgressView(value: lessons.isEmpty ? 0 : Double(done) / Double(lessons.count)).tint(theme.tint(color))
                         Text("\(lessons.isEmpty ? 0 : Int((Double(done) / Double(lessons.count) * 100).rounded()))%")
                             .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(theme.tintInk(color))
-                        if open + openCards > 0 {
-                            Button("Review \(open + openCards)", systemImage: "brain.head.profile") { router.review = .subject(subjectID) }
-                                .font(.caption.weight(.semibold)).yexButton()
+                        ReviewOrPractice(open: open + openCards, mastered: mistakes.count + cards.count - open - openCards) {
+                            router.review = .subject(subjectID)
+                        } practice: {
+                            router.review = .practising(subject: subjectID)
                         }
+                        .font(.caption.weight(.semibold))
                     }
                     ForEach(chapters) { c in
                         ChapterCard(chapter: c, lessons: byChapter[c.id] ?? [], mistakes: byLesson)
@@ -411,7 +414,11 @@ struct LessonPage: View {
     @ViewBuilder private func cardsTab(_ cards: [Row]) -> some View {
         let open = cards.filter { $0["status"] != "mastered" }.count
         HStack(spacing: 10) {
-            if open > 0 { Button("Review \(open)", systemImage: "rectangle.on.rectangle.angled") { router.review = .lesson(lessonID, source: .flashcards) }.yexButton() }
+            ReviewOrPractice(open: open, mastered: cards.count - open, icon: "rectangle.on.rectangle.angled") {
+                router.review = .lesson(lessonID, source: .flashcards)
+            } practice: {
+                router.review = .practising(lesson: lessonID, source: .flashcards)
+            }
             Spacer()
             Button("New card", systemImage: "plus") { addingCard = true }.yexButton(prominent: true)
         }
@@ -438,7 +445,11 @@ struct LessonPage: View {
             }
         }
         HStack(spacing: 10) {
-            if open > 0 { Button("Review \(open)", systemImage: "brain.head.profile") { router.review = .lesson(lessonID, source: .mistakes) }.yexButton() }
+            ReviewOrPractice(open: open, mastered: mistakes.count - open, onMastered: filter == "mastered") {
+                router.review = .lesson(lessonID, source: .mistakes)
+            } practice: {
+                router.review = .practising(lesson: lessonID, source: .mistakes)
+            }
             Spacer()
             Button("Log mistake", systemImage: "plus") { logging = true }.yexButton(prominent: true)
         }
@@ -627,7 +638,6 @@ struct MistakeCard: View {
         let correct = m.data["correct_choice"]?.int
         let hasAnswer = isMcq ? correct != nil || !m["explanation"].isEmpty || !m["my_answer"].isEmpty
             : !(m["correct_answer"].isEmpty && m["my_answer"].isEmpty && m["explanation"].isEmpty && points.isEmpty)
-        let status = statusMeta[m["status"]] ?? statusMeta["open"]!
         let kind = m["kind"].isEmpty ? "concept" : m["kind"]
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
@@ -638,9 +648,7 @@ struct MistakeCard: View {
                         let got = m.data["marks"]?.number ?? 0
                         Badge(title: "\(marksText(got))/\(marksText(max))", color: got / Swift.max(max, 1) >= 0.85 ? "mint" : got / Swift.max(max, 1) >= 0.5 ? "butter" : "rose")
                     }
-                    HStack(spacing: 4) { Circle().fill(theme.tint(status.tint)).frame(width: 6, height: 6); Text(status.label).contentTransition(.interpolate) }
-                        .animation(.snappy, value: m["status"])
-                        .font(.caption2.weight(.medium)).foregroundStyle(theme.muted)
+                    MemoryMark(memory: CardMemory(m))
                     Spacer(minLength: 0)
                     Menu {
                         Button("Edit", systemImage: "pencil") { editing = true }

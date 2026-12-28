@@ -594,6 +594,7 @@ button {
 .lift { transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out); }
 .lift:hover { transform: translateY(-1px); }
 .anim-fade { animation: fade-in 160ms var(--ease-out); }
+@keyframes next-fill { from { transform: scaleX(0); } }
 .anim-pop { animation: pop-in 160ms var(--ease-out); transform-origin: top center; }
 .anim-rise { animation: rise-in 260ms var(--ease-out) both; }
 /* Exits are a little quicker than entrances. Durations match the timers in Motion.tsx and overlay.tsx. */

@@ -8,9 +8,9 @@ enum ReviewQueue {
         let multi = scope.isMulti
         let lessonSet = Set(scope.lessons)
         let chapterSet = Set(scope.chapters)
-        let dueOnly = !scope.all && (multi || scope.lesson == nil)
+        let dueOnly = !scope.all && !scope.practice && (multi || scope.lesson == nil)
         func keep(_ r: Row) -> Bool {
-            guard r["status"] != "mastered" else { return false }
+            guard (r["status"] == "mastered") == scope.practice else { return false }
             if multi {
                 let inLesson = !r["lesson_id"].isEmpty && lessonSet.contains(r["lesson_id"])
                 let inChapter = !r["chapter_id"].isEmpty && chapterSet.contains(r["chapter_id"])
@@ -72,6 +72,10 @@ struct ReviewSession: View {
     @State private var streak = 0
     @State private var wrongs: CGFloat = 0
     @State private var rights = 0
+    @State private var change: MemoryStep?
+    /// Scrolling after a right answer in practice means still reading, so the next card waits.
+    @State private var held = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     private let grades: [(id: String, tint: String)] = [("again", "rose"), ("hard", "peach"), ("good", "sky"), ("easy", "mint")]
 
     var body: some View {
@@ -84,12 +88,15 @@ struct ReviewSession: View {
                         if let row = model.row(item.entity, item.id) {
                             ScrollView { card(item, row).padding(18).padding(.bottom, 24) }
                                 .scrollDismissesKeyboard(.interactively)
-                                .safeAreaInset(edge: .bottom) { VStack(spacing: 8) { bottomBar(item, row) }.padding(.horizontal, 18).padding(.bottom, 8) }
+                                .onScrollPhaseChange { _, phase in if phase == .interacting { held = true } }
+                                .safeAreaInset(edge: .bottom) { VStack(spacing: 8) { bottomBar(item, row, at: index) }.padding(.horizontal, 18).padding(.bottom, 8) }
                                 .id("\(index)-\(item.id)")
                                 .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
                         } else {
                             Color.clear.onAppear { index += 1 }
                         }
+                    } else if scope.practice {
+                        practiceSummary(queue)
                     } else { summary(queue.count) }
                 }
             }
@@ -98,6 +105,9 @@ struct ReviewSession: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close") }
+                ToolbarItem(placement: .principal) {
+                    SessionTitle(title: queue.map { index < $0.count ? "\(index + 1) of \($0.count)" : "Done" } ?? "Review", change: change)
+                }
                 if let queue, index < queue.count {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { toggleShuffle() } label: {
@@ -143,7 +153,9 @@ struct ReviewSession: View {
         guard let q = queue, index < q.count else { return }
         let head = Array(q.prefix(index + 1))
         let keep = Set(head)
-        let rest = baseOrder.filter { !keep.contains($0) }
+        // Cards marked Again are waiting for a second go, behind the ones not seen yet.
+        let waiting = q.dropFirst(index + 1).filter { keep.contains($0) }
+        let rest = baseOrder.filter { !keep.contains($0) } + waiting
         queue = head + (shuffle ? ReviewQueue.shuffle(rest) : rest)
     }
 
@@ -157,6 +169,7 @@ struct ReviewSession: View {
                 if let subject { Tile(icon: subjectIcon(subject["icon"]), color: subject["color"], size: 26) }
                 Text([subject?["name"] ?? "", lesson?["name"] ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption.weight(.medium)).foregroundStyle(theme.muted).lineLimit(1)
                 Spacer(minLength: 0)
+                MemoryMark(memory: CardMemory(row))
                 if item.entity == "flashcard" {
                     let f = format(row)
                     if anyOrder(row) { Badge(title: "Any order", color: "lilac") }
@@ -323,7 +336,19 @@ struct ReviewSession: View {
         clozeInputs[i] = v
     }
 
+    /// Missed earlier in this practice, so it is in review again and graded like any other card.
+    private func secondGo(_ item: ReviewItem, at: Int) -> Bool { scope.practice && (queue?.prefix(at).contains(item) ?? false) }
+    /// In practice a tapped answer is already right or wrong, so there is nothing to ask. A sentence that is only partly
+    /// right still asks, since the typing may be all that was wrong.
+    private func settled(_ item: ReviewItem, _ row: Row) -> Bool {
+        guard scope.practice, revealed, suggested(item, row) != nil else { return false }
+        return picked != nil || pickedBool != nil || (clozeChecked && clozeScores(row).allSatisfy { $0 >= 1 })
+    }
     private func suggested(_ item: ReviewItem, _ row: Row) -> String? {
+        guard let v = verdict(item, row) else { return nil }
+        return scope.practice ? (v == "again" || v == "hard" ? "again" : "good") : v
+    }
+    private func verdict(_ item: ReviewItem, _ row: Row) -> String? {
         guard revealed else { return nil }
         if item.entity == "mistake" {
             if interactiveMistake(row), let p = picked { return p == row.data["correct_choice"]?.int ? "good" : "again" }
@@ -347,8 +372,25 @@ struct ReviewSession: View {
         }
     }
 
-    @ViewBuilder private func bottomBar(_ item: ReviewItem, _ row: Row) -> some View {
-        if revealed {
+    private struct Choice: Identifiable { var id: String; var label: String; var note: String; var tint: String }
+    private func choices(_ item: ReviewItem, _ row: Row, at: Int) -> [Choice] {
+        if scope.practice {
+            return [Choice(id: "again", label: "Missed it", note: "Back in your reviews", tint: "rose"),
+                    Choice(id: "good", label: "Got it", note: secondGo(item, at: at) ? "Comes back tomorrow" : "Stays mastered", tint: "mint")]
+        }
+        return grades.map { g in
+            let d = ReviewQueue.days(reviewCount: row.data.int("review_count"), grade: g.id)
+            return Choice(id: g.id, label: pretty(g.id), note: d == 1 ? "1 day" : "\(d) days", tint: g.tint)
+        }
+    }
+
+    /// `at` is the card's place in the queue, so a second tap while it slides away can't grade the next one.
+    @ViewBuilder private func bottomBar(_ item: ReviewItem, _ row: Row, at: Int) -> some View {
+        if settled(item, row) {
+            let right = suggested(item, row) == "good"
+            PracticeVerdict(right: right, again: secondGo(item, at: at), held: held || voiceOver) { grade(item, right ? "good" : "again", at: at) }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else if revealed {
             let s = suggested(item, row)
             // An answer that was only opened can be closed again; a picked or checked one counts.
             if picked == nil && pickedBool == nil && !clozeChecked {
@@ -363,12 +405,11 @@ struct ReviewSession: View {
                 .transition(.opacity)
             }
             HStack(spacing: 6) {
-                ForEach(grades, id: \.id) { g in
-                    let d = ReviewQueue.days(reviewCount: row.data.int("review_count"), grade: g.id)
-                    Button { grade(item, g.id) } label: {
+                ForEach(choices(item, row, at: at)) { g in
+                    Button { grade(item, g.id, at: at) } label: {
                         VStack(spacing: 2) {
-                            Text(pretty(g.id)).font(.subheadline.weight(.semibold))
-                            Text(d == 1 ? "1 day" : "\(d) days").font(.caption2).opacity(0.75)
+                            Text(g.label).font(.subheadline.weight(.semibold))
+                            Text(g.note).font(.caption2).opacity(0.75)
                         }
                         .frame(maxWidth: .infinity).frame(height: 54)
                         .foregroundStyle(s == g.id ? Color.white : theme.tintInk(g.tint))
@@ -390,6 +431,7 @@ struct ReviewSession: View {
     }
 
     private func feedback(_ right: Bool) {
+        held = false
         Feedback.play(right ? .correct : .wrong)
         if right { rights += 1 } else { withAnimation(.linear(duration: 0.4)) { wrongs += 1 } }
     }
@@ -418,8 +460,17 @@ struct ReviewSession: View {
         let blanks = Cloze.blanks(c["front"])
         return Cloze.order(blanks.indices.map(input), blanks, anyOrder: anyOrder(c))
     }
-    private func grade(_ item: ReviewItem, _ g: String) {
-        guard model.review(item.id, g, entity: item.entity) else { return }
+    private func grade(_ item: ReviewItem, _ g: String, at: Int) {
+        guard at == index, let before = model.row(item.entity, item.id) else { return }
+        // Practice notes that the card was seen and leaves the ladder alone, which would unmaster one mastered by hand.
+        let keeps = scope.practice && g != "again" && !secondGo(item, at: at)
+        let saved = keeps
+            ? model.save(item.entity, item.id, ["review_count": .int(before.data.int("review_count") + 1), "last_reviewed_at": .text(Dates.stamp())])
+            : model.review(item.id, g, entity: item.entity)
+        guard saved else { return }
+        let now = model.row(item.entity, item.id) ?? before
+        change = MemoryStep(from: CardMemory(before), to: CardMemory(now), n: (change?.n ?? 0) + 1)
+        held = false
         Feedback.play(.swish)
         tally[g, default: 0] += 1
         streak = g == "again" ? 0 : (g == "good" || g == "easy") ? streak + 1 : streak
@@ -428,6 +479,69 @@ struct ReviewSession: View {
             index += 1; revealed = false; hintShown = false; picked = nil; pickedBool = nil
             clozeInputs = []; clozeChecked = false; attempt = ""; covered = []
         }
+    }
+
+    /// Every unit has its Grammar, so a lesson says which one it is.
+    private var scopeName: String {
+        let lesson = model.row("lesson", scope.lesson ?? "")
+        let names: [String] = lesson.map { [model.row("chapter", $0["chapter_id"])?["name"] ?? "", $0["name"]] } ?? [model.subject(scope.subject ?? "")?["name"] ?? ""]
+        // Isolated, so an Arabic name and an English one keep their own directions on one line.
+        return names.filter { !$0.isEmpty }.map { "\u{2068}\($0)\u{2069}" }.joined(separator: " · ")
+    }
+    /// A lesson or subject is only known by heart when nothing in it was left out.
+    private var nothingLeft: Bool {
+        guard scope.lesson != nil || scope.subject != nil else { return false }
+        let rows = (scope.source == .mistakes ? [] : model.records("flashcard")) + (scope.source == .flashcards ? [] : model.records("mistake"))
+        return !rows.contains { r in
+            r["status"] != "mastered" && (scope.lesson.map { r["lesson_id"] == $0 } ?? (r["subject_id"] == scope.subject))
+        }
+    }
+    private func practiceSummary(_ queue: [ReviewItem]) -> some View {
+        // Each card once, however often it came round.
+        let times = Dictionary(queue.map { ($0, 1) }, uniquingKeysWith: +)
+        let practised = times.count
+        let missed = times.values.filter { $0 > 1 }.count
+        let right = practised - missed
+        let name = scopeName
+        let title: String = practised == 0 ? "Nothing to practise here" : missed == 0 && !name.isEmpty && nothingLeft ? "\(name), by heart" : "Practice complete"
+        let line: String = practised == 0 ? "Practice goes over what you've mastered, and nothing here is mastered yet."
+            : missed > 0 ? "\(right) of \(practised) right first time. What you missed is back in your reviews, starting tomorrow."
+            : practised == 1 ? "You still know it." : "All \(practised) right."
+        return VStack(spacing: 20) {
+            Spacer(minLength: 0)
+            if practised > 0 {
+                MoonRise(lit: Double(right) / Double(practised)).foregroundStyle(theme.accent)
+            } else {
+                Moon(lit: 0, size: 76).foregroundStyle(theme.muted)
+            }
+            VStack(spacing: 8) {
+                Text(title).font(.yexSerif(size: 28, weight: .semibold)).serifTracking(-0.5)
+                Text(line).font(.subheadline).foregroundStyle(theme.muted).frame(maxWidth: 300)
+            }
+            .multilineTextAlignment(.center)
+            if missed > 0 {
+                HStack(spacing: 10) {
+                    ForEach([(label: "Missed it", count: missed, tint: "rose"), (label: "Got it", count: right, tint: "mint")], id: \.label) { t in
+                        VStack(spacing: 4) {
+                            Text("\(t.count)").font(.title2.weight(.bold)).monospacedDigit().foregroundStyle(theme.tintInk(t.tint))
+                            Text(t.label).font(.caption.weight(.medium)).foregroundStyle(theme.tintInk(t.tint).opacity(0.8))
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, 12)
+                        .background(theme.tint(t.tint).opacity(theme.dark ? 0.20 : 0.14), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                }
+                .frame(maxWidth: 260)
+            }
+            Spacer(minLength: 0)
+            Button { dismiss() } label: {
+                Text("Done").font(.headline).frame(maxWidth: .infinity).frame(height: 34)
+            }
+            .yexButton(prominent: true)
+        }
+        .padding(.horizontal, 24).padding(.vertical, 28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay { if practised > 0 { Confetti() } }
+        .onAppear { if practised > 0 { Feedback.play(.success) } }
     }
 
     private func summary(_ count: Int) -> some View {

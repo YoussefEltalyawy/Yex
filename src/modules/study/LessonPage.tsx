@@ -53,6 +53,26 @@ function Tabs({ value, onChange, mistakeCount, cardCount }: { value: string; onC
   );
 }
 
+/** Review while something is still open, practice once it is mastered or while looking at the mastered ones. */
+function ReviewOrPractice({ review, open, mastered, onMastered, lesson, source }: { review: string; open: number; mastered: number; onMastered: boolean; lesson: string; source: "mistakes" | "flashcards" }) {
+  if (!open && !mastered) return null;
+  const practice = mastered > 0 && (onMastered || !open);
+  return (
+    <Button
+      // A new button per state, so the one taking over fades in.
+      key={String(practice)}
+      className="anim-fade"
+      size="sm"
+      variant="ghost"
+      icon={BrainIcon}
+      title={practice ? "Go over what you've mastered" : undefined}
+      onClick={() => navigate("review", practice ? { practice: "1", lesson, source } : { lesson, ...(source === "flashcards" ? { source } : {}) })}
+    >
+      {practice ? "Practice again" : review}
+    </Button>
+  );
+}
+
 export default function LessonPage({ params }: PageProps) {
   const { data: lesson, isLoading } = useRow("lesson", params.id);
   const { data: chapter } = useRow("chapter", lesson?.chapter_id);
@@ -206,7 +226,7 @@ export default function LessonPage({ params }: PageProps) {
               />
             ) : tab === "mistakes" ? (
               <div className="anim-fade">
-                <div className="mb-4 flex items-center gap-2">
+                <div className="mb-4 flex flex-wrap items-center gap-2 [&_[role=tab]]:whitespace-nowrap">
                   <Segmented
                     size="sm"
                     value={filter}
@@ -223,20 +243,17 @@ export default function LessonPage({ params }: PageProps) {
                     value={fmt}
                     onChange={setFmt}
                     options={[
-                      { value: "all", label: "Any type" },
+                      { value: "all", label: "Any" },
                       { value: "mcq", label: `MCQ ${mistakes.filter((m) => m.format === "mcq").length}` },
                       { value: "essay", label: `Essay ${mistakes.filter((m) => m.format === "essay").length}` },
                     ]}
                   />
-                  <div className="flex-1" />
-                  {due > 0 && (
-                    <Button size="sm" variant="ghost" icon={BrainIcon} onClick={() => navigate("review", { lesson: lesson.id })}>
-                      Review · {due}
+                  <div className="ml-auto flex shrink-0 items-center gap-2">
+                    <ReviewOrPractice review={`Review · ${due}`} open={due} mastered={mistakes.length - due} onMastered={filter === "mastered"} lesson={lesson.id} source="mistakes" />
+                    <Button size="sm" variant="solid" icon={PlusIcon} onClick={() => setAdding(true)}>
+                      Log mistake
                     </Button>
-                  )}
-                  <Button size="sm" variant="solid" icon={PlusIcon} onClick={() => setAdding(true)}>
-                    Log mistake
-                  </Button>
+                  </div>
                 </div>
                 <div className="space-y-3">
                   {shown.map((m) => (
@@ -285,11 +302,7 @@ export default function LessonPage({ params }: PageProps) {
                     ]}
                   />
                   <div className="ml-auto flex shrink-0 items-center gap-2">
-                    {studyableCards > 0 && (
-                      <Button size="sm" variant="ghost" icon={BrainIcon} onClick={() => navigate("review", { lesson: lesson.id, source: "flashcards" })}>
-                        Study {studyableCards}
-                      </Button>
-                    )}
+                    <ReviewOrPractice review={`Study ${studyableCards}`} open={studyableCards} mastered={flashcards.length - studyableCards} onMastered={cardStatus === "mastered"} lesson={lesson.id} source="flashcards" />
                     <Button
                       size="sm"
                       variant="solid"

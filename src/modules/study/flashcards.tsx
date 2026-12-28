@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { relativeDay } from "@/lib/dates";
 import { useCreate, useLessonOutline, useList, useRemove, useUpdate } from "@/lib/query";
 import { toast } from "@/lib/toast";
-import type { Flashcard, FlashcardFormat, FlashcardStatus, Id } from "@/lib/types";
+import type { Flashcard, FlashcardFormat, Id } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button, Icon, IconButton, Input } from "@/ui/core";
 
@@ -27,6 +27,7 @@ import { Collapse } from "@/ui/Motion";
 import { Dialog, Segmented, Select, SwitchRow } from "@/ui/overlay";
 import { RichEditor } from "@/ui/RichEditor";
 import { clozeBlanks, clozePreviewMarkdown } from "./cloze";
+import { MemoryMark } from "./Memory";
 import { ChoiceList } from "./mistakes";
 
 export const FLASHCARD_FORMAT_LABEL: Record<FlashcardFormat, string> = {
@@ -43,18 +44,6 @@ const FORMAT_TINT: Record<FlashcardFormat, string> = {
   tf: "tint-teal",
 };
 
-const STATUS_LABEL: Record<FlashcardStatus, string> = {
-  new: "New",
-  learning: "Learning",
-  mastered: "Mastered",
-};
-
-const STATUS_TINT: Record<FlashcardStatus, string> = {
-  new: "tint-sand",
-  learning: "tint-butter",
-  mastered: "tint-mint",
-};
-
 export function FlashcardCard({ card, onEdit }: { card: Flashcard; onEdit: (c: Flashcard) => void }) {
   const remove = useRemove("flashcard", "Flashcard");
   const { data: subjects = [] } = useList("subject");
@@ -69,9 +58,7 @@ export function FlashcardCard({ card, onEdit }: { card: Flashcard; onEdit: (c: F
         {card.format === "cloze" && card.any_order && (
           <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tint-bg tint-text tint-lilac">Any order</span>
         )}
-        <span className={cn("inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tint-bg tint-text", STATUS_TINT[card.status])}>
-          {STATUS_LABEL[card.status]}
-        </span>
+        <MemoryMark item={card} className="px-0.5" />
         {subject && (
           <span className="truncate text-xs text-fg-3" dir="auto">
             {subject.name}

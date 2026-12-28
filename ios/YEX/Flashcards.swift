@@ -437,7 +437,6 @@ enum MathAnswer {
 
 let flashcardFormatLabel = ["basic": "Basic", "cloze": "Fill in blank", "mcq": "MCQ", "tf": "True / False"]
 let flashcardFormatTint = ["basic": "sky", "cloze": "lilac", "mcq": "peach", "tf": "teal"]
-let flashcardStatus: [String: (label: String, tint: String)] = ["new": ("New", "sand"), "learning": ("Learning", "butter"), "mastered": ("Mastered", "mint")]
 
 /// Due (or never-scheduled) open item.
 func isReviewDue(_ row: Row, today: String = Dates.day()) -> Bool {
@@ -456,13 +455,12 @@ struct FlashcardCard: View {
     var body: some View {
         let c = card
         let format = c["format"].isEmpty ? "basic" : c["format"]
-        let status = flashcardStatus[c["status"]] ?? flashcardStatus["new"]!
         let choices = c.data.values("choices").map { $0.string ?? "" }
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Badge(title: flashcardFormatLabel[format] ?? format, color: flashcardFormatTint[format] ?? "sky")
                 if format == "cloze" && c.data.flag("any_order") { Badge(title: "Any order", color: "lilac") }
-                Badge(title: status.label, color: status.tint)
+                MemoryMark(memory: CardMemory(c))
                 if showContext, let s = model.subject(c["subject_id"]) { Text(s["name"]).font(.caption).foregroundStyle(theme.muted).lineLimit(1) }
                 Spacer(minLength: 0)
                 if !c["next_review_at"].isEmpty && c["status"] != "mastered" {

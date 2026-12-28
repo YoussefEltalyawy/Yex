@@ -6,8 +6,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### iOS companion 1.9.0 (build 25)
+- Added: Practice again, for mistakes and flashcards you have mastered, as on the PC. It takes the place of Review once everything in a lesson or subject is mastered, and shows whenever you pick the Mastered filter. A right choice moves on by itself, a wrong one waits for Next, and a lesson with everything right is named with its chapter: "U1 · Grammar, by heart".
+- Added: every card shows how well you know it as a moon with a word beside it, and the moon of the card you just did shows for a moment in place of the counter.
+- Added: what similar work usually takes you, on tasks and on their parts, once there are three of a kind.
+- Changed: highlights are drawn like a real marker, with uneven ends and ink that pools at the start and end of the stroke, also while you edit a note.
+- Changed: a list of subtasks reads from the side most of them are written from.
+- Fixed: a table, formula, picture or code inside a coloured box or quote showed as raw text in a note. It is now drawn there, and can be edited.
+- Fixed: turning shuffle on or off mid-review no longer drops the cards waiting for a second go.
+- Fixed: an Arabic line that begins with a highlight was laid out from left to right, which put its words in the wrong order.
+
 ### iOS companion 1.8.0 (build 24)
 - Added: a reminder before each session or event with a set time, 30 minutes ahead unless you pick another time in Notifications. Cancelled ones stay quiet, and moved ones remind at their new time.
+
+## [0.8.5] - 2026-12-28
+
+### Desktop
+- Changed: while writing an essay answer in a review, Shift+Space shows the model answer, so there is no need to click out of the box first. Hiding the answer again puts you back where you were writing.
+
+## [0.8.4] - 2026-12-28
+
+### Desktop
+- Changed: practice no longer asks whether you got it when it already knows. A right choice, true or false, or fully right sentence moves on by itself, or at once with Next, Enter or Space, and waits while the pointer is on the answer. A wrong one waits for Next. A green or red message says what happens to the card.
+- Changed: a lesson known by heart is named with its chapter, as in "U1 · Grammar, by heart".
+- Changed: the moon of the card you just did leaves in about half the time.
+
+## [0.8.3] - 2026-12-28
+
+### Desktop
+- Added: Practice again, for mistakes and flashcards you have mastered. It takes the place of the Review button once everything in a lesson or subject is mastered, and shows in a lesson whenever you pick the Mastered filter. What you get right stays mastered, and what you miss goes back into your reviews.
+- Added: every card shows how well you know it as a moon with a word beside it: New, Faint, Forming, Clear, then By heart. It grows as you grade, right after each card in a review, and a practice with everything right ends on a full moon. A mastered card you haven't seen for a month starts to fade until you practise it, which never makes it due.
+- Fixed: a review started right after a change, such as deleting or logging a mistake, could still use the list from before it.
+- Fixed: a card coming round again after "Again" showed the wait it had before you missed it on the grade buttons.
 
 ## [0.8.2] - 2026-12-28
 
@@ -274,7 +304,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SwiftUI iPhone companion app with widgets, notifications, stats, RTL support, and sync.
 - Light and dark themes, interface zoom, color palettes, Mica/Acrylic/solid window materials, and Arabic-aware Markdown rendering.
 
-[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.5...HEAD
+[0.8.5]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.4...v0.8.5
+[0.8.4]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.3...v0.8.4
+[0.8.3]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.7.1...v0.8.0

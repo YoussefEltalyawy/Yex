@@ -188,9 +188,9 @@ export default function SubjectPage({ params }: PageProps) {
         crumbs={[{ label: subject.name, lead: <SubjectBadge icon={subject.icon} color={subject.color} size={18} /> }]}
         actions={
           <>
-            {openMistakes.length > 0 && (
-              <Button size="sm" variant="ghost" icon={BrainIcon} onClick={() => navigate("review", { subject: subject.id })}>
-                Review
+            {mistakes.length > 0 && (
+              <Button size="sm" variant="ghost" icon={BrainIcon} onClick={() => navigate("review", { subject: subject.id, ...(openMistakes.length ? {} : { practice: "1" }) })}>
+                {openMistakes.length ? "Review" : "Practice again"}
               </Button>
             )}
             <IconButton icon={PencilSimpleIcon} label="Edit subject" onClick={() => setEditing(true)} />
@@ -270,9 +270,9 @@ export default function SubjectPage({ params }: PageProps) {
               <Card className="anim-rise p-1.5" style={{ animationDelay: "90ms" }}>
                 <div className="flex h-9 items-center justify-between px-2.5 text-sm font-semibold">
                   Recent mistakes
-                  {openMistakes.length > 0 && (
-                    <Button size="xs" variant="ghost" onClick={() => navigate("review", { subject: subject.id })}>
-                      Review · {openMistakes.length}
+                  {mistakes.length > 0 && (
+                    <Button size="xs" variant="ghost" onClick={() => navigate("review", { subject: subject.id, ...(openMistakes.length ? {} : { practice: "1", source: "mistakes" }) })}>
+                      {openMistakes.length ? `Review · ${openMistakes.length}` : "Practice again"}
                     </Button>
                   )}
                 </div>

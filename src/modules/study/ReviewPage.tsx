@@ -1,9 +1,10 @@
-import { BrainIcon, CaretRightIcon, CheckCircleIcon, EyeIcon, EyeSlashIcon, FireIcon, LeafIcon, ListNumbersIcon, MedalIcon, PlusIcon, ShuffleIcon, XCircleIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, BrainIcon, CaretRightIcon, CheckCircleIcon, EyeIcon, EyeSlashIcon, FireIcon, LeafIcon, ListNumbersIcon, MedalIcon, PlusIcon, ShuffleIcon, XCircleIcon } from "@phosphor-icons/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { backend } from "@/lib/backend";
 import { today } from "@/lib/dates";
-import { useLessonOutline, useList, useReview, useReviewFlashcard, useRow } from "@/lib/query";
+import { graded, type Memory, memoryOf } from "@/lib/memory";
+import { useLessonOutline, useList, useReview, useReviewFlashcard, useReviewSchedule, useRow, useUpdate } from "@/lib/query";
 import { play } from "@/lib/sound";
 import { navigate } from "@/lib/store";
 import type { ReviewGrade } from "@/lib/types";
@@ -19,6 +20,7 @@ import { ClozeSentence } from "./ClozeSentence";
 import { clozeOrder, parseCloze, scoreClozeAnswer } from "./cloze";
 import { FLASHCARD_FORMAT_LABEL, FlashcardEditor } from "./flashcards";
 import { ChoiceList, KeyPoints, KIND_TINT, letter, MarksPill } from "./mistakes";
+import { MemoryChange, MemoryMark, MoonRise } from "./Memory";
 import { catchUp, type FormatFilter, inOrder, type QueueItem, sessionOf, type SourceFilter } from "./reviewSession";
 
 const LADDER = [1, 3, 7, 14, 30, 60];
@@ -28,14 +30,22 @@ const intervalDays = (reviewCount: number, g: ReviewGrade) =>
 const fmtDays = (d: number) => (d === 1 ? "1 day" : d < 30 ? `${d} days` : d < 60 ? "1 month" : "2 months");
 
 /** Opens and closes the answer from the same spot, so an accidental reveal is undone the way it happened. */
-function AnswerToggle({ shown, last, label, onClick }: { shown: boolean; /** Nothing follows it in the card, so it takes the card's corners. */ last: boolean; label: string; onClick: () => void }) {
+function AnswerToggle({ shown, last, label, onClick, typing = false }: { /** The answer box has the keyboard, where Space is a space. */ typing?: boolean; shown: boolean; /** Nothing follows it in the card, so it takes the card's corners. */ last: boolean; label: string; onClick: () => void }) {
   return (
     <button data-answer-toggle aria-expanded={shown} aria-label={shown ? "Hide answer" : label} onClick={onClick} className={cn("flex h-14 w-full items-center justify-center gap-2 border-t border-stroke text-base font-medium text-fg-2 transition-colors hover:bg-hover hover:text-fg focus-visible:!-outline-offset-3", last && "rounded-b-2xl")}>
       {/* Both labels share one cell, so they cross-fade in place. */}
       <span className="grid">
         {([false, true] as const).map((on) => (
           <span key={String(on)} aria-hidden className={cn("col-start-1 row-start-1 flex items-center justify-center gap-2 transition-opacity duration-200", on === shown ? "opacity-100" : "opacity-0")}>
-            <Icon icon={on ? EyeSlashIcon : EyeIcon} size={16} /> {on ? "Hide answer" : label} <Kbd className="ml-1">Space</Kbd>
+            <Icon icon={on ? EyeSlashIcon : EyeIcon} size={16} /> {on ? "Hide answer" : label}
+            <span className="ms-1 flex items-center">
+              <span className={cn("grid transition-[grid-template-columns,opacity] duration-200 ease-out", !on && typing ? "grid-cols-[1fr] opacity-100" : "grid-cols-[0fr] opacity-0")}>
+                <span className="flex overflow-hidden">
+                  <Kbd className="me-1">Shift</Kbd>
+                </span>
+              </span>
+              <Kbd>Space</Kbd>
+            </span>
           </span>
         ))}
       </span>
@@ -49,6 +59,15 @@ const GRADES: { g: ReviewGrade; label: string; key: string; cls: string }[] = [
   { g: "good", label: "Good", key: "3", cls: "tint-sky" },
   { g: "easy", label: "Easy", key: "4", cls: "tint-mint" },
 ];
+
+/** Practising what is mastered has nothing to schedule, only whether you still know it. */
+const PRACTICE_GRADES: typeof GRADES = [
+  { g: "again", label: "Missed it", key: "1", cls: "tint-rose" },
+  { g: "good", label: "Got it", key: "2", cls: "tint-mint" },
+];
+
+/** How long a right answer stays up in practice before the next card. */
+const NEXT_MS = 1400;
 
 /** Replaces `yex-review-shuffle`, which an unlabelled icon could leave off unnoticed; starting over puts shuffle back on. */
 const ORDER_KEY = "yex-review-order";
@@ -66,6 +85,9 @@ function ReviewSession({ params }: PageProps) {
   const [source, setSource] = useState<SourceFilter>(left?.source ?? (params.source === "flashcards" || params.source === "mistakes" ? params.source : "all"));
   const [all, setAll] = useState(left?.all ?? params.all === "1");
   const [format, setFormat] = useState<FormatFilter>(left?.format ?? "all");
+  /** Goes over what is already mastered: a right answer changes nothing, a wrong one sends the card back to review. */
+  const practice = params.practice === "1";
+  const grades = practice ? PRACTICE_GRADES : GRADES;
   const [addingCard, setAddingCard] = useState(false);
 
   // Multi-deck sessions: any items in these lessons or chapters (selection / presets from the review home).
@@ -75,22 +97,26 @@ function ReviewSession({ params }: PageProps) {
   const inSelection = (it: { lesson_id: string | null; chapter_id: string | null }) =>
     !multi || (!!it.lesson_id && lessonSet.has(it.lesson_id)) || (!!it.chapter_id && chapterSet.has(it.chapter_id));
   const scope = multi ? {} : params.lesson ? { lesson_id: params.lesson } : params.subject ? { subject_id: params.subject } : {};
-  const dueClause = all || params.lesson ? {} : { next_review_at: { lte: today() } };
+  const dueClause = all || practice || params.lesson ? {} : { next_review_at: { lte: today() } };
 
-  const mistakeFilter = { ...scope, status: { ne: "mastered" }, ...(format !== "all" ? { format } : {}), ...dueClause };
-  const cardFilter = { ...scope, status: { ne: "mastered" }, ...dueClause };
+  const status = practice ? "mastered" : { ne: "mastered" };
+  const mistakeFilter = { ...scope, status, ...(format !== "all" ? { format } : {}), ...dueClause };
+  const cardFilter = { ...scope, status, ...dueClause };
 
   const wantMistakes = source !== "flashcards";
   const wantCards = source !== "mistakes";
 
-  const { data: fetchedMistakes, isLoading: loadingM } = useList("mistake", { filter: mistakeFilter, order_by: "next_review_at, created_at" }, wantMistakes);
-  const { data: fetchedCards, isLoading: loadingC } = useList("flashcard", { filter: cardFilter, order_by: "next_review_at, created_at" }, wantCards);
+  const { data: fetchedMistakes, isLoading: loadingM, isFetching: updatingM } = useList("mistake", { filter: mistakeFilter, order_by: "next_review_at, created_at" }, wantMistakes);
+  const { data: fetchedCards, isLoading: loadingC, isFetching: updatingC } = useList("flashcard", { filter: cardFilter, order_by: "next_review_at, created_at" }, wantCards);
   const { data: subjects = [] } = useList("subject");
   const { data: lessons = [] } = useLessonOutline();
   const { data: scopeLesson } = useRow("lesson", params.lesson);
+  const { data: scopeChapter } = useRow("chapter", scopeLesson?.chapter_id);
   const { data: scopeSubject } = useRow("subject", params.subject);
   const reviewMistake = useReview();
   const reviewFlashcard = useReviewFlashcard();
+  const updateMistake = useUpdate("mistake");
+  const updateFlashcard = useUpdate("flashcard");
 
   const isLoading = (wantMistakes && loadingM) || (wantCards && loadingC);
 
@@ -108,6 +134,8 @@ function ReviewSession({ params }: PageProps) {
   const [tally, setTally] = useState<Record<ReviewGrade, number>>(left?.tally ?? { again: 0, hard: 0, good: 0, easy: 0 });
   const [feedback, setFeedback] = useState<{ kind: "correct" | "wrong"; n: number } | null>(null);
   const [streak, setStreak] = useState(left?.streak ?? 0);
+  /** What the last grade did to its card. */
+  const [moved, setMoved] = useState<{ from: Memory; to: Memory; n: number } | null>(null);
   const celebratedRef = useRef(left?.celebrated ?? false);
   /** Finished before it was left: the confetti has been. */
   const [oldNews, setOldNews] = useState(left?.celebrated ?? false);
@@ -138,12 +166,14 @@ function ReviewSession({ params }: PageProps) {
     if (queue !== null) return;
     if (wantMistakes && !fetchedMistakes) return;
     if (wantCards && !fetchedCards) return;
+    // What is cached from the last session may be out of date, and the queue is built only once.
+    if (updatingM || updatingC) return;
     const next: QueueItem[] = [];
     if (wantCards && fetchedCards) for (const item of fetchedCards) if (inSelection(item)) next.push({ kind: "flashcard", item });
     if (wantMistakes && fetchedMistakes) for (const item of fetchedMistakes) if (inSelection(item)) next.push({ kind: "mistake", item });
     baseOrder.current = next.map((q) => q.item.id);
     setQueue(shuffle ? shuffled(next) : next);
-  }, [fetchedMistakes, fetchedCards, wantMistakes, wantCards, queue]);
+  }, [fetchedMistakes, fetchedCards, updatingM, updatingC, wantMistakes, wantCards, queue]);
 
   useLayoutEffect(() => {
     session.saved = { source, all, format, shuffle, queue, order: baseOrder.current, idx, revealed, hintShown, picked, pickedBool, clozeInputs, clozeChecked, attempt, covered, tally, streak, celebrated: celebratedRef.current };
@@ -159,7 +189,7 @@ function ReviewSession({ params }: PageProps) {
       .then(([mistakes, cards]) => {
         const { queue: q, idx: at } = live.current;
         if (gone || !q) return;
-        const now = catchUp(q, at, new Map([...mistakes, ...cards].map((c) => [c.id, c])), all || params.lesson ? null : today());
+        const now = catchUp(q, at, new Map([...mistakes, ...cards].map((c) => [c.id, c])), all || practice || params.lesson ? null : today(), practice);
         setQueue(now.queue);
         if (now.changed) resetCard();
       })
@@ -206,7 +236,13 @@ function ReviewSession({ params }: PageProps) {
   const interactiveCardTf = !!fc && fc.format === "tf";
   const interactiveCardCloze = !!fc && fc.format === "cloze" && clozeExpected.length > 0;
 
-  const suggested: ReviewGrade | null = useMemo(() => {
+  /** Missed earlier in this practice, so it is in review again and graded like any other card. */
+  const repeat = !!current && !!queue?.slice(0, idx).some((q) => q.item.id === current.item.id);
+  const secondGo = practice && repeat;
+  // The queue holds a repeat as it was before it was missed.
+  const asIs = current && (repeat ? graded(current.item, "again") : current.item);
+
+  const verdict: ReviewGrade | null = useMemo(() => {
     if (!revealed || !current) return null;
     if (m) {
       if (interactiveMistakeMcq && picked != null) return picked === m.correct_choice ? "good" : "again";
@@ -226,6 +262,8 @@ function ReviewSession({ params }: PageProps) {
     return null;
   }, [revealed, current, m, fc, interactiveMistakeMcq, interactiveCardMcq, interactiveCardTf, interactiveCardCloze, picked, pickedBool, covered, clozeChecked, clozeRatio]);
 
+  const suggested = practice && verdict ? (verdict === "again" || verdict === "hard" ? "again" : "good") : verdict;
+
   const resetCard = () => {
     setRevealed(false);
     setHintShown(false);
@@ -236,6 +274,7 @@ function ReviewSession({ params }: PageProps) {
     setAttempt("");
     setCovered([]);
     setFeedback(null);
+    setReading(false);
   };
 
   // Once an answer is picked or checked it counts; an answer that was only opened can be closed again.
@@ -243,16 +282,49 @@ function ReviewSession({ params }: PageProps) {
   const canHide = revealed && !answered;
   // Whether a flashcard has anything to say under the question once its answer is open.
   const cardAnswerOpen = revealed && !!fc && (fc.format === "basic" || !!fc.explanation || (answered && (!interactiveCardCloze || clozeExpected.length > 1)));
+  const [typing, setTyping] = useState(false);
+  /** The answer was opened from the box, so closing it goes back to writing. */
+  const cameFromBox = useRef(false);
   const toggleAnswer = () => {
     if (revealed && !canHide) return;
+    if (revealed && cameFromBox.current)
+      requestAnimationFrame(() => {
+        const box = document.querySelector<HTMLTextAreaElement>("[data-attempt]");
+        box?.focus();
+        box?.setSelectionRange(box.value.length, box.value.length);
+      });
+    cameFromBox.current = false;
     setRevealed(!revealed);
     setCovered([]);
     play("flip");
   };
 
+  // In practice a picked answer is already right or wrong, so there is nothing to ask. A sentence that is only
+  // partly right still asks: it may have been a typo.
+  const settled = practice && revealed && !!suggested && (picked != null || pickedBool != null || (clozeChecked && clozeRatio >= 1));
+  const lastEnd = useRef({ settled: false, right: false, again: false });
+  // Kept while the row closes, so it doesn't change on its way out.
+  if (revealed) lastEnd.current = { settled, right: suggested === "good", again: secondGo };
+  const end = lastEnd.current;
+  /** Reading the answer holds the next card back. */
+  const [reading, setReading] = useState(false);
+  const next = useRef(() => {});
+  next.current = () => suggested && grade(suggested);
+  const movesOn = settled && suggested === "good" && !reading && !addingCard;
+  useEffect(() => {
+    if (!movesOn) return;
+    const t = setTimeout(() => next.current(), NEXT_MS);
+    return () => clearTimeout(t);
+  }, [movesOn, idx]);
+
   const grade = (g: ReviewGrade) => {
-    if (!current || !revealed) return;
-    if (current.kind === "mistake") reviewMistake.mutate({ id: current.item.id, grade: g });
+    if (!current || !asIs || !revealed) return;
+    setMoved((l) => ({ from: memoryOf(asIs), to: memoryOf(graded(asIs, g, practice && !secondGo)), n: (l?.n ?? 0) + 1 }));
+    if (practice && g !== "again" && !secondGo) {
+      // Still known: it counts as a review, and stays mastered however it got there.
+      const patch = { review_count: (current.item.review_count ?? 0) + 1, last_reviewed_at: new Date().toISOString() };
+      (current.kind === "mistake" ? updateMistake : updateFlashcard).mutate({ id: current.item.id, patch });
+    } else if (current.kind === "mistake") reviewMistake.mutate({ id: current.item.id, grade: g });
     else reviewFlashcard.mutate({ id: current.item.id, grade: g });
     play("grade");
     setTally((t) => ({ ...t, [g]: t[g] + 1 }));
@@ -324,7 +396,13 @@ function ReviewSession({ params }: PageProps) {
         toggleAnswer();
         return;
       }
-      const g = e.key === "Enter" && suggested ? suggested : GRADES.find((x) => x.key === digit)?.g;
+      if (settled) {
+        if (!opener && !digit) return;
+        e.preventDefault();
+        next.current();
+        return;
+      }
+      const g = e.key === "Enter" && suggested ? suggested : (grades.find((x) => x.key === digit)?.g ?? (practice && (digit === "3" || digit === "4") ? "good" : undefined));
       if (!g) return;
       // The next card may focus its blank at once; without this the key is typed into it.
       e.preventDefault();
@@ -335,12 +413,23 @@ function ReviewSession({ params }: PageProps) {
   });
 
   const scopeLabel = params.label || scopeLesson?.name || scopeSubject?.name;
+  // Each card once, however often it came round.
+  const times = new Map<string, number>();
+  for (const q of queue ?? []) times.set(q.item.id, (times.get(q.item.id) ?? 0) + 1);
+  const practised = times.size;
+  const missed = [...times.values()].filter((n) => n > 1).length;
+  // A lesson or subject is only known by heart when nothing in it was left out.
+  const { data: openMistakes } = useReviewSchedule("mistake");
+  const { data: openCards } = useReviewSchedule("flashcard");
+  const rest = [...(wantMistakes ? (openMistakes ?? []) : []), ...(wantCards ? (openCards ?? []) : [])];
+  const byHeart = practice && !missed && !!scopeLabel && format === "all" && !!openMistakes && !!openCards && !rest.some((r) => (params.lesson ? r.lesson_id === params.lesson : r.subject_id === params.subject));
   const reviewed = Object.values(tally).reduce((a, b) => a + b, 0);
   const restart = (nextSource: SourceFilter, nextFormat: FormatFilter) => {
     setSource(nextSource);
     setFormat(nextFormat);
     setQueue(null);
     setIdx(0);
+    setMoved(null);
     celebratedRef.current = false;
     setOldNews(false);
     resetCard();
@@ -349,7 +438,7 @@ function ReviewSession({ params }: PageProps) {
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "Review", route: ["review"] }, { label: scopeLabel ?? (all ? "All open items" : "Due today") }]}
+        crumbs={[{ label: "Review", route: ["review"] }, { label: practice ? ["Practice", scopeLabel].filter(Boolean).join(" · ") : (scopeLabel ?? (all ? "All open items" : "Due today")) }]}
         actions={
           <div className="flex items-center gap-2">
             <Segmented<SourceFilter>
@@ -398,15 +487,17 @@ function ReviewSession({ params }: PageProps) {
               className="my-auto"
               icon={LeafIcon}
               tint="mint"
-              title="All caught up"
+              title={practice ? "Nothing to practise here" : "All caught up"}
               hint={
-                scopeLabel
+                practice
+                  ? "Practice goes over what you've mastered, and nothing of this kind is mastered yet."
+                  : scopeLabel
                   ? `Nothing due in ${scopeLabel} right now.`
                   : "Nothing is due for review today. Spaced review brings each flashcard and mistake back right before you'd forget it."
               }
               action={
                 <div className="flex items-center gap-2">
-                  {!params.lesson && (
+                  {!params.lesson && !practice && (
                     <Button variant="outline" icon={BrainIcon} onClick={() => (setAll(true), setQueue(null), setIdx(0))}>
                       Study all open items
                     </Button>
@@ -433,6 +524,8 @@ function ReviewSession({ params }: PageProps) {
                     {streak} streak
                   </span>
                 )}
+                {/* Opens once, on the first grade, so the bar doesn't change length with every card. */}
+                <span className={cn("overflow-hidden transition-[width,margin] duration-300 ease-out", moved ? "w-[84px]" : "-ms-4 w-0")}>{moved && <MemoryChange key={moved.n} from={moved.from} to={moved.to} />}</span>
                 <span className="text-sm tabular text-fg-3">
                   {idx + 1} / {queue.length}
                 </span>
@@ -452,6 +545,7 @@ function ReviewSession({ params }: PageProps) {
                     {[subject?.name, lesson?.name].filter(Boolean).join(" · ")}
                   </span>
                   <span className="flex-1" />
+                  {asIs && <MemoryMark item={asIs} className="me-1" />}
                   {m ? (
                     <>
                       <span className="rounded-full bg-hover px-2 py-0.5 text-xs font-semibold text-fg-2">{m.format === "mcq" ? "MCQ" : "Essay"}</span>
@@ -489,15 +583,32 @@ function ReviewSession({ params }: PageProps) {
                       {m.format === "essay" && (
                         <Collapse open={!revealed}>
                           <div className="mt-5 rounded-xl bg-surface-2 px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-stroke)] focus-within:bg-surface focus-within:shadow-[inset_0_0_0_1px_var(--color-accent),0_0_0_3px_var(--color-accent-soft)]">
-                            <AutoTextarea value={attempt} onChange={(e) => setAttempt(e.target.value)} placeholder="Write your answer from memory (optional) — then compare with the model answer." className="min-h-[72px] text-base leading-relaxed" />
+                            <AutoTextarea
+                              data-attempt
+                              value={attempt}
+                              onChange={(e) => setAttempt(e.target.value)}
+                              onFocus={() => setTyping(true)}
+                              onBlur={() => setTyping(false)}
+                              onKeyDown={(e) => {
+                                // Space and Enter belong to the text, so Shift+Space is the way out of it.
+                                if (e.code !== "Space" || !e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.nativeEvent.isComposing) return;
+                                e.preventDefault();
+                                if (e.repeat || revealed) return;
+                                e.currentTarget.blur();
+                                toggleAnswer();
+                                cameFromBox.current = true;
+                              }}
+                              placeholder="Write your answer from memory (optional) — then compare with the model answer."
+                              className="min-h-[72px] text-base leading-relaxed"
+                            />
                           </div>
                         </Collapse>
                       )}
                     </div>
 
-                    <Collapse open={!interactiveMistakeMcq || canHide}><AnswerToggle shown={revealed} last={!revealed} label={m.format === "essay" ? "Show model answer" : "Show answer"} onClick={toggleAnswer} /></Collapse>
+                    <Collapse open={!interactiveMistakeMcq || canHide}><AnswerToggle shown={revealed} last={!revealed} label={m.format === "essay" ? "Show model answer" : "Show answer"} typing={typing} onClick={toggleAnswer} /></Collapse>
                     <Collapse open={revealed}>
-                      <div className="space-y-3 border-t border-stroke px-6 py-5">
+                      <div className="space-y-3 border-t border-stroke px-6 py-5" onPointerMove={() => settled && setReading(true)} onPointerLeave={() => setReading(false)}>
                         {interactiveMistakeMcq && picked != null && (
                           <div className={cn("rounded-xl px-4 py-3 text-base font-semibold tint-bg tint-text", picked === m.correct_choice ? "tint-mint" : "tint-rose")}>
                             {picked === m.correct_choice
@@ -651,7 +762,7 @@ function ReviewSession({ params }: PageProps) {
 
                     <Collapse open={fc.format === "basic" || canHide}><AnswerToggle shown={revealed} last={!cardAnswerOpen} label="Show answer" onClick={toggleAnswer} /></Collapse>
                     <Collapse open={cardAnswerOpen}>
-                      <div className="space-y-3 border-t border-stroke px-6 py-5">
+                      <div className="space-y-3 border-t border-stroke px-6 py-5" onPointerMove={() => settled && setReading(true)} onPointerLeave={() => setReading(false)}>
                         {fc.format === "basic" && fc.back && (
                           <div className="rounded-xl px-4 py-3 tint-mint tint-bg">
                             <div className="text-xs font-bold uppercase tracking-wider tint-text">Answer</div>
@@ -702,25 +813,41 @@ function ReviewSession({ params }: PageProps) {
               </article>
 
               <Collapse open={revealed}>
-                <div className="mx-auto mt-5 grid w-full max-w-[920px] grid-cols-4 gap-2">
-                  {GRADES.map(({ g, label, key, cls }) => (
-                    <button
-                      key={g}
-                      onClick={() => grade(g)}
-                      className={cn(
-                        "flex flex-col items-center gap-0.5 rounded-2xl py-3 tint-bg transition-all hover:-translate-y-0.5 active:translate-y-0",
-                        cls,
-                        suggested === g && "shadow-[inset_0_0_0_2px_var(--tint-fg)]",
-                        suggested && suggested !== g && "opacity-60 hover:opacity-100",
-                      )}
-                    >
-                      <span className="text-base font-bold tint-text">{label}</span>
-                      <span className="text-xs text-fg-3">{fmtDays(intervalDays(current.item.review_count, g))}</span>
-                      <Kbd className="mt-1">{key}</Kbd>
-                    </button>
-                  ))}
-                </div>
-                <Collapse open={!!suggested}>
+                {end.settled ? (
+                  <div className="flex flex-col items-center gap-3 pb-1 pt-5">
+                    <div role="status" className={cn("flex items-center gap-2 rounded-2xl px-4 py-2 text-base font-semibold tint-bg tint-text", end.right ? "tint-mint" : "tint-rose")}>
+                      <Icon icon={end.right ? CheckCircleIcon : ArrowCounterClockwiseIcon} size={18} weight={end.right ? "fill" : "bold"} />
+                      {!end.right ? "You'll see it again before the end, and in your reviews tomorrow" : end.again ? "Got it this time. It's in your reviews tomorrow" : "Still by heart. It stays out of your reviews"}
+                    </div>
+                    <Button variant="solid" onClick={() => next.current()}>
+                      Next
+                    </Button>
+                    {/* Its place is kept, so nothing moves when it stops for reading. */}
+                    <span aria-hidden className="h-[3px] w-12 overflow-hidden rounded-full">
+                      {movesOn && <span className="block h-full origin-left rounded-full bg-fg-4 rtl:origin-right" style={{ animation: `next-fill ${NEXT_MS}ms linear both` }} />}
+                    </span>
+                  </div>
+                ) : (
+                  <div className={cn("mx-auto mt-5 grid w-full gap-2", practice ? "max-w-[460px] grid-cols-2" : "max-w-[920px] grid-cols-4")}>
+                    {grades.map(({ g, label, key, cls }) => (
+                      <button
+                        key={g}
+                        onClick={() => grade(g)}
+                        className={cn(
+                          "flex flex-col items-center gap-0.5 rounded-2xl py-3 tint-bg transition-all hover:-translate-y-0.5 active:translate-y-0",
+                          cls,
+                          suggested === g && "shadow-[inset_0_0_0_2px_var(--tint-fg)]",
+                          suggested && suggested !== g && "opacity-60 hover:opacity-100",
+                        )}
+                      >
+                        <span className="text-base font-bold tint-text">{label}</span>
+                        <span className="text-xs text-fg-3">{practice ? (g === "again" ? "Back in your reviews" : secondGo ? "Comes back tomorrow" : "Stays mastered") : fmtDays(intervalDays(asIs?.review_count ?? 0, g))}</span>
+                        <Kbd className="mt-1">{key}</Kbd>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <Collapse open={!!suggested && !end.settled}>
                   <div className="pt-2 text-center text-xs text-fg-4">Enter accepts the suggestion</div>
                 </Collapse>
               </Collapse>
@@ -745,25 +872,55 @@ function ReviewSession({ params }: PageProps) {
           {done && queue!.length > 0 && (
             <div className="anim-rise my-auto text-center">
               <ConfettiBurst active={!oldNews} />
-              <div
-                style={{ animation: "check-pop 420ms var(--ease-spring)" }}
-                className="mx-auto mb-4 grid size-16 place-items-center rounded-2xl tint-butter tint-bg tint-text"
-              >
-                <Icon icon={MedalIcon} size={30} strokeWidth={1.6} />
-              </div>
-              <h2 className="font-quote text-[28px] font-semibold">Session complete</h2>
-              <p className="mt-1 text-base text-fg-3">You reviewed {plural(reviewed, "card")}. They'll come back right when you need them.</p>
-              <div className="mx-auto mt-6 grid max-w-[420px] grid-cols-4 gap-2">
-                {GRADES.map(({ g, label, cls }) => (
-                  <div key={g} className={cn("rounded-2xl py-3 tint-bg", cls)}>
-                    <div className="font-display text-2xl font-bold tint-text">{tally[g]}</div>
-                    <div className="text-xs text-fg-3">{label}</div>
-                  </div>
-                ))}
-              </div>
-              <Button className="mt-8" variant="solid" onClick={() => navigate("review")}>
-                Back to review
-              </Button>
+              {practice ? (
+                <div className="mb-5 grid place-items-center">
+                  <MoonRise lit={(practised - missed) / practised} still={oldNews} />
+                </div>
+              ) : (
+                <div
+                  style={{ animation: "check-pop 420ms var(--ease-spring)" }}
+                  className="mx-auto mb-4 grid size-16 place-items-center rounded-2xl tint-butter tint-bg tint-text"
+                >
+                  <Icon icon={MedalIcon} size={30} strokeWidth={1.6} />
+                </div>
+              )}
+              <h2 className="font-quote text-[28px] font-semibold">
+                {byHeart ? (
+                  <>
+                    {/* Every unit has its Grammar, so a lesson says which one it is. */}
+                    {scopeChapter && (
+                      <>
+                        <bdi>{scopeChapter.name}</bdi> ·{" "}
+                      </>
+                    )}
+                    <bdi>{scopeLabel}</bdi>, by heart
+                  </>
+                ) : practice ? (
+                  "Practice complete"
+                ) : (
+                  "Session complete"
+                )}
+              </h2>
+              <p className="mt-1 text-base text-fg-3">{practice ? (missed ? `${practised - missed} of ${practised} right first time. What you missed is back in your reviews, starting tomorrow.` : practised === 1 ? "You still know it." : `All ${practised} right.`) : `You reviewed ${plural(reviewed, "card")}. They'll come back right when you need them.`}</p>
+              {(!practice || missed > 0) && (
+                <div className={cn("mx-auto mt-6 grid gap-2", practice ? "max-w-[260px] grid-cols-2" : "max-w-[420px] grid-cols-4")}>
+                  {grades.map(({ g, label, cls }) => (
+                    <div key={g} className={cn("rounded-2xl py-3 tint-bg", cls)}>
+                      <div className="font-display text-2xl font-bold tint-text">{!practice ? tally[g] : g === "again" ? missed : practised - missed}</div>
+                      <div className="text-xs text-fg-3">{label}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {practice && params.lesson ? (
+                <Button className="mt-8" variant="solid" onClick={() => navigate("lesson", { id: params.lesson, tab: params.source === "flashcards" ? "flashcards" : "mistakes" })}>
+                  Back to lesson
+                </Button>
+              ) : (
+                <Button className="mt-8" variant="solid" onClick={() => navigate("review")}>
+                  Back to review
+                </Button>
+              )}
             </div>
           )}
         </div>

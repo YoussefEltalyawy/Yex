@@ -221,20 +221,16 @@ struct MarkHighlight: TextAttribute { var color: Color }
 
 /// Draws `==highlights==` as a soft highlighter stroke behind the text instead of a flat box.
 struct HighlighterRenderer: TextRenderer {
+    /// Strokes reach a little past the words, also at the edge of the text.
+    var displayPadding: EdgeInsets { EdgeInsets(top: 2, leading: 6, bottom: 2, trailing: 6) }
     func draw(layout: Text.Layout, in ctx: inout GraphicsContext) {
         for line in layout {
             var current: (rect: CGRect, color: Color)?
             func paint() {
                 guard let c = current else { return }
-                let r = c.rect.insetBy(dx: -2.5, dy: 0)
-                let h = r.height
-                let stroke = CGRect(x: r.minX, y: r.minY + h * 0.18, width: r.width, height: h * 0.74)
-                let shape = UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 2.5, bottomTrailingRadius: 5, topTrailingRadius: 2.5, style: .continuous)
-                ctx.fill(shape.path(in: stroke), with: .linearGradient(
-                    Gradient(stops: [.init(color: c.color.opacity(0.75), location: 0), .init(color: c.color, location: 0.04),
-                                     .init(color: c.color.opacity(0.82), location: 0.5), .init(color: c.color, location: 0.96),
-                                     .init(color: c.color.opacity(0.7), location: 1)]),
-                    startPoint: CGPoint(x: stroke.minX, y: stroke.midY), endPoint: CGPoint(x: stroke.maxX, y: stroke.midY)))
+                let em = c.rect.height / 1.2
+                let r = c.rect.insetBy(dx: -MarkerStroke.overhang * em, dy: 0)
+                MarkerStroke.draw(CGRect(x: r.minX, y: r.minY + r.height * 0.1, width: r.width, height: r.height * 0.86), em: em, color: c.color, in: &ctx)
                 current = nil
             }
             for run in line {
@@ -379,9 +375,9 @@ enum MDInline {
         segments(s, theme: theme).map { Segment(text: $0.text, mark: $0.mark ?? mark) }
     }
     static func markColor(_ key: String, _ theme: Theme) -> Color {
-        if let hex = MD.hex(key) { return hex.opacity(theme.dark ? 0.34 : 0.4) }
+        if let hex = MD.hex(key) { return hex.opacity(theme.dark ? 0.46 : 0.55) }
         let tint = MD.tintKeys.contains(key.lowercased()) ? key.lowercased() : "butter"
-        return theme.tint(tint).opacity((theme.dark ? 0.42 : 0.5) * MD.markStrength(tint, dark: theme.dark))
+        return theme.tint(tint).opacity(MarkerStroke.fullest * MD.markStrength(tint, dark: theme.dark))
     }
     private static func markdown(_ s: String) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)

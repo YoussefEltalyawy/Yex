@@ -30,7 +30,14 @@ struct SubtasksSection: View {
     @Environment(\.theme) private var theme
     @Binding var items: [Subtask]
     @Binding var draft: String
+    /// How long a part usually takes, once that is known.
+    var usual: (String) -> String? = { _ in nil }
     @FocusState private var adding: Bool
+    /// The whole list reads from one side, the one most of its parts do, so the circles stay in a column.
+    private var side: LayoutDirection {
+        let named = items.filter { !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return named.filter { isRTL($0.title) }.count * 2 > named.count ? .rightToLeft : .leftToRight
+    }
     var body: some View {
         Section("Subtasks") {
             ForEach($items) { $item in
@@ -46,8 +53,11 @@ struct SubtasksSection: View {
                     .accessibilityLabel(item.done ? "Mark not done" : "Mark done")
                     TextField("Subtask", text: $item.title)
                         .foregroundStyle(item.done ? theme.muted : theme.ink)
+                    if !item.done, let time = usual(item.title) {
+                        Text("usually \(time)").font(.caption).foregroundStyle(theme.muted).lineLimit(1).fixedSize()
+                    }
                 }
-                .textDirection(item.title)
+                .environment(\.layoutDirection, side)
             }
             .onDelete { items.remove(atOffsets: $0) }
             if items.isEmpty {

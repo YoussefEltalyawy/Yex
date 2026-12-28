@@ -70,11 +70,16 @@ struct ReviewScope: Identifiable, Hashable {
     var chapters: [String] = []
     var all = false
     var label: String?
+    /// Goes over what is already mastered. Right answers keep it mastered, missed ones go back into review.
+    var practice = false
     var id: Self { self }
     var isMulti: Bool { !lessons.isEmpty || !chapters.isEmpty }
     static var due: Self { Self() }
     static func subject(_ id: String, all: Bool = true, source: Source = .all, label: String? = nil) -> Self { Self(source: source, subject: id, all: all, label: label) }
     static func lesson(_ id: String, source: Source = .all, label: String? = nil) -> Self { Self(source: source, lesson: id, label: label) }
+    static func practising(lesson: String? = nil, subject: String? = nil, source: Source = .all) -> Self {
+        Self(source: source, subject: subject, lesson: lesson, practice: true)
+    }
     static func chapter(_ id: String, all: Bool = false, source: Source = .all, label: String? = nil) -> Self { Self(source: source, chapters: [id], all: all, label: label) }
     static func multi(lessons: [String], chapters: [String], all: Bool = false, source: Source = .all, label: String? = nil) -> Self {
         Self(source: source, lessons: lessons, chapters: chapters, all: all, label: label)

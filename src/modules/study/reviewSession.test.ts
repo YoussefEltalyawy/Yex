@@ -22,6 +22,11 @@ describe("review sessions", () => {
     expect(ids(r.queue)).toBe("acba");
     expect(r.changed).toBe(false);
   });
+  it("keeps mastered cards when practising, and drops the ones no longer mastered", () => {
+    const done = (id: string) => card(id, { status: "mastered", next_review_at: "2027-02-01" });
+    const r = catchUp(queue("a", "b", "c", "a"), 1, db(card("a"), done("b"), card("c")), null, true);
+    expect(ids(r.queue)).toBe("aba");
+  });
   it("drops what was deleted, mastered or reviewed elsewhere", () => {
     const fresh = db(card("a"), card("c", { status: "mastered" }), card("d", { next_review_at: "2026-12-31" }), card("e"));
     expect(ids(catchUp(queue("a", "b", "c", "d", "e"), 0, fresh, "2026-12-28").queue)).toBe("ae");

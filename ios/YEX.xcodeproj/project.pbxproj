@@ -31,6 +31,9 @@
 		6832DD4B07010850A1AEAF70 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 09E4293382BF519C1E85B23D /* SwiftUI.framework */; };
 		714CEE3AD7C1903C2CB2AFD5 /* Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EBC338F71FB5D8C0D3C498B /* Style.swift */; };
 		D4E1A6C27B3F4095A8C61E03 /* Subtasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E1A6C27B3F4095A8C61E04 /* Subtasks.swift */; };
+		D4E1A6C27B3F4095A8C62315 /* UsualTimes.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E1A6C27B3F4095A8C62314 /* UsualTimes.swift */; };
+		D4E1A6C27B3F4095A8C62313 /* Memory.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E1A6C27B3F4095A8C62312 /* Memory.swift */; };
+		D4E1A6C27B3F4095A8C62311 /* Marker.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E1A6C27B3F4095A8C62310 /* Marker.swift */; };
 		D4E1A6C27B3F4095A8C62143 /* Archive.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E1A6C27B3F4095A8C62144 /* Archive.swift */; };
 		D4E1A6C27B3F4095A8C62133 /* CalendarPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E1A6C27B3F4095A8C62134 /* CalendarPage.swift */; };
 		D4E1A6C27B3F4095A8C62123 /* EventSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E1A6C27B3F4095A8C62124 /* EventSheet.swift */; };
@@ -64,6 +67,7 @@
 		D5ECC3CA02D2BB9D621DFCB8 /* SourceSerif4-It.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7C18529C1C15244FB3CE8C75 /* SourceSerif4-It.ttf */; };
 		DB8620C429353618BF966BD3 /* YEXTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E863E9072507505AD4146A1 /* YEXTests.swift */; };
 		D4E1A6C27B3F4095A8C62203 /* CalendarAndArchiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E1A6C27B3F4095A8C62204 /* CalendarAndArchiveTests.swift */; };
+		D4E1A6C27B3F4095A8C62321 /* MemoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E1A6C27B3F4095A8C62320 /* MemoryTests.swift */; };
 		DE4B518070305F5E3D7DB2CC /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 228FE594908787F0C64B71FB /* Components.swift */; };
 		E664371DA5198873295C78C6 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 55B61E4496DB45D21CE869A8 /* WidgetKit.framework */; };
 		E9F44011A36EBE404753D007 /* chime.wav in Resources */ = {isa = PBXBuildFile; fileRef = 5B9119C637A2F51C1B73BA32 /* chime.wav */; };
@@ -139,6 +143,7 @@
 		5BCFCD1ACD1DF00608DC711B /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
 		5E863E9072507505AD4146A1 /* YEXTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YEXTests.swift; sourceTree = "<group>"; };
 		D4E1A6C27B3F4095A8C62204 /* CalendarAndArchiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarAndArchiveTests.swift; sourceTree = "<group>"; };
+		D4E1A6C27B3F4095A8C62320 /* MemoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryTests.swift; sourceTree = "<group>"; };
 		65202F461EA6670552778DB0 /* Sync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sync.swift; sourceTree = "<group>"; };
 		6FF8BC4B2E5F992B6091E3F2 /* Values.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Values.swift; sourceTree = "<group>"; };
 		72DD2FFE2DCDCADA12DCAB52 /* YEXApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YEXApp.swift; sourceTree = "<group>"; };
@@ -154,6 +159,9 @@
 		92FE3D8028882CCFAD34C35D /* JournalPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalPage.swift; sourceTree = "<group>"; };
 		98D2442E8180F3701F745DA6 /* WidgetData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetData.swift; sourceTree = "<group>"; };
 		D4E1A6C27B3F4095A8C61E04 /* Subtasks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Subtasks.swift; sourceTree = "<group>"; };
+		D4E1A6C27B3F4095A8C62314 /* UsualTimes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsualTimes.swift; sourceTree = "<group>"; };
+		D4E1A6C27B3F4095A8C62312 /* Memory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Memory.swift; sourceTree = "<group>"; };
+		D4E1A6C27B3F4095A8C62310 /* Marker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Marker.swift; sourceTree = "<group>"; };
 		D4E1A6C27B3F4095A8C62144 /* Archive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Archive.swift; sourceTree = "<group>"; };
 		D4E1A6C27B3F4095A8C62134 /* CalendarPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarPage.swift; sourceTree = "<group>"; };
 		D4E1A6C27B3F4095A8C62124 /* EventSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventSheet.swift; sourceTree = "<group>"; };
@@ -224,6 +232,9 @@
 				CFDF9E25D9FB9F843C653C34 /* NoteEditor.swift */,
 				B1D2DCFECDACC234E4303BD1 /* Notifications.swift */,
 				D4E1A6C27B3F4095A8C61E04 /* Subtasks.swift */,
+				D4E1A6C27B3F4095A8C62314 /* UsualTimes.swift */,
+				D4E1A6C27B3F4095A8C62312 /* Memory.swift */,
+				D4E1A6C27B3F4095A8C62310 /* Marker.swift */,
 				D4E1A6C27B3F4095A8C62144 /* Archive.swift */,
 				D4E1A6C27B3F4095A8C62134 /* CalendarPage.swift */,
 				D4E1A6C27B3F4095A8C62124 /* EventSheet.swift */,
@@ -355,6 +366,7 @@
 				06D4824670C1B5E6D158A702 /* RichAndFlashcardTests.swift */,
 				5E863E9072507505AD4146A1 /* YEXTests.swift */,
 				D4E1A6C27B3F4095A8C62204 /* CalendarAndArchiveTests.swift */,
+				D4E1A6C27B3F4095A8C62320 /* MemoryTests.swift */,
 			);
 			path = YEXTests;
 			sourceTree = "<group>";
@@ -536,6 +548,9 @@
 				B750CA4BBCFB87E4A9C7C91E /* NoteEditor.swift in Sources */,
 				1C60FC3AFADA56899F74A4C4 /* Notifications.swift in Sources */,
 				D4E1A6C27B3F4095A8C61E03 /* Subtasks.swift in Sources */,
+				D4E1A6C27B3F4095A8C62315 /* UsualTimes.swift in Sources */,
+				D4E1A6C27B3F4095A8C62313 /* Memory.swift in Sources */,
+				D4E1A6C27B3F4095A8C62311 /* Marker.swift in Sources */,
 				D4E1A6C27B3F4095A8C62143 /* Archive.swift in Sources */,
 				D4E1A6C27B3F4095A8C62133 /* CalendarPage.swift in Sources */,
 				D4E1A6C27B3F4095A8C62123 /* EventSheet.swift in Sources */,
@@ -568,6 +583,7 @@
 				BB170FACE4C2F1B0DEE54AE6 /* RichAndFlashcardTests.swift in Sources */,
 				DB8620C429353618BF966BD3 /* YEXTests.swift in Sources */,
 				D4E1A6C27B3F4095A8C62203 /* CalendarAndArchiveTests.swift in Sources */,
+				D4E1A6C27B3F4095A8C62321 /* MemoryTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -667,7 +683,7 @@
 				"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = YES;
 				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -681,7 +697,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.8.0;
+				MARKETING_VERSION = 1.9.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -729,7 +745,7 @@
 				"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = YES;
 				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -749,7 +765,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.8.0;
+				MARKETING_VERSION = 1.9.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

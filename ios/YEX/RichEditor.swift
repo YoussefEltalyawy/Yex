@@ -103,6 +103,7 @@ extension NSAttributedString.Key {
     static let yexCallout = NSAttributedString.Key("yexCallout")
     static let yexQuote = NSAttributedString.Key("yexQuote")
     static let yexRule = NSAttributedString.Key("yexRule")
+    static let yexMark = NSAttributedString.Key("yexMark")
     static let yexHidden = NSAttributedString.Key("yexHidden")
     static let yexDecoratedTail = NSAttributedString.Key("yexDecoratedTail")
     static let yexMath = NSAttributedString.Key("yexMath")
@@ -185,6 +186,43 @@ final class DecoratingLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
                     UIBezierPath(roundedRect: CGRect(x: rect.minX + 1, y: rect.minY + 3, width: 3, height: max(rect.height - 6, 4)), cornerRadius: 1.5).fill()
                 default:
                     UIBezierPath(rect: CGRect(x: rect.minX, y: rect.midY - 0.5, width: rect.width, height: 1)).fill()
+                }
+            }
+        }
+        drawMarks(in: chars, at: origin)
+    }
+
+    /// Highlights as marker strokes, one for each line they run over. Measured from the baseline, so the space around a
+    /// paragraph is never coloured.
+    private func drawMarks(in chars: NSRange, at origin: CGPoint) {
+        guard let storage = textStorage, let container = textContainers.first, let ctx = UIGraphicsGetCurrentContext() else { return }
+        let full = NSRange(location: 0, length: storage.length)
+        var seen = Set<Int>()
+        storage.enumerateAttribute(.yexMark, in: chars) { value, range, _ in
+            guard let color = value as? UIColor else { return }
+            var whole = NSRange()
+            _ = storage.attribute(.yexMark, at: range.location, longestEffectiveRange: &whole, in: full)
+            guard seen.insert(whole.location).inserted else { return }
+            var em: CGFloat = 0
+            storage.enumerateAttribute(.font, in: whole) { font, _, _ in
+                if let font = font as? UIFont { em = max(em, font.pointSize) }
+            }
+            guard em > 1 else { return }
+            let over = MarkerStroke.overhang * em
+            let marked = self.glyphRange(forCharacterRange: whole, actualCharacterRange: nil)
+            self.enumerateLineFragments(forGlyphRange: marked) { fragment, _, _, line, _ in
+                let part = NSIntersectionRange(line, marked)
+                guard part.length > 0 else { return }
+                let baseline = fragment.minY + self.location(forGlyphAt: part.location).y
+                let none = NSRange(location: NSNotFound, length: 0)
+                self.enumerateEnclosingRects(forGlyphRange: part, withinSelectedGlyphRange: none, in: container) { words, _ in
+                    guard words.width > 1 else { return }
+                    // The view cuts off what leaves it, so a stroke at the edge ends there with its shape intact.
+                    let left = max(0, words.minX - over)
+                    let right = min(container.size.width, words.maxX + over)
+                    guard right > left else { return }
+                    let stroke = CGRect(x: left + origin.x, y: baseline - em * 0.92 + origin.y, width: right - left, height: em * 1.2)
+                    MarkerStroke.draw(stroke, em: em, color: color, in: ctx)
                 }
             }
         }
@@ -422,20 +460,27 @@ enum MarkdownStyler {
             addTrait(.traitItalic, r)
             dim(NSRange(location: r.location, length: 1)); dim(NSRange(location: r.location + r.length - 1, length: 1))
         }
-        func markColor(_ key: String) -> UIColor {
-            if MD.isHex(key), let v = UInt32(key.dropFirst(), radix: 16) { return UIColor(Color(hex: v)).withAlphaComponent(0.35) }
-            let k = MD.tintKeys.contains(key.lowercased()) ? key.lowercased() : "butter"
-            return p.tint(k).withAlphaComponent(0.42 * MD.markStrength(k, dark: false))
+        /// Formatted notes draw a marker stroke (`drawMarks`); Markdown source keeps a plain background.
+        func highlightWords(_ key: String, _ r: NSRange) {
+            let color: UIColor
+            if MD.isHex(key), let v = UInt32(key.dropFirst(), radix: 16) {
+                color = UIColor(Color(hex: v)).withAlphaComponent(formatted ? (p.dark ? 0.46 : 0.55) : 0.35)
+            } else {
+                let k = MD.tintKeys.contains(key.lowercased()) ? key.lowercased() : "butter"
+                let strength: Double = formatted ? MarkerStroke.fullest * MD.markStrength(k, dark: p.dark) : 0.42 * MD.markStrength(k, dark: false)
+                color = p.tint(k).withAlphaComponent(CGFloat(strength))
+            }
+            storage.addAttribute(formatted ? .yexMark : .backgroundColor, value: color, range: r)
         }
         highlight.enumerateMatches(in: storage.string, range: full) { m, _, _ in
             guard let m else { return }
-            storage.addAttribute(.backgroundColor, value: markColor("butter"), range: m.range(at: 1))
+            highlightWords("butter", m.range(at: 1))
             dim(NSRange(location: m.range.location, length: 2)); dim(NSRange(location: m.range.location + m.range.length - 2, length: 2))
         }
         mark.enumerateMatches(in: storage.string, range: full) { m, _, _ in
             guard let m else { return }
             let key = m.range(at: 2).location == NSNotFound ? "butter" : ns.substring(with: m.range(at: 2))
-            storage.addAttribute(.backgroundColor, value: markColor(key), range: m.range(at: 3))
+            highlightWords(key, m.range(at: 3))
             dim(m.range(at: 1)); dim(m.range(at: 4))
         }
         color.enumerateMatches(in: storage.string, range: full) { m, _, _ in

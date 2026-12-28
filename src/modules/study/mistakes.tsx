@@ -11,13 +11,9 @@ import { InlineMarkdown, Markdown } from "@/ui/Markdown";
 import { Dialog, Menu, Segmented, Select, usePopover } from "@/ui/overlay";
 import { RichEditor, type RichEditorHandle } from "@/ui/RichEditor";
 import { LessonPicker } from "./LessonPicker";
+import { MemoryMark } from "./Memory";
 
 export const KIND_TINT: Record<string, string> = { concept: "lilac", careless: "peach", calculation: "sky", misread: "butter", memory: "teal", time: "rose", other: "sand" };
-export const STATUS_META: Record<string, { label: string; tint: string }> = {
-  open: { label: "New", tint: "rose" },
-  reviewing: { label: "Reviewing", tint: "butter" },
-  mastered: { label: "Mastered", tint: "mint" },
-};
 export const FORMAT_LABEL: Record<MistakeFormat, string> = { mcq: "Multiple choice", essay: "Essay" };
 export const letter = (i: number) => String.fromCharCode(65 + i);
 const fmtMarks = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -164,7 +160,6 @@ export function MistakeCard({ m, context, highlight }: { m: Mistake; context?: s
   const remove = useRemove("mistake", "Mistake");
   const isMcq = m.format === "mcq";
   const hasAnswer = isMcq ? m.correct_choice != null || !!m.explanation : !!(m.correct_answer || m.my_answer || m.explanation || m.key_points.length);
-  const st = STATUS_META[m.status];
 
   return (
     <article id={`m-${m.id}`} className={cn("group rounded-2xl bg-surface shadow-card transition-shadow", highlight && "ring-2 ring-accent/40")} onDoubleClick={() => setEditing(true)} onContextMenu={menu.openAt}>
@@ -175,10 +170,7 @@ export function MistakeCard({ m, context, highlight }: { m: Mistake; context?: s
         </span>
         <span className={cn("inline-flex h-[22px] items-center rounded-full px-2 text-xs font-semibold tint-bg tint-text", `tint-${KIND_TINT[m.kind]}`)}>{MISTAKE_KINDS[m.kind]}</span>
         {!isMcq && <MarksPill m={m} />}
-        <span className="inline-flex h-[22px] items-center gap-1.5 px-1.5 text-xs font-medium text-fg-3">
-          <span className={cn("size-1.5 rounded-full tint-solid", `tint-${st.tint}`)} />
-          {st.label}
-        </span>
+        <MemoryMark item={m} className="h-[22px] px-1.5" />
         {context && <span className="truncate text-xs text-fg-3">{context}</span>}
         <div className="flex-1" />
         {m.status !== "mastered" && m.next_review_at && <span className="text-xs text-fg-4">Review {relativeDay(m.next_review_at).toLowerCase()}</span>}

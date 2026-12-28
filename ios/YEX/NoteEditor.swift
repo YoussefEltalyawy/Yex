@@ -3,7 +3,7 @@ import UIKit
 
 /// Splits a note into editable segments and writes edits back by line range, so untouched parts keep their exact bytes.
 enum NoteDoc {
-    enum Kind: Equatable { case text, table, math, toggle, code, image }
+    enum Kind: Equatable { case text, table, math, toggle, code, image, box }
     struct Segment: Equatable { var kind: Kind; var lines: Range<Int> }
 
     static func lines(_ s: String) -> [String] { s.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") }
@@ -15,16 +15,19 @@ enum NoteDoc {
         case .toggle: .toggle
         case .code: .code
         case .image: .image
+        // Words in a callout or quote are written with the text around them. Anything else in it needs its own editor.
+        case .callout(_, let inside), .quote(let inside): inside.contains { kind($0) != .text } ? .box : .text
         default: .text
         }
     }
 
-    @MainActor private static var cache: (String, [Segment])?
+    /// The last few, since a note and what sits inside its toggles and boxes are read in turns.
+    @MainActor private static var cache: [(source: String, segments: [Segment])] = []
 
     /// Consecutive text blocks (with the blank lines after them) form one editable run; tables, math, toggles, code and
     /// images are their own segments. The note always ends with a text run (empty if needed) so you can keep writing.
     @MainActor static func segments(_ source: String) -> [Segment] {
-        if let cache, cache.0 == source { return cache.1 }
+        if let hit = cache.first(where: { $0.source == source }) { return hit.segments }
         let all = lines(source)
         var out: [Segment] = []
         for span in MDParser.spans(all, in: 0..<all.count) {
@@ -39,7 +42,8 @@ enum NoteDoc {
             out[i].lines = out[i].lines.lowerBound..<(i + 1 < out.count ? out[i + 1].lines.lowerBound : all.count)
         }
         if out.last?.kind != .text { out.append(Segment(kind: .text, lines: all.count..<all.count)) }
-        cache = (source, out)
+        cache.insert((source: source, segments: out), at: 0)
+        if cache.count > 8 { cache.removeLast() }
         return out
     }
 
@@ -83,6 +87,21 @@ enum NoteDoc {
         "<details\(open ? " open" : "")>\n<summary>\(summary)</summary>\n\n\(body)\n</details>"
     }
 
+    /// Callout or quote → its tag line (`> [!tip]-`, empty for a quote), title, and body without the `>`.
+    static func box(_ block: String) -> (tag: String, tint: String?, title: String, body: String) {
+        let all = lines(block)
+        func inner(_ ls: [String]) -> String { ls.map { $0.replacing(#/^\s*>[ \t]?/#, with: "") }.joined(separator: "\n") }
+        guard let first = all.first, let m = first.wholeMatch(of: #/\s*(>[ \t]*\[!([A-Za-z][\w-]*)\][+-]?)[ \t]*(.*)/#) else {
+            return ("", nil, "", inner(all))
+        }
+        return (String(m.1), MD.normalizeTint(String(m.2)), String(m.3), inner(Array(all.dropFirst())))
+    }
+    static func boxed(tag: String, title: String, body: String) -> String {
+        let quoted = body.isEmpty && !tag.isEmpty ? [] : lines(body).map { $0.isEmpty ? ">" : "> " + $0 }
+        let head = tag.isEmpty ? [] : [title.isEmpty ? tag : tag + " " + title]
+        return (head + quoted).joined(separator: "\n")
+    }
+
     static func latex(_ block: String) -> String {
         if case .math(let l) = MDParser.parse(block).first { return l }
         return ""
@@ -103,6 +122,8 @@ struct NoteDocumentEditor: View {
     @Binding var source: String
     var placeholder = "Start writing…"
     var focusLast = 0
+    /// Inside a box there is no empty line to keep writing on after a table.
+    var endsWithText = true
     var onFocus: (Bool) -> Void = { _ in }
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -112,7 +133,9 @@ struct NoteDocumentEditor: View {
         let segs = NoteDoc.segments(source)
         VStack(alignment: .leading, spacing: 10) {
             ForEach(Array(segs.enumerated()), id: \.offset) { i, seg in
-                segment(i, seg, last: i == segs.count - 1)
+                if endsWithText || segs.count == 1 || !seg.lines.isEmpty {
+                    segment(i, seg, last: i == segs.count - 1)
+                }
             }
         }
         .fullScreenCover(item: $zoomed) { url in ZoomImage(url: url) }
@@ -142,6 +165,8 @@ struct NoteDocumentEditor: View {
             MathBlockEditor(source: binding(i), onFocus: onFocus)
         case .toggle:
             ToggleEditor(source: binding(i), onFocus: onFocus)
+        case .box:
+            BoxEditor(source: binding(i), onFocus: onFocus)
         case .code:
             CodeBlockEditor(source: binding(i))
         case .image:
@@ -307,6 +332,39 @@ private struct ToggleEditor: View {
             }
         }
         .textDirection(parts.summary)
+    }
+}
+
+/// Callout or quote holding a table, a formula, a picture or code: the box, with each of them edited in its own way inside.
+private struct BoxEditor: View {
+    @Binding var source: String
+    var onFocus: (Bool) -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let box = NoteDoc.box(source)
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        VStack(alignment: .leading, spacing: 8) {
+            if !box.title.isEmpty {
+                RichTextEditor(text: Binding(get: { NoteDoc.box(source).title }, set: { new in
+                    let b = NoteDoc.box(source)
+                    let title = new.replacingOccurrences(of: "\n", with: " ")
+                    if title != b.title { source = NoteDoc.boxed(tag: b.tag, title: title, body: b.body) }
+                }), placeholder: "Title", minHeight: 0, formatted: true, base: UIFont.preferredFont(forTextStyle: .headline), onFocus: onFocus)
+            }
+            AnyView(NoteDocumentEditor(source: Binding(get: { NoteDoc.box(source).body }, set: { new in
+                let b = NoteDoc.box(source)
+                if new != b.body { source = NoteDoc.boxed(tag: b.tag, title: b.title, body: new) }
+            }), placeholder: "Write inside the box…", endsWithText: false, onFocus: onFocus))
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if let tint = box.tint { shape.fill(theme.tint(tint).opacity(theme.dark ? 0.16 : 0.13)) }
+        }
+        .overlay(alignment: .leading) {
+            if box.tint == nil { Capsule().fill(theme.ink.opacity(0.18)).frame(width: 3).padding(.vertical, 3) }
+        }
     }
 }
 
