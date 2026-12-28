@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### iOS companion 1.9.2 (build 27)
+- Added: every chapter on a subject page has its own Review, Study all or Practice again button, and its menu holds all three.
+
 ### iOS companion 1.9.1 (build 26)
 - Changed: Review, Study all and Practice again mean the same on every page and match the desktop. A lesson or subject used to count everything not mastered as "Review".
 - Added: the Review page counts mastered cards and can practice them, for any decks you select and for presets.
@@ -22,6 +25,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### iOS companion 1.8.0 (build 24)
 - Added: a reminder before each session or event with a set time, 30 minutes ahead unless you pick another time in Notifications. Cancelled ones stay quiet, and moved ones remind at their new time.
+
+## [0.8.8] - 2026-12-28
+
+### Desktop
+- Added: every chapter on a subject page has its own Review, Study all or Practice again button, and its menu holds all three. Finishing comes back to that chapter.
 
 ## [0.8.7] - 2026-12-28
 
@@ -321,7 +329,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SwiftUI iPhone companion app with widgets, notifications, stats, RTL support, and sync.
 - Light and dark themes, interface zoom, color palettes, Mica/Acrylic/solid window materials, and Arabic-aware Markdown rendering.
 
-[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.7...HEAD
+[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.8...HEAD
+[0.8.8]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.7...v0.8.8
 [0.8.7]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.6...v0.8.7
 [0.8.6]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.4...v0.8.5

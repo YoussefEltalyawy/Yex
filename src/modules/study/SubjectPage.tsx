@@ -1,17 +1,17 @@
-import { CaretRightIcon, DotsThreeIcon, NoteIcon, PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { BrainIcon, CaretRightIcon, DotsThreeIcon, MoonStarsIcon, NoteIcon, PencilSimpleIcon, PlusIcon, StackIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { countdown, today } from "@/lib/dates";
 import { type Scheduled, useCreate, useList, useMastered, useRemove, useReviewSchedule, useRow, useUpdate } from "@/lib/query";
-import { navigate } from "@/lib/store";
+import { navigate, useApp } from "@/lib/store";
 import type { Chapter, Lesson, Mistake, Progress as P } from "@/lib/types";
 import { cn, EXAM_KINDS, groupBy, pct, plural } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
-import { BareInput, Card, Empty, Icon, IconButton, Progress } from "@/ui/core";
+import { BareInput, Button, Card, Empty, Icon, IconButton, Progress } from "@/ui/core";
 import { Menu, Select, usePopover } from "@/ui/overlay";
 import { PROGRESS_OPTIONS } from "./LessonPage";
 import { goToMistake, KIND_TINT } from "./mistakes";
-import { countDeck, isDue } from "./nextStep";
+import { countDeck, type DeckCounts, nextStep, type Step, type StepKind, STEPS } from "./nextStep";
 import { StudyButtons } from "./StudyButtons";
 import { SubjectDialog } from "./SubjectDialog";
 import { SubjectBadge, subjectIcon } from "@/ui/icons";
@@ -59,7 +59,9 @@ function LessonRow({ lesson, mistakes }: { lesson: Lesson; mistakes: Mistake[] }
   );
 }
 
-function ChapterCard({ chapter, lessons, mistakes, highlight }: { chapter: Chapter; lessons: Lesson[]; mistakes: Record<string, Mistake[]>; highlight: boolean }) {
+const STEP_ICON: Record<StepKind, typeof BrainIcon> = { review: BrainIcon, all: StackIcon, practice: MoonStarsIcon };
+
+function ChapterCard({ chapter, lessons, mistakes, counts, highlight }: { chapter: Chapter; lessons: Lesson[]; mistakes: Record<string, Mistake[]>; counts: DeckCounts; highlight: boolean }) {
   const update = useUpdate("chapter");
   const remove = useRemove("chapter", "Chapter");
   const createLesson = useCreate("lesson");
@@ -74,6 +76,14 @@ function ChapterCard({ chapter, lessons, mistakes, highlight }: { chapter: Chapt
   useEffect(() => {
     if (highlight) ref.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [highlight]);
+
+  const step = nextStep(counts);
+  const study = ({ params }: Step) => {
+    // The page remembers the chapter, so finishing the review comes back to it and not to the top.
+    useApp.getState().navigate("subject", { id: chapter.subject_id, chapter: chapter.id }, { replace: true });
+    navigate("review", { start: "1", chapters: chapter.id, label: chapter.name, ...params });
+  };
+  const steps = [counts.due && STEPS.review(counts), counts.open && STEPS.all(counts), counts.mastered && STEPS.practice(counts)].filter((s) => !!s);
 
   const addLesson = async () => {
     if (!newLesson.trim()) return setAdding(false);
@@ -107,6 +117,11 @@ function ChapterCard({ chapter, lessons, mistakes, highlight }: { chapter: Chapt
               {lessons.length ? `${done} of ${plural(lessons.length, "lesson")} done` : "No lessons yet"}
             </div>
           </div>
+          {step && (
+            <Button key={step.kind} size="sm" variant="ghost" icon={STEP_ICON[step.kind]} title={step.title} className="anim-fade tabular" onClick={() => study(step)}>
+              {step.label}
+            </Button>
+          )}
           <Select value={chapter.status} options={PROGRESS_OPTIONS} onChange={(status) => update.mutate({ id: chapter.id, patch: { status } })} align="end" />
           <IconButton ref={menu.ref} icon={DotsThreeIcon} label="Chapter options" size="sm" onClick={menu.toggle} />
           <Menu
@@ -115,6 +130,8 @@ function ChapterCard({ chapter, lessons, mistakes, highlight }: { chapter: Chapt
             anchor={menu.ref}
             align="end"
             items={[
+              ...steps.map((s) => ({ label: s.label, icon: STEP_ICON[s.kind], onSelect: () => study(s) })),
+              ...(steps.length ? [{ separator: true, label: "" }] : []),
               { label: "Rename", icon: PencilSimpleIcon, onSelect: () => setRenaming(true) },
               { label: "Add lesson", icon: PlusIcon, onSelect: () => setAdding(true) },
               { separator: true, label: "" },
@@ -175,13 +192,10 @@ export default function SubjectPage({ params }: PageProps) {
   const done = lessons.filter((l) => l.status === "done" || l.status === "revised").length;
   const openMistakes = mistakes.filter((m) => m.status !== "mastered");
   const mistakeCounts = countDeck(mistakes, today());
-  const own = (c: Scheduled) => c.subject_id === subject.id;
-  const dueCards = openCards.filter((c) => own(c) && isDue(c.next_review_at, today())).length;
-  const counts = {
-    due: mistakeCounts.due + dueCards,
-    open: mistakeCounts.open + openCards.filter(own).length,
-    mastered: mistakeCounts.mastered + masteredCards.filter(own).length,
-  };
+  const cards = (list: Scheduled[], status: string) => list.filter((c) => c.subject_id === subject.id).map((c) => ({ ...c, status }));
+  const deck = [...mistakes, ...cards(openCards, "learning"), ...cards(masteredCards, "mastered")];
+  const deckBy = groupBy(deck.filter((i) => i.chapter_id), (i) => i.chapter_id!);
+  const counts = countDeck(deck, today());
   const upcoming = exams.filter((e) => e.status === "upcoming" && e.date >= today());
   const past = exams.filter((e) => e.status === "done" && e.score != null).slice(-5).reverse();
   const avg = past.length ? Math.round(past.reduce((a, e) => a + (pct(e.score, e.max_score) ?? 0), 0) / past.length) : null;
@@ -236,7 +250,7 @@ export default function SubjectPage({ params }: PageProps) {
           <div className="grid grid-cols-12 gap-6">
             <div className="col-span-12 space-y-4 lg:col-span-8">
               {chapters.map((c) => (
-                <ChapterCard key={c.id} chapter={c} lessons={lessonsBy[c.id] ?? []} mistakes={mistakesBy} highlight={params.chapter === c.id} />
+                <ChapterCard key={c.id} chapter={c} lessons={lessonsBy[c.id] ?? []} mistakes={mistakesBy} counts={countDeck(deckBy[c.id] ?? [], today())} highlight={params.chapter === c.id} />
               ))}
               {chapters.length === 0 && <Empty icon={subjectIcon(subject.icon)} tint={subject.color} title="Start with your first chapter" hint="Add the chapters from your syllabus, then the lessons inside each. Every lesson gets a notes page and a mistakes log." />}
               <div className="flex h-11 items-center gap-3 rounded-xl px-4 shadow-[inset_0_0_0_1px_var(--color-stroke)] transition-colors focus-within:bg-surface focus-within:shadow-[inset_0_0_0_1px_var(--color-stroke-strong)]">

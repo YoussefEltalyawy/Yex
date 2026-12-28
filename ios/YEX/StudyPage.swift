@@ -114,6 +114,7 @@ struct SubjectPage: View {
         let byLesson = Dictionary(grouping: mistakes) { $0["lesson_id"] }
         let open = mistakes.filter { $0["status"] != "mastered" }.count
         let cards = model.records("flashcard").filter { $0["subject_id"] == subjectID }
+        let decks = Dictionary(grouping: mistakes + cards) { $0["chapter_id"] }
         let done = lessons.filter(isDone).count
         let today = Dates.day()
         let exams = model.records("exam").filter { $0["subject_id"] == subjectID && $0["status"] == "upcoming" && $0["date"] >= today }.sorted { $0["date"] < $1["date"] }
@@ -142,7 +143,7 @@ struct SubjectPage: View {
                         .font(.caption.weight(.semibold))
                     }
                     ForEach(chapters) { c in
-                        ChapterCard(chapter: c, lessons: byChapter[c.id] ?? [], mistakes: byLesson)
+                        ChapterCard(chapter: c, lessons: byChapter[c.id] ?? [], mistakes: byLesson, counts: DeckCounts(decks[c.id] ?? [], today: today))
                     }
                     if chapters.isEmpty {
                         EmptyLine(text: "Add the chapters from your syllabus, then the lessons inside each.", icon: "list.bullet.indent")
@@ -180,6 +181,9 @@ struct ChapterCard: View {
     var chapter: Row
     var lessons: [Row]
     var mistakes: [String: [Row]]
+    /// What the whole chapter holds, mistakes and flashcards.
+    var counts: DeckCounts
+    @Environment(Router.self) private var router
     @State private var collapsed = false
     @State private var adding = false
     @State private var newLesson = ""
@@ -188,6 +192,7 @@ struct ChapterCard: View {
     @FocusState private var focused: Bool
     var body: some View {
         let done = lessons.filter(isDone).count
+        let deck = ReviewScope.chapter(chapter.id, label: chapter["name"])
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 Button { withAnimation(.snappy) { collapsed.toggle() } } label: {
@@ -200,7 +205,13 @@ struct ChapterCard: View {
                         }
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain)
+                StudyButtons(counts: counts, compact: true) { deck.step($0) }
+                    .font(.caption.weight(.semibold))
                 Menu {
+                    if counts.due > 0 { Button(StudyStep.review.label(counts), systemImage: "brain.head.profile") { router.review = deck.step(.review) } }
+                    if counts.open > 0 { Button(StudyStep.all.label(counts), systemImage: "square.stack.3d.up") { router.review = deck.step(.all) } }
+                    if counts.mastered > 0 { Button(StudyStep.practice.label(counts), systemImage: "moon.stars") { router.review = deck.step(.practice) } }
+                    Divider()
                     Picker("Status", selection: Binding(get: { chapter["status"].isEmpty ? "not_started" : chapter["status"] },
                                                         set: { model.save("chapter", chapter.id, ["status": .text($0)]) })) {
                         ForEach(progressOptions, id: \.self) { Text(progressLabel[$0] ?? $0).tag($0) }

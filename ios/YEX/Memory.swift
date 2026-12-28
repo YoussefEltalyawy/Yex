@@ -169,6 +169,8 @@ struct StudyButtons: View {
     var counts: DeckCounts
     var onMastered = false
     var icon = "brain.head.profile"
+    /// The next step alone, without its icon, where a name needs the room.
+    var compact = false
     /// The same deck as a session of that step.
     var scope: (StudyStep) -> ReviewScope
     @Environment(Router.self) private var router
@@ -176,10 +178,12 @@ struct StudyButtons: View {
         let step = StudyStep.next(counts, onMastered: onMastered)
         HStack(spacing: 8) {
             if let step {
-                Button(step.label(counts), systemImage: step == .practice ? "moon.stars" : icon) { router.review = scope(step) }
-                    .monospacedDigit().yexButton().fixedSize()
-                    .id(step).transition(.opacity)
-                if step == .review && counts.open > counts.due {
+                Button { router.review = scope(step) } label: {
+                    if compact { Text(step.label(counts)) } else { Label(step.label(counts), systemImage: step == .practice ? "moon.stars" : icon) }
+                }
+                .monospacedDigit().yexButton().fixedSize()
+                .id(step).transition(.opacity)
+                if !compact && step == .review && counts.open > counts.due {
                     Button { router.review = scope(.all) } label: { Image(systemName: "square.stack.3d.up") }
                         .yexButton().fixedSize()
                         .accessibilityLabel("Study all \(counts.open), due or not")
