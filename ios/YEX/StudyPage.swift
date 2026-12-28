@@ -205,8 +205,6 @@ struct ChapterCard: View {
                         }
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain)
-                StudyButtons(counts: counts, compact: true) { deck.step($0) }
-                    .font(.caption.weight(.semibold))
                 Menu {
                     if counts.due > 0 { Button(StudyStep.review.label(counts), systemImage: "brain.head.profile") { router.review = deck.step(.review) } }
                     if counts.open > 0 { Button(StudyStep.all.label(counts), systemImage: "square.stack.3d.up") { router.review = deck.step(.all) } }

@@ -7,11 +7,11 @@ import { navigate, useApp } from "@/lib/store";
 import type { Chapter, Lesson, Mistake, Progress as P } from "@/lib/types";
 import { cn, EXAM_KINDS, groupBy, pct, plural } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
-import { BareInput, Button, Card, Empty, Icon, IconButton, Progress } from "@/ui/core";
+import { BareInput, Card, Empty, Icon, IconButton, Progress } from "@/ui/core";
 import { Menu, Select, usePopover } from "@/ui/overlay";
 import { PROGRESS_OPTIONS } from "./LessonPage";
 import { goToMistake, KIND_TINT } from "./mistakes";
-import { countDeck, type DeckCounts, nextStep, type Step, type StepKind, STEPS } from "./nextStep";
+import { countDeck, type DeckCounts, type Step, type StepKind, STEPS } from "./nextStep";
 import { StudyButtons } from "./StudyButtons";
 import { SubjectDialog } from "./SubjectDialog";
 import { SubjectBadge, subjectIcon } from "@/ui/icons";
@@ -77,7 +77,6 @@ function ChapterCard({ chapter, lessons, mistakes, counts, highlight }: { chapte
     if (highlight) ref.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [highlight]);
 
-  const step = nextStep(counts);
   const study = ({ params }: Step) => {
     // The page remembers the chapter, so finishing the review comes back to it and not to the top.
     useApp.getState().navigate("subject", { id: chapter.subject_id, chapter: chapter.id }, { replace: true });
@@ -117,11 +116,6 @@ function ChapterCard({ chapter, lessons, mistakes, counts, highlight }: { chapte
               {lessons.length ? `${done} of ${plural(lessons.length, "lesson")} done` : "No lessons yet"}
             </div>
           </div>
-          {step && (
-            <Button key={step.kind} size="sm" variant="ghost" icon={STEP_ICON[step.kind]} title={step.title} className="anim-fade tabular" onClick={() => study(step)}>
-              {step.label}
-            </Button>
-          )}
           <Select value={chapter.status} options={PROGRESS_OPTIONS} onChange={(status) => update.mutate({ id: chapter.id, patch: { status } })} align="end" />
           <IconButton ref={menu.ref} icon={DotsThreeIcon} label="Chapter options" size="sm" onClick={menu.toggle} />
           <Menu

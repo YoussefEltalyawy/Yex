@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### iOS companion 1.9.3 (build 28)
+- Changed: a chapter's Review, Study all and Practice again are only in its menu, which keeps the subject page calm.
+
 ### iOS companion 1.9.2 (build 27)
 - Added: every chapter on a subject page has its own Review, Study all or Practice again button, and its menu holds all three.
 
@@ -25,6 +28,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### iOS companion 1.8.0 (build 24)
 - Added: a reminder before each session or event with a set time, 30 minutes ahead unless you pick another time in Notifications. Cancelled ones stay quiet, and moved ones remind at their new time.
+
+## [0.8.9] - 2026-12-28
+
+### Desktop
+- Changed: a chapter's Review, Study all and Practice again are only in its "…" menu, which keeps the subject page calm.
 
 ## [0.8.8] - 2026-12-28
 
@@ -329,7 +337,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SwiftUI iPhone companion app with widgets, notifications, stats, RTL support, and sync.
 - Light and dark themes, interface zoom, color palettes, Mica/Acrylic/solid window materials, and Arabic-aware Markdown rendering.
 
-[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.8...HEAD
+[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.9...HEAD
+[0.8.9]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.8...v0.8.9
 [0.8.8]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.7...v0.8.8
 [0.8.7]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.6...v0.8.7
 [0.8.6]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.5...v0.8.6
