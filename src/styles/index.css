@@ -614,6 +614,7 @@ button {
 .roll-out { animation: roll-out 220ms var(--ease-out) forwards; }
 @keyframes part-bar { from { transform: scaleX(0); } }
 .part-bar { transform-origin: left; animation: part-bar 520ms var(--ease-out) backwards; transition: flex-grow 320ms var(--ease-out); }
+.part-bar:dir(rtl) { transform-origin: right; }
 
 /* Too narrow for a week and its details side by side: the details lie over the week instead. */
 .panel-over { position: relative; container-type: inline-size; }

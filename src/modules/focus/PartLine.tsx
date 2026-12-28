@@ -8,6 +8,7 @@ import type { Id, Subtask, Task } from "@/lib/types";
 import { against, fmtUsual, useUsual } from "@/lib/usual";
 import { cn } from "@/lib/utils";
 import { useSubtasks } from "@/modules/tasks/Subtasks";
+import { listDir } from "@/ui/editor/dir";
 import { Button, Icon } from "@/ui/core";
 import { Collapse, MotionList, usePresence } from "@/ui/Motion";
 import { Check, CheckBox, Dialog, Popover, usePopover } from "@/ui/overlay";
@@ -58,6 +59,7 @@ function TimeEdit({ min, label, onChange, onEditing, className }: { min: number;
     return (
       <button
         type="button"
+        dir="ltr"
         aria-label={`Correct the time of ${label}`}
         onClick={() => {
           setDraft(String(min));
@@ -69,7 +71,7 @@ function TimeEdit({ min, label, onChange, onEditing, className }: { min: number;
       </button>
     );
   return (
-    <label className={cn(box, "anim-fade flex items-center gap-1 bg-selected text-fg")}>
+    <label dir="ltr" className={cn(box, "anim-fade flex items-center gap-1 bg-selected text-fg")}>
       <input
         autoFocus
         inputMode="numeric"
@@ -138,22 +140,24 @@ function Line({ task, dark, elapsed }: { task: Task; dark: boolean; elapsed: num
   const openTone = pop.open && (dark ? "bg-white/10" : "bg-hover");
   const caret = <Icon icon={CaretDownIcon} size={12} className={cn("shrink-0 transition-transform duration-200", quiet, pop.open && "rotate-180")} />;
   const expected = current && usual.part(task, current.title);
+  const dir = listDir(list.map((x) => x.title), task.title);
+  const side = dir === "rtl" ? "text-right" : "text-left";
 
   return (
     <div className="pt-1.5">
       <div ref={pop.ref as unknown as RefObject<HTMLDivElement>}>
         <Roll id={current?.id ?? "done"}>
           {current ? (
-            <div className="flex h-9 items-center">
+            <div dir={dir} className="flex h-9 items-center">
               <button type="button" aria-label={`Finish ${current.title}`} title="Done, next part" onClick={finish} className={cn("group/check grid size-8 place-items-center rounded-full transition-[background-color,transform] active:scale-90", hover)}>
                 <CheckBox key={ticked ? "on" : "off"} state={ticked ? "on" : "off"} size={18} animate={!!ticked} />
               </button>
-              <button type="button" aria-expanded={pop.open} onClick={pop.toggle} className={cn("flex h-8 items-center gap-2 rounded-full pl-1.5 pr-3 text-base transition-colors", hover, openTone)}>
+              <button type="button" aria-expanded={pop.open} onClick={pop.toggle} className={cn("flex h-8 items-center gap-2 rounded-full ps-1.5 pe-3 text-base transition-colors", hover, openTone)}>
                 <span dir="auto" className={cn("max-w-[260px] truncate transition-opacity duration-200", dark ? "text-white" : "text-fg", ticked && "opacity-60")}>
                   {current.title}
                 </span>
                 {(time(current.id) || expected) && (
-                  <span className={cn("tabular", quiet)}>
+                  <span dir="ltr" className={cn("tabular", quiet)}>
                     {time(current.id)}
                     {expected && (time(current.id) ? ` · usually ${fmtUsual(expected.min)}` : `Usually ${fmtUsual(expected.min)}`)}
                   </span>
@@ -171,77 +175,79 @@ function Line({ task, dark, elapsed }: { task: Task; dark: boolean; elapsed: num
       </div>
 
       <Popover open={pop.open} onClose={pop.close} anchor={pop.ref} align="center" offset={8} className="w-[340px] p-1.5">
-        <div className="flex h-8 items-center justify-between px-2.5 text-xs font-medium text-fg-3">
-          <span>Parts</span>
-          <span className="tabular">
-            {list.filter((x) => x.done).length} of {list.length}
-          </span>
-        </div>
-        <MotionList>
-          {list.map((x) => {
-            const sec = spentOn(rounds, x.id);
-            const now = x.id === current?.id;
-            const guess = sec < 30 && !x.done && !now ? usual.part(task, x.title) : null;
-            return (
-              <div key={x.id} className={cn("group/part flex h-10 items-center gap-2.5 rounded-lg pl-2.5 pr-1 transition-colors", now ? "bg-selected" : "hover:bg-hover")}>
-                <Check checked={x.done} size={17} onChange={(v) => toggle(x.id, v)} />
-                <button
-                  type="button"
-                  disabled={now}
-                  title={now ? undefined : "Switch to this part"}
-                  onClick={async () => {
-                    play("click");
-                    if (x.done) await toggle(x.id, false);
-                    timer.setPart({ id: x.id, title: x.title });
-                  }}
-                  className="flex h-full min-w-0 flex-1 items-center text-start text-base"
-                >
-                  <span dir="auto" className={cn("truncate transition-colors", now ? "font-medium" : x.done ? "text-fg-3" : "text-fg-2")}>
-                    {x.title}
-                  </span>
-                </button>
-                {now ? (
-                  <span className="px-2 text-sm tabular">{time(x.id)}</span>
-                ) : guess ? (
-                  <span className="px-2 text-sm tabular text-fg-3">usually {fmtUsual(guess.min)}</span>
-                ) : (
-                  <TimeEdit
-                    min={Math.round(sec / 60)}
-                    label={x.title}
-                    onEditing={setEditing}
-                    onChange={(min) => timer.correctPart({ id: x.id, title: x.title }, min * 60)}
-                    className={sec < 30 ? "opacity-0 focus-visible:opacity-100 group-hover/part:opacity-100" : undefined}
-                  />
-                )}
-              </div>
-            );
-          })}
-        </MotionList>
-        <Collapse open={editing}>
-          <div className="flex items-center gap-2 px-3 py-2 text-xs text-fg-3">
-            <Icon icon={ArrowBendDownRightIcon} size={13} />
-            {current ? "The difference moves to the part you're on." : "The session keeps its length."}
+        <div dir={dir}>
+          <div className="flex h-8 items-center justify-between px-2.5 text-xs font-medium text-fg-3">
+            <span>Parts</span>
+            <span dir="ltr" className="tabular">
+              {list.filter((x) => x.done).length} of {list.length}
+            </span>
           </div>
-        </Collapse>
-        <label className="flex h-9 items-center gap-2.5 pl-2.5 pr-2 text-fg-3">
-          <span className="grid w-[17px] place-items-center">
-            <Icon icon={PlusIcon} size={14} />
-          </span>
-          <input
-            dir="auto"
-            aria-label="Add a part"
-            placeholder="Add a part"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" || !text.trim()) return;
-              void add([text.trim()]);
-              play("pop");
-              setText("");
-            }}
-            className="h-full min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-fg-3"
-          />
-        </label>
+          <MotionList>
+            {list.map((x) => {
+              const sec = spentOn(rounds, x.id);
+              const now = x.id === current?.id;
+              const guess = sec < 30 && !x.done && !now ? usual.part(task, x.title) : null;
+              return (
+                <div key={x.id} className={cn("group/part flex h-10 items-center gap-2.5 rounded-lg ps-2.5 pe-1 transition-colors", now ? "bg-selected" : "hover:bg-hover")}>
+                  <Check checked={x.done} size={17} onChange={(v) => toggle(x.id, v)} />
+                  <button
+                    type="button"
+                    disabled={now}
+                    title={now ? undefined : "Switch to this part"}
+                    onClick={async () => {
+                      play("click");
+                      if (x.done) await toggle(x.id, false);
+                      timer.setPart({ id: x.id, title: x.title });
+                    }}
+                    className="flex h-full min-w-0 flex-1 items-center text-start text-base"
+                  >
+                    <span dir="auto" className={cn("truncate transition-colors", now ? "font-medium" : x.done ? "text-fg-3" : "text-fg-2")}>
+                      {x.title}
+                    </span>
+                  </button>
+                  {now ? (
+                    <span dir="ltr" className="px-2 text-sm tabular">{time(x.id)}</span>
+                  ) : guess ? (
+                    <span dir="ltr" className="px-2 text-sm tabular text-fg-3">usually {fmtUsual(guess.min)}</span>
+                  ) : (
+                    <TimeEdit
+                      min={Math.round(sec / 60)}
+                      label={x.title}
+                      onEditing={setEditing}
+                      onChange={(min) => timer.correctPart({ id: x.id, title: x.title }, min * 60)}
+                      className={sec < 30 ? "opacity-0 focus-visible:opacity-100 group-hover/part:opacity-100" : undefined}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </MotionList>
+          <Collapse open={editing}>
+            <div className="flex items-center gap-2 px-3 py-2 text-xs text-fg-3">
+              <Icon icon={ArrowBendDownRightIcon} size={13} className="shrink-0 rtl:-scale-x-100" />
+              <span dir="ltr">{current ? "The difference moves to the part you're on." : "The session keeps its length."}</span>
+            </div>
+          </Collapse>
+          <label className="flex h-9 items-center gap-2.5 ps-2.5 pe-2 text-fg-3">
+            <span className="grid w-[17px] place-items-center">
+              <Icon icon={PlusIcon} size={14} />
+            </span>
+            <input
+              dir="auto"
+              aria-label="Add a part"
+              placeholder="Add a part"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || !text.trim()) return;
+                void add([text.trim()]);
+                play("pop");
+                setText("");
+              }}
+              className={cn("h-full min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-fg-3", side)}
+            />
+          </label>
+        </div>
       </Popover>
     </div>
   );
@@ -277,6 +283,8 @@ function SummaryBody({ summary, onClose }: { summary: Summary; onClose: () => vo
   const other = otherTime(rounds);
   const rows = [...parts.map((p) => ({ part: p as Part | null, title: p.title, sec: spentOn(rounds, p.id) })), ...(other >= 60 ? [{ part: null, title: "Everything else", sec: other }] : [])];
   const minutes = shareMinutes(rows.map((r) => r.sec));
+  const dir = listDir(parts.map((p) => p.title), task?.title);
+  const side = dir === "rtl" ? "text-right" : "text-left";
 
   const correct = (i: number, min: number) => {
     const part = rows[i].part!;
@@ -301,20 +309,20 @@ function SummaryBody({ summary, onClose }: { summary: Summary; onClose: () => vo
   }
 
   return (
-    <div className="px-6 pb-5 pt-6">
-      <div dir="auto" className="truncate text-sm text-fg-3">
+    <div dir={dir} className="px-6 pb-5 pt-6">
+      <div dir="auto" className={cn("truncate text-sm text-fg-3", side)}>
         {task?.title}
       </div>
       <div className="mt-1 flex items-baseline justify-between gap-3">
-        <span className="font-quote text-[40px] leading-tight tabular">{fmtMinutes(total / 60)}</span>
+        <span dir="ltr" className="font-quote text-[40px] leading-tight tabular">{fmtMinutes(total / 60)}</span>
         {rounds[0].startedAt && (
-          <span className="text-sm text-fg-3">
+          <span dir="ltr" className="text-sm text-fg-3">
             {clock(rounds[0].startedAt)} to {clock(summary.endedAt)}
           </span>
         )}
       </div>
       {insight && (
-        <div dir="auto" className="anim-fade mt-0.5 truncate text-sm text-fg-2 first-letter:uppercase">
+        <div dir="auto" className={cn("anim-fade mt-0.5 truncate text-sm text-fg-2 first-letter:uppercase", side)}>
           {insight}
         </div>
       )}
@@ -325,14 +333,14 @@ function SummaryBody({ summary, onClose }: { summary: Summary; onClose: () => vo
         {rows.map((r, i) => (
           <div key={r.part?.id ?? "other"} className="anim-rise flex h-10 items-center gap-3" style={{ animationDelay: `${160 + i * 60}ms` }}>
             <span className="size-2.5 shrink-0 rounded-full bg-accent transition-opacity" style={{ opacity: r.sec > 0 ? shade(i) : 0.06 }} />
-            <span dir="auto" className={cn("min-w-0 flex-1 truncate text-base", (!r.part || !r.sec) && "text-fg-3")}>
+            <span dir="auto" className={cn("min-w-0 flex-1 truncate text-base", side, (!r.part || !r.sec) && "text-fg-3")}>
               {r.title}
             </span>
-            {r.part ? <TimeEdit min={minutes[i]} label={r.title} onChange={(min) => correct(i, min)} className={cn("-mr-2", !r.sec && "text-fg-4")} /> : <span className="text-sm tabular text-fg-3">{fmtMinutes(minutes[i])}</span>}
+            {r.part ? <TimeEdit min={minutes[i]} label={r.title} onChange={(min) => correct(i, min)} className={cn("-me-2", !r.sec && "text-fg-4")} /> : <span dir="ltr" className="text-sm tabular text-fg-3">{fmtMinutes(minutes[i])}</span>}
           </div>
         ))}
       </div>
-      <div className="mt-4 flex items-center justify-between">
+      <div dir="ltr" className="mt-4 flex items-center justify-between">
         <span className="text-xs text-fg-3">Press a time to correct it</span>
         <Button variant="solid" autoFocus onClick={onClose}>
           Done

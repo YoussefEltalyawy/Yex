@@ -68,6 +68,7 @@ After every change/version, run `npm run app:build` — it builds the installer 
 - **Never use emoji as icons.** UI icons come from Phosphor (`@phosphor-icons/react`, MIT; import the `*Icon` names, render via `<Icon>` from `src/ui/core.tsx`, selected nav items use `weight="fill"`). Subject icons stay Hugeicons: keys from `src/ui/icons.tsx` (must match `SUBJECT_ICONS` in schema.rs).
 - Tokens in `src/styles/index.css`: `text-fg/-2/-3/-4`, `bg-canvas/surface/surface-2/hover/selected`, `shadow-card/pop/panel`, `accent`, pastel tints via `tint-<color>` + `tint-bg|tint-text|tint-solid`. Serif display font via `font-display`.
 - Pages: `<PageHeader crumbs actions/>` (draggable title bar region) then a scrollable body; titles in `font-display`.
+- An Arabic row is laid out right to left as a whole (`detectDir`), and a list of parts takes one side for all its rows (`listDir`, both in `src/ui/editor/dir.ts`). Use `ps/pe/start/end`, and `dir="ltr"` on times and counts.
 - All text inputs use `dir="auto"`; markdown blocks get per-block direction so Arabic renders RTL.
 - Study text (choices, hints, key points, titles, previews) may hold math: draw it with `Markdown` or `InlineMarkdown` (`src/ui/Markdown.tsx`; `InlineRow` on iOS), never as a bare string.
 - Never trust markdown HTML (agents can write notes): `src/ui/Markdown.tsx` escapes raw HTML and sanitizes links.
@@ -81,7 +82,7 @@ After every change/version, run `npm run app:build` — it builds the installer 
 - Lessons only named or counted come from `useLessonOutline()`, review dates from `useReviewSchedule()`: notes and card text are most of the database. Use `fields` in a `ListQuery` for new cases.
 - The window's own writes don't fire `db-changed`. Write through the hooks in `src/lib/query.ts`; a direct `backend()` write must refresh the cache itself.
 - Pages and heavy dialogs load through `ahead()` (`src/lib/ahead.ts`), never a static import from the shell: the note editor and the math engine must stay out of the first screen's code.
-- Focus backgrounds: `scenes.tsx` (list, switching), `scenes-extra.ts`, and `scenes-gradients.ts`, where a new pixel gradient is one `tiles({ paint })` entry. Level 0 is the calm ground words sit on, so it must contrast with the scene's `dark` text.
+- Focus backgrounds: `scenes.tsx` (list, switching), `scenes-extra.ts`, and `scenes-gradients.ts`, where a new pixel gradient is one `tiles({ paint })` entry. A scene is drawn at the page's widest and centred, so the sidebar never makes it draw again (`SceneCanvas`). Level 0 is the calm ground words sit on, so it must contrast with the scene's `dark` text.
 - Anything drawn in a loop needs a frame limit and must stop while it can't be seen. CSS animations run at the screen's full rate (180 Hz here), so `src/lib/calm-motion.ts` paces the ones that repeat forever, and everything inside `[data-calm]` (put it on whatever ticks). A value that creeps, such as a timer's bar, moves in visible steps instead of a transition that never ends.
 - Measure the real app with a made-up database, never the user's, and set `WEBVIEW2_USER_DATA_FOLDER` outside AppData when an agent launches it: the agent app's private AppData adds about 4 seconds to every start.
 

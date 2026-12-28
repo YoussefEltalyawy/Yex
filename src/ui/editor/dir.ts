@@ -26,6 +26,13 @@ export function detectDir(text: string | null | undefined): "rtl" | "ltr" | null
   return null;
 }
 
+/** The side a whole list reads from: what most of its lines do, so its boxes and times stay in one column. A tie goes to the title above it. */
+export function listDir(lines: string[], title?: string | null): "rtl" | "ltr" {
+  const dirs = lines.map(detectDir);
+  const lead = dirs.filter((d) => d === "rtl").length - dirs.filter((d) => d === "ltr").length;
+  return lead ? (lead > 0 ? "rtl" : "ltr") : (detectDir(title) ?? "ltr");
+}
+
 const CALLOUT_TAG_MAP: Record<string, TintKey> = {
   note: "sky",
   info: "sky",

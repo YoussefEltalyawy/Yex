@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### iOS companion 1.8.0 (build 24)
 - Added: a reminder before each session or event with a set time, 30 minutes ahead unless you pick another time in Notifications. Cancelled ones stay quiet, and moved ones remind at their new time.
 
+## [0.8.1] - 2026-12-27
+
+### Desktop
+- Changed: Arabic tasks read from the right everywhere, with the checkbox and name on the right and the time on the left: in Focus, in the session summary, in the task lists and in the task's panel. A list of parts follows the language most of its parts are in, so the boxes stay in one column.
+- Fixed: opening and closing the sidebar stuttered on the Focus page, because the background was drawn from scratch at every step of the slide. It is now drawn once at its widest, and the sidebar only covers or uncovers its edges. Resizing the window is lighter too.
+
 ## [0.8.0] - 2026-12-26
 
 ### Desktop
@@ -258,7 +264,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SwiftUI iPhone companion app with widgets, notifications, stats, RTL support, and sync.
 - Light and dark themes, interface zoom, color palettes, Mica/Acrylic/solid window materials, and Arabic-aware Markdown rendering.
 
-[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/YoussefEltalyawy/Yex/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/YoussefEltalyawy/Yex/compare/v0.6.0...v0.7.0

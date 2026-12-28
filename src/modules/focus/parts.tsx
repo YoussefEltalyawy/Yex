@@ -5,6 +5,7 @@ import { useList } from "@/lib/query";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/ui/core";
 import { Popover, usePopover } from "@/ui/overlay";
+import { detectDir } from "@/ui/editor/dir";
 import { SubjectBadge } from "@/ui/icons";
 import { timer, useTimer } from "./timer";
 
@@ -50,11 +51,12 @@ export function TaskPicker({ className, align = "center" }: { className?: string
     return (
       <button
         key={x.id}
+        dir={detectDir(x.title) ?? "ltr"}
         onClick={() => {
           timer.setTask(x.id, x.subject_id);
           p.close();
         }}
-        className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-base hover:bg-hover"
+        className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-start text-base hover:bg-hover"
       >
         {s ? <SubjectBadge icon={s.icon} color={s.color} size={18} /> : <span className="w-[18px]" />}
         <span className="flex-1 truncate" dir="auto">
@@ -69,6 +71,7 @@ export function TaskPicker({ className, align = "center" }: { className?: string
     <>
       <button
         ref={p.ref}
+        dir={detectDir(current?.title) ?? "ltr"}
         onClick={p.toggle}
         className={cn("inline-flex h-8 max-w-[340px] items-center gap-2 rounded-full px-3.5 text-base transition-colors hover:bg-hover", p.open && "bg-hover", className)}
       >

@@ -10,6 +10,7 @@ import { fmtUsual, useUsual } from "@/lib/usual";
 import { cn } from "@/lib/utils";
 import { timer, useTimer } from "@/modules/focus/timer";
 import { Icon, IconButton } from "@/ui/core";
+import { detectDir } from "@/ui/editor/dir";
 import { subjectIcon } from "@/ui/icons";
 import { Collapse } from "@/ui/Motion";
 import { Check, Menu, usePopover } from "@/ui/overlay";
@@ -29,6 +30,7 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
   const subtasks = task.subtasks ?? [];
   const subtasksDone = subtasks.filter((s) => s.done).length;
   const rowRef = useRef<HTMLDivElement>(null);
+  const rtl = detectDir(task.title) === "rtl";
   const overdue = !task.done && task.due_date && task.due_date < today();
 
   // Ticking shows immediately but saves after the animation; unticking in time cancels, leaving the page saves at once.
@@ -62,6 +64,7 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
   return (
     <div
       ref={rowRef}
+      dir={rtl ? "rtl" : "ltr"}
       onClick={() => onOpen?.(task)}
       onContextMenu={menu.openAt}
       className={cn(
@@ -74,7 +77,7 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
       <Check checked={done} priority={task.priority} onChange={setDone} className="mt-px" />
       <div className="min-w-0 flex-1">
         <div className={cn("truncate text-base leading-[19px] transition-colors duration-300", done ? "text-fg-3" : "text-fg")} dir="auto">
-          <span className={cn("bg-[linear-gradient(currentColor,currentColor)] bg-no-repeat bg-[position:0_58%] transition-[background-size] duration-500 ease-out", done ? "bg-[length:100%_1px]" : "bg-[length:0%_1px]")}>
+          <span className={cn("bg-[linear-gradient(currentColor,currentColor)] bg-no-repeat bg-[position:0_58%] transition-[background-size] duration-500 ease-out", rtl && "bg-[position:100%_58%]", done ? "bg-[length:100%_1px]" : "bg-[length:0%_1px]")}>
           {task.title}</span>
         </div>
         <Collapse open={!!(subject || subtasks.length > 0 || (showDate && task.due_date) || task.due_time || task.estimate_min || expected || task.repeat !== "none" || focusing)}>
@@ -101,15 +104,17 @@ export function TaskRow({ task, subject, onOpen, showDate = true, compact, selec
                 }}
                 className="-mx-1 flex items-center gap-1 rounded-md px-1 tabular transition-colors hover:bg-press hover:text-fg-2"
               >
-                <Icon icon={CaretRightIcon} size={10} strokeWidth={2} className={cn("transition-transform duration-150", open && "rotate-90")} />
+                <Icon icon={CaretRightIcon} size={10} strokeWidth={2} className={cn("transition-transform duration-150", open ? "rotate-90" : rtl && "rotate-180")} />
                 {subtasksDone}/{subtasks.length}
               </button>
             )}
             {(showDate || task.due_time) && task.due_date && (
               <span className={cn("flex items-center gap-1", overdue && "text-danger")}>
                 <Icon icon={CalendarBlankIcon} size={12} />
-                {showDate && (overdue && daysUntil(task.due_date) < -1 ? `${-daysUntil(task.due_date)} days overdue` : relativeDay(task.due_date))}
-                {showDate && !overdue && task.due_time && ","} {!(showDate && overdue) && task.due_time && fmtTime(task.due_time)}
+                <span dir="ltr">
+                  {showDate && (overdue && daysUntil(task.due_date) < -1 ? `${-daysUntil(task.due_date)} days overdue` : relativeDay(task.due_date))}
+                  {showDate && !overdue && task.due_time && ","} {!(showDate && overdue) && task.due_time && fmtTime(task.due_time)}
+                </span>
               </span>
             )}
             {!!task.estimate_min && (

@@ -216,6 +216,7 @@ export function Sidebar() {
   };
 
   return (
+    // The closed width is also SIDEBAR_CLOSED in focus/scenes.tsx.
     <aside className={cn("relative isolate flex h-full shrink-0 flex-col transition-[width] duration-200 ease-out", collapsed ? "w-[60px]" : "w-[248px]")}>
       <NavHighlight />
       <div className={cn("flex h-10 shrink-0 items-center gap-2.5 px-4", collapsed && "justify-center px-0")}>

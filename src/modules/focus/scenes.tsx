@@ -4,6 +4,7 @@
  * ASCII scenes render crisp character grids. Pauses automatically when hidden.
  */
 import { drawLoop } from "@/lib/draw-loop";
+import { cn, pageZoom } from "@/lib/utils";
 import { useLayoutEffect, useRef } from "react";
 import { clamp, DENSITY, lerp, mix, ridge, rng, type SceneImpl } from "./scene-kit";
 import { bauhaus, bricks, circuit, daisies, dither, engraving, type GradientOptions, halftone, loops, mosaic, moss, origami, patchwork, ripples, sequins, stitch, weave } from "./scenes-gradients";
@@ -631,12 +632,12 @@ function sakura(): SceneImpl {
         c.fillStyle = `rgba(255,220,145,${flicker})`;
         c.fillRect(lx - 1, ty - 13, 3, 3);
       }
-      // Sakura tree canopy on left edge
+      // Sakura tree near the left edge, clear of the strip an open sidebar covers
       c.fillStyle = "rgb(20,12,30)";
-      c.fillRect(18, ty - 48, 6, 48);
-      c.fillRect(22, ty - 38, 18, 3);
+      c.fillRect(38, ty - 48, 6, 48);
+      c.fillRect(42, ty - 38, 18, 3);
       for (let i = 0; i < 42; i++) {
-        const cx = 6 + ((i * 19) % 58);
+        const cx = 26 + ((i * 19) % 58);
         const cy = ty - 68 + ((i * 29) % 34);
         c.fillStyle = i % 3 === 0 ? "rgba(245,165,198,0.85)" : "rgba(215,120,165,0.75)";
         c.fillRect(cx, cy, 6, 4);
@@ -913,6 +914,9 @@ const factories: Partial<Record<BuiltinSceneKey, (o: GradientOptions) => SceneIm
   bauhaus,
 };
 
+/** Width of the closed sidebar (`w-[60px]` in Sidebar.tsx), which is when the page is at its widest. */
+const SIDEBAR_CLOSED = 60;
+
 const PIXEL = new Set<BuiltinSceneKey>(["lake", "sakura", "city", "meadow", "clouds", "cabin", "lighthouse", "train", "deepsea"]);
 
 export function SceneCanvas({ scene, imageUrl, preview }: { scene: BuiltinSceneKey | "custom"; imageUrl?: string | null; preview?: boolean }) {
@@ -943,14 +947,14 @@ export function SceneCanvas({ scene, imageUrl, preview }: { scene: BuiltinSceneK
     let ready = "";
     /** The scene's own time, which stands still while it rests. */
     let clock = performance.now();
-    const size = () => {
-      const r = cv.getBoundingClientRect();
-      // The observer reports once straight away: starting over then would only repeat the work.
-      if (ready === `${r.width} ${r.height}`) return;
-      ready = `${r.width} ${r.height}`;
-      const [pw, ph] = impl.pixel ?? [Math.max(1, Math.round(r.width)), Math.max(1, Math.round(r.height))];
+    let width = 0, height = 0;
+    let drawnAt = 0, cost = 0, later = 0;
+    /** Starts the scene over at the new size: up to 50 ms of work for the pixel gradients. */
+    const redraw = () => {
+      const from = performance.now();
+      const [pw, ph] = impl.pixel ?? [Math.max(1, Math.round(width)), Math.max(1, Math.round(height))];
       if (impl.pixel) {
-        const aspect = r.width / Math.max(1, r.height);
+        const aspect = width / Math.max(1, height);
         cv.width = Math.max(1, Math.round(ph * aspect));
         cv.height = ph;
       } else {
@@ -962,10 +966,34 @@ export function SceneCanvas({ scene, imageUrl, preview }: { scene: BuiltinSceneK
       ctx.imageSmoothingEnabled = false;
       impl.setup?.(cv.width, cv.height);
       impl.draw(ctx, cv.width, cv.height, clock);
+      drawnAt = performance.now();
+      cost = drawnAt - from;
+    };
+    /**
+     * The picture is as wide as the page gets with the sidebar closed, and centred like the clock. So the sidebar only
+     * uncovers more of it, and nothing is drawn again while it slides.
+     */
+    const size = () => {
+      const r = host.current!.getBoundingClientRect();
+      const z = pageZoom();
+      width = preview ? r.width : Math.round(Math.max(r.width, window.innerWidth - SIDEBAR_CLOSED * z));
+      height = r.height;
+      // The observer reports once straight away: starting over then would only repeat the work.
+      if (ready === `${width} ${height}`) return;
+      ready = `${width} ${height}`;
+      if (!preview) {
+        cv.style.width = `${width / z}px`;
+        cv.style.marginLeft = `${-width / z / 2}px`;
+      }
+      // While the window is dragged to a new size, drawing gets at most a third of the time.
+      window.clearTimeout(later);
+      const wait = drawnAt ? drawnAt + cost * 3 - performance.now() : 0;
+      if (wait > 0) later = window.setTimeout(redraw, wait);
+      else redraw();
     };
     size();
     const ro = new ResizeObserver(size);
-    ro.observe(cv);
+    ro.observe(host.current!);
     let stop: (() => void) | null = null;
     // The picker holds dozens of previews: only those scrolled into view move.
     const seen = new IntersectionObserver((entries) => {
@@ -975,6 +1003,7 @@ export function SceneCanvas({ scene, imageUrl, preview }: { scene: BuiltinSceneK
     seen.observe(cv);
     return () => {
       stop?.();
+      window.clearTimeout(later);
       seen.disconnect();
       ro.disconnect();
       if (preview) return;
@@ -982,7 +1011,7 @@ export function SceneCanvas({ scene, imageUrl, preview }: { scene: BuiltinSceneK
       copy.width = cv.width;
       copy.height = cv.height;
       copy.className = cv.className;
-      copy.style.imageRendering = PIXEL.has(scene) ? "pixelated" : "auto";
+      copy.style.cssText = cv.style.cssText;
       copy.getContext("2d")!.drawImage(cv, 0, 0);
       last.current = copy;
     };
@@ -991,7 +1020,7 @@ export function SceneCanvas({ scene, imageUrl, preview }: { scene: BuiltinSceneK
   return (
     <div ref={host} className="absolute inset-0">
       {scene === "paper" ? null : scene !== "custom" ? (
-        <canvas ref={ref} className="absolute inset-0 size-full" style={{ imageRendering: PIXEL.has(scene) ? "pixelated" : "auto" }} />
+        <canvas ref={ref} className={cn("absolute top-0 h-full", preview ? "left-0 w-full" : "left-1/2 max-w-none")} style={{ imageRendering: PIXEL.has(scene) ? "pixelated" : "auto" }} />
       ) : imageUrl ? (
         <div className="absolute inset-0">
           <img src={imageUrl} alt="" className="size-full object-cover" style={{ animation: "fade-in 350ms ease" }} />

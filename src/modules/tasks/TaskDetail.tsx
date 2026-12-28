@@ -13,6 +13,7 @@ import { RichEditor } from "@/ui/RichEditor";
 import { SubjectBadge } from "@/ui/icons";
 import { Collapse } from "@/ui/Motion";
 import { RepeatField } from "./RepeatField";
+import { detectDir } from "@/ui/editor/dir";
 import { SubtaskEditor } from "./Subtasks";
 import { TimeInput } from "./TimeInput";
 
@@ -73,7 +74,7 @@ export function TaskDetail({ id, onClose }: { id: Id; onClose: () => void }) {
         <IconButton icon={XIcon} label="Close (Esc)" onClick={onClose} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
-        <div className="flex items-start gap-3">
+        <div dir={detectDir(title) ?? "ltr"} className="flex items-start gap-3">
           <Check checked={task.done} priority={task.priority} size={22} className="mt-[5px]" onChange={(done) => patch({ done })} />
           <textarea
             dir="auto"

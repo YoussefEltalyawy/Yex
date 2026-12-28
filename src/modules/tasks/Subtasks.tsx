@@ -7,6 +7,7 @@ import type { Subtask, Task } from "@/lib/types";
 import { fmtUsual, useUsual } from "@/lib/usual";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/ui/core";
+import { listDir } from "@/ui/editor/dir";
 import { Collapse, MotionList } from "@/ui/Motion";
 import { Check } from "@/ui/overlay";
 
@@ -39,7 +40,7 @@ function useSuggestedParts(task: Task): string[] {
   return from?.subtasks?.map((s) => s.title) ?? LECTURE_PARTS;
 }
 
-function SubtaskTitle({ value, done, onCommit, onEnter }: { value: string; done: boolean; onCommit: (v: string) => void; onEnter: () => void }) {
+function SubtaskTitle({ value, done, side, onCommit, onEnter }: { value: string; done: boolean; side: string; onCommit: (v: string) => void; onEnter: () => void }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
   return (
@@ -53,7 +54,7 @@ function SubtaskTitle({ value, done, onCommit, onEnter }: { value: string; done:
         if (e.key === "Enter") onEnter();
         if (e.key === "Backspace" && !draft) e.currentTarget.blur();
       }}
-      className={cn("h-full min-w-0 flex-1 bg-transparent text-sm outline-none", done && "text-fg-3 line-through decoration-fg-4")}
+      className={cn("h-full min-w-0 flex-1 bg-transparent text-sm outline-none", side, done && "text-fg-3 line-through decoration-fg-4")}
     />
   );
 }
@@ -62,7 +63,7 @@ function SubtaskTitle({ value, done, onCommit, onEnter }: { value: string; done:
 function PartTime({ min = 0, usual }: { min?: number; usual?: number }) {
   if (min < 0.5 && !usual) return <span className="w-6 shrink-0" />;
   return (
-    <span className="shrink-0 pr-1.5 text-sm tabular text-fg-3 transition-opacity group-focus-within/sub:opacity-0 group-hover/sub:opacity-0">
+    <span dir="ltr" className="shrink-0 px-1.5 text-sm tabular text-fg-3 transition-opacity group-focus-within/sub:opacity-0 group-hover/sub:opacity-0">
       {min >= 0.5 ? fmtMinutes(min) : `usually ${fmtUsual(usual!)}`}
     </span>
   );
@@ -75,6 +76,8 @@ export function SubtaskEditor({ task, times }: { task: Task; /** Minutes focused
   const suggested = useSuggestedParts(task);
   const [text, setText] = useState("");
   const addRef = useRef<HTMLInputElement>(null);
+  const dir = listDir(list.length ? list.map((s) => s.title) : suggested, task.title);
+  const side = dir === "rtl" ? "text-right" : "text-left";
   const submit = (raw: string) => {
     const titles = raw
       .split(/\r?\n/)
@@ -97,54 +100,56 @@ export function SubtaskEditor({ task, times }: { task: Task; /** Minutes focused
           </span>
         )}
       </div>
-      <MotionList>
-        {list.map((s) => (
-          <div key={s.id} className="group/sub relative flex h-8 items-center gap-2.5 pl-3.5 pr-2 transition-colors hover:bg-hover">
-            <Check checked={s.done} size={16} onChange={(v) => toggle(s.id, v)} />
-            <SubtaskTitle value={s.title} done={s.done} onCommit={(t) => (t ? rename(s.id, t) : remove(s.id))} onEnter={() => addRef.current?.focus()} />
-            <PartTime min={times.get(s.id)} usual={s.done || task.done ? undefined : usual.part(task, s.title)?.min} />
-            <button
-              type="button"
-              aria-label={`Remove ${s.title}`}
-              onClick={() => remove(s.id)}
-              className="absolute right-2 grid size-6 place-items-center rounded-md text-fg-4 opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover/sub:opacity-100"
-            >
-              <Icon icon={XIcon} size={12} />
-            </button>
-          </div>
-        ))}
-      </MotionList>
-      <Collapse open={list.length === 0}>
-        <button type="button" onClick={() => submit(suggested.join("\n"))} className="flex h-8 w-full items-center gap-2.5 px-3.5 text-start text-sm transition-colors hover:bg-hover">
-          <Icon icon={PlusIcon} size={15} className="text-accent" />
-          <bdi className="min-w-0 flex-1 truncate font-medium text-accent">{suggested.join(", ")}</bdi>
-        </button>
-      </Collapse>
-      <label className="flex h-8 items-center gap-2.5 pl-3.5 pr-2 text-fg-3">
-        <span className="grid w-[15px] shrink-0 place-items-center">
-          <Icon icon={PlusIcon} size={15} />
-        </span>
-        <input
-          ref={addRef}
-          dir="auto"
-          aria-label="Add subtask"
-          placeholder={list.length ? "Add a subtask" : "Or write your own"}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={() => submit(text)}
-          onPaste={(e) => {
-            const pasted = e.clipboardData.getData("text");
-            if (!pasted.trim().includes("\n")) return;
-            e.preventDefault();
-            submit(text + pasted);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") submit(text);
-            if (e.key === "Escape") setText("");
-          }}
-          className="h-full min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-3"
-        />
-      </label>
+      <div dir={dir}>
+        <MotionList>
+          {list.map((s) => (
+            <div key={s.id} className="group/sub relative flex h-8 items-center gap-2.5 ps-3.5 pe-2 transition-colors hover:bg-hover">
+              <Check checked={s.done} size={16} onChange={(v) => toggle(s.id, v)} />
+              <SubtaskTitle value={s.title} done={s.done} side={side} onCommit={(t) => (t ? rename(s.id, t) : remove(s.id))} onEnter={() => addRef.current?.focus()} />
+              <PartTime min={times.get(s.id)} usual={s.done || task.done ? undefined : usual.part(task, s.title)?.min} />
+              <button
+                type="button"
+                aria-label={`Remove ${s.title}`}
+                onClick={() => remove(s.id)}
+                className="absolute end-2 grid size-6 place-items-center rounded-md text-fg-4 opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover/sub:opacity-100"
+              >
+                <Icon icon={XIcon} size={12} />
+              </button>
+            </div>
+          ))}
+        </MotionList>
+        <Collapse open={list.length === 0}>
+          <button type="button" onClick={() => submit(suggested.join("\n"))} className="flex h-8 w-full items-center gap-2.5 px-3.5 text-start text-sm transition-colors hover:bg-hover">
+            <Icon icon={PlusIcon} size={15} className="text-accent" />
+            <bdi className="min-w-0 flex-1 truncate font-medium text-accent">{suggested.join(", ")}</bdi>
+          </button>
+        </Collapse>
+        <label className="flex h-8 items-center gap-2.5 ps-3.5 pe-2 text-fg-3">
+          <span className="grid w-[15px] shrink-0 place-items-center">
+            <Icon icon={PlusIcon} size={15} />
+          </span>
+          <input
+            ref={addRef}
+            dir="auto"
+            aria-label="Add subtask"
+            placeholder={list.length ? "Add a subtask" : "Or write your own"}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onBlur={() => submit(text)}
+            onPaste={(e) => {
+              const pasted = e.clipboardData.getData("text");
+              if (!pasted.trim().includes("\n")) return;
+              e.preventDefault();
+              submit(text + pasted);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") submit(text);
+              if (e.key === "Escape") setText("");
+            }}
+            className={cn("h-full min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-3", side)}
+          />
+        </label>
+      </div>
     </div>
   );
 }
@@ -152,12 +157,13 @@ export function SubtaskEditor({ task, times }: { task: Task; /** Minutes focused
 /** Tick-only list shown under a task row. */
 export function SubtaskTicks({ task }: { task: Task }) {
   const { list, toggle } = useSubtasks(task);
+  const dir = listDir(list.map((s) => s.title), task.title);
   return (
-    <div className="space-y-0.5 pt-1.5" onClick={(e) => e.stopPropagation()}>
+    <div dir={dir} className="space-y-0.5 pt-1.5" onClick={(e) => e.stopPropagation()}>
       {list.map((s) => (
         <div key={s.id} className="flex min-h-6 items-center gap-2">
           <Check checked={s.done} size={15} onChange={(v) => toggle(s.id, v)} />
-          <span dir="auto" className={cn("min-w-0 flex-1 truncate text-sm", s.done ? "text-fg-3 line-through decoration-fg-4" : "text-fg-2")}>
+          <span dir="auto" className={cn("min-w-0 flex-1 truncate text-sm", dir === "rtl" ? "text-right" : "text-left", s.done ? "text-fg-3 line-through decoration-fg-4" : "text-fg-2")}>
             {s.title}
           </span>
         </div>
