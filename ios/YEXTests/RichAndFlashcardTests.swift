@@ -404,8 +404,9 @@ final class FlashcardTests: XCTestCase {
         let today = Dates.day()
         let due = ReviewQueue.build(.due, cards: cards, mistakes: mistakes, today: today)
         XCTAssertEqual(due.map(\.entity), ["flashcard", "flashcard", "mistake"], "cards first, then mistakes")
-        XCTAssertEqual(ReviewQueue.build(.lesson(l.id), cards: cards, mistakes: mistakes, today: today).count, 3, "lessons practise every open item")
-        XCTAssertEqual(ReviewQueue.build(.lesson(l.id, source: .flashcards), cards: cards, mistakes: mistakes, today: today).count, 2)
+        XCTAssertEqual(ReviewQueue.build(.lesson(l.id), cards: cards, mistakes: mistakes, today: today).count, 2, "a lesson reviews what is due, as every deck does")
+        XCTAssertEqual(ReviewQueue.build(.lesson(l.id, all: true), cards: cards, mistakes: mistakes, today: today).count, 3)
+        XCTAssertEqual(ReviewQueue.build(.lesson(l.id, all: true, source: .flashcards), cards: cards, mistakes: mistakes, today: today).count, 2)
         XCTAssertEqual(ReviewQueue.build(.subject(s.id, all: false), cards: cards, mistakes: mistakes, today: today).count, 2)
         XCTAssertEqual(ReviewQueue.build(.subject(s.id, all: true), cards: cards, mistakes: mistakes, today: today).count, 3)
         XCTAssertEqual(ReviewQueue.build(ReviewScope(source: .mistakes), cards: cards, mistakes: mistakes, today: today).count, 1)
@@ -414,6 +415,15 @@ final class FlashcardTests: XCTestCase {
         XCTAssertEqual(t.general.cards, 1)
         XCTAssertEqual(t.bySubject[s.id]?.due, 2)
         XCTAssertEqual(t.byLesson[l.id]?.cards, 2)
+        // The Review page, the lesson page and the session count the same cards.
+        let counts = DeckCounts((cards + mistakes).filter { $0["lesson_id"] == l.id }, today: today)
+        XCTAssertEqual(counts, DeckCounts(due: 2, open: 3, mastered: 1))
+        XCTAssertEqual(t.byLesson[l.id]?.counts(), counts)
+        let holds: [(StudyStep, Int)] = [(.review, 2), (.all, 3), (.practice, 1)]
+        for (step, n) in holds {
+            XCTAssertEqual(ReviewQueue.build(ReviewScope.lesson(l.id).step(step), cards: cards, mistakes: mistakes, today: today).count, n)
+            XCTAssertEqual(ReviewQueue.build(ReviewScope.multi(lessons: [l.id], chapters: []).step(step), cards: cards, mistakes: mistakes, today: today).count, n)
+        }
     }
 
     func testFlashcardsSyncBetweenDevices() throws {

@@ -75,10 +75,17 @@ struct ReviewScope: Identifiable, Hashable {
     var id: Self { self }
     var isMulti: Bool { !lessons.isEmpty || !chapters.isEmpty }
     static var due: Self { Self() }
-    static func subject(_ id: String, all: Bool = true, source: Source = .all, label: String? = nil) -> Self { Self(source: source, subject: id, all: all, label: label) }
-    static func lesson(_ id: String, source: Source = .all, label: String? = nil) -> Self { Self(source: source, lesson: id, label: label) }
+    static func subject(_ id: String, all: Bool = false, source: Source = .all, label: String? = nil) -> Self { Self(source: source, subject: id, all: all, label: label) }
+    static func lesson(_ id: String, all: Bool = false, source: Source = .all, label: String? = nil) -> Self { Self(source: source, lesson: id, all: all, label: label) }
     static func practising(lesson: String? = nil, subject: String? = nil, source: Source = .all) -> Self {
         Self(source: source, subject: subject, lesson: lesson, practice: true)
+    }
+    /// The same deck, holding what that step goes over.
+    func step(_ step: StudyStep) -> Self {
+        var s = self
+        s.all = step == .all
+        s.practice = step == .practice
+        return s
     }
     static func chapter(_ id: String, all: Bool = false, source: Source = .all, label: String? = nil) -> Self { Self(source: source, chapters: [id], all: all, label: label) }
     static func multi(lessons: [String], chapters: [String], all: Bool = false, source: Source = .all, label: String? = nil) -> Self {

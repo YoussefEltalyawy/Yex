@@ -114,7 +114,6 @@ struct SubjectPage: View {
         let byLesson = Dictionary(grouping: mistakes) { $0["lesson_id"] }
         let open = mistakes.filter { $0["status"] != "mastered" }.count
         let cards = model.records("flashcard").filter { $0["subject_id"] == subjectID }
-        let openCards = cards.filter { $0["status"] != "mastered" }.count
         let done = lessons.filter(isDone).count
         let today = Dates.day()
         let exams = model.records("exam").filter { $0["subject_id"] == subjectID && $0["status"] == "upcoming" && $0["date"] >= today }.sorted { $0["date"] < $1["date"] }
@@ -139,11 +138,7 @@ struct SubjectPage: View {
                         ProgressView(value: lessons.isEmpty ? 0 : Double(done) / Double(lessons.count)).tint(theme.tint(color))
                         Text("\(lessons.isEmpty ? 0 : Int((Double(done) / Double(lessons.count) * 100).rounded()))%")
                             .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(theme.tintInk(color))
-                        ReviewOrPractice(open: open + openCards, mastered: mistakes.count + cards.count - open - openCards) {
-                            router.review = .subject(subjectID)
-                        } practice: {
-                            router.review = .practising(subject: subjectID)
-                        }
+                        StudyButtons(counts: DeckCounts(mistakes + cards, today: today)) { ReviewScope.subject(subjectID).step($0) }
                         .font(.caption.weight(.semibold))
                     }
                     ForEach(chapters) { c in
@@ -412,13 +407,8 @@ struct LessonPage: View {
         if !n.isEmpty, n != model.row("lesson", lessonID)?["name"] { model.save("lesson", lessonID, ["name": .text(n)]) }
     }
     @ViewBuilder private func cardsTab(_ cards: [Row]) -> some View {
-        let open = cards.filter { $0["status"] != "mastered" }.count
         HStack(spacing: 10) {
-            ReviewOrPractice(open: open, mastered: cards.count - open, icon: "rectangle.on.rectangle.angled") {
-                router.review = .lesson(lessonID, source: .flashcards)
-            } practice: {
-                router.review = .practising(lesson: lessonID, source: .flashcards)
-            }
+            StudyButtons(counts: DeckCounts(cards), icon: "rectangle.on.rectangle.angled") { ReviewScope.lesson(lessonID, source: .flashcards).step($0) }
             Spacer()
             Button("New card", systemImage: "plus") { addingCard = true }.yexButton(prominent: true)
         }
@@ -432,7 +422,6 @@ struct LessonPage: View {
     }
     @ViewBuilder private func mistakesTab(_ mistakes: [Row]) -> some View {
         let shown = mistakes.filter { (filter == "all" || $0["status"] == filter) && (format == "all" || $0["format"] == format) }
-        let open = mistakes.filter { $0["status"] != "mastered" }.count
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 Chip(title: "All", count: mistakes.count, selected: filter == "all") { filter = "all" }
@@ -445,11 +434,7 @@ struct LessonPage: View {
             }
         }
         HStack(spacing: 10) {
-            ReviewOrPractice(open: open, mastered: mistakes.count - open, onMastered: filter == "mastered") {
-                router.review = .lesson(lessonID, source: .mistakes)
-            } practice: {
-                router.review = .practising(lesson: lessonID, source: .mistakes)
-            }
+            StudyButtons(counts: DeckCounts(mistakes), onMastered: filter == "mastered") { ReviewScope.lesson(lessonID, source: .mistakes).step($0) }
             Spacer()
             Button("Log mistake", systemImage: "plus") { logging = true }.yexButton(prominent: true)
         }

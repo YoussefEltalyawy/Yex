@@ -1,27 +1,11 @@
-import { ArchiveIcon, ArrowLineLeftIcon, ArrowLineRightIcon, FileTextIcon, GearSixIcon, PlusIcon, SubtractSquareIcon, XIcon, XSquareIcon } from "@phosphor-icons/react";
+import { ArrowLineLeftIcon, ArrowLineRightIcon, PlusIcon, SubtractSquareIcon, XIcon, XSquareIcon } from "@phosphor-icons/react";
 import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
-import { useRow } from "@/lib/query";
 import { type Tab, useApp, useTabsInBar } from "@/lib/store";
 import { cn, pageZoom } from "@/lib/utils";
-import { navItems } from "@/modules/registry";
-import { Icon, type IconType } from "@/ui/core";
+import { Icon } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
 import { Menu, type MenuItem, useContextMenu } from "@/ui/overlay";
-
-/** Title + icon for a tab, resolving subject/lesson names. */
-function useTabMeta(tab: Tab): { title: string; icon?: IconType; badge?: { icon: string; color: string } } {
-  const { name, params } = tab.route;
-  const { data: subject } = useRow("subject", name === "subject" ? params.id : undefined);
-  const { data: lesson } = useRow("lesson", name === "lesson" ? params.id : undefined);
-  const { data: lessonSubject } = useRow("subject", lesson?.subject_id ?? undefined);
-  if (name === "subject" && subject) return { title: subject.name, badge: { icon: subject.icon, color: subject.color } };
-  if (name === "lesson" && lesson) return { title: lesson.name, badge: lessonSubject ? { icon: lessonSubject.icon, color: lessonSubject.color } : undefined };
-  if (name === "settings") return { title: "Settings", icon: GearSixIcon };
-  if (name === "archive") return { title: "Archive", icon: ArchiveIcon };
-  const nav = navItems.find((n) => n.route === name);
-  if (nav) return { title: name === "review" && params.label ? params.label : nav.label, icon: nav.icon };
-  return { title: name ? name[0].toUpperCase() + name.slice(1) : "Home", icon: FileTextIcon };
-}
+import { usePageMeta } from "./pageMeta";
 
 const GAP = 2;
 const SETTLE_MS = 140;
@@ -77,7 +61,7 @@ interface TabItemProps {
 }
 
 function TabItem({ tab, active, only, enter, closing, onGone, drag, shift, dense, marked, onPointerDown, onContextMenu }: TabItemProps) {
-  const meta = useTabMeta(tab);
+  const meta = usePageMeta(tab.route);
   const { closeTab } = useApp.getState();
   const mine = drag?.id === tab.id;
   const el = useRef<HTMLDivElement>(null);

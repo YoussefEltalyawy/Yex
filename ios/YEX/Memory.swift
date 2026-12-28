@@ -137,24 +137,57 @@ struct MoonRise: View {
     }
 }
 
-/// Review while something is open; once everything is mastered, or the mastered ones are picked, practice.
-struct ReviewOrPractice: View {
-    var open: Int
-    var mastered: Int
+/// What a deck holds. `open` is everything not mastered yet, due or not.
+struct DeckCounts: Equatable {
+    var due = 0, open = 0, mastered = 0
+    init(due: Int = 0, open: Int = 0, mastered: Int = 0) { self.due = due; self.open = open; self.mastered = mastered }
+    init(_ rows: [Row], today: String = Dates.day()) {
+        let left = rows.filter { $0["status"] != "mastered" }
+        self.init(due: left.filter { isReviewDue($0, today: today) }.count, open: left.count, mastered: rows.count - left.count)
+    }
+}
+
+/// The one rule for every deck, the same as src/modules/study/nextStep.ts: what is due, else what isn't mastered yet, else practice.
+enum StudyStep: Hashable {
+    case review, all, practice
+    static func next(_ c: DeckCounts, onMastered: Bool = false) -> StudyStep? {
+        if c.mastered > 0 && (onMastered || c.open == 0) { return .practice }
+        if c.due > 0 { return .review }
+        return c.open > 0 ? .all : nil
+    }
+    func label(_ c: DeckCounts) -> String {
+        switch self {
+        case .review: "Review \(c.due)"
+        case .all: "Study all \(c.open)"
+        case .practice: "Practice again"
+        }
+    }
+}
+
+/// A deck's next step, and beside a due review the way to study all of it.
+struct StudyButtons: View {
+    var counts: DeckCounts
     var onMastered = false
     var icon = "brain.head.profile"
-    var review: () -> Void
-    var practice: () -> Void
+    /// The same deck as a session of that step.
+    var scope: (StudyStep) -> ReviewScope
+    @Environment(Router.self) private var router
     var body: some View {
-        let practises = mastered > 0 && (onMastered || open == 0)
-        ZStack(alignment: .leading) {
-            if practises {
-                Button("Practice again", systemImage: "moon.stars", action: practice).yexButton().fixedSize().transition(.opacity)
-            } else if open > 0 {
-                Button("Review \(open)", systemImage: icon, action: review).yexButton().fixedSize().transition(.opacity)
+        let step = StudyStep.next(counts, onMastered: onMastered)
+        HStack(spacing: 8) {
+            if let step {
+                Button(step.label(counts), systemImage: step == .practice ? "moon.stars" : icon) { router.review = scope(step) }
+                    .monospacedDigit().yexButton().fixedSize()
+                    .id(step).transition(.opacity)
+                if step == .review && counts.open > counts.due {
+                    Button { router.review = scope(.all) } label: { Image(systemName: "square.stack.3d.up") }
+                        .yexButton().fixedSize()
+                        .accessibilityLabel("Study all \(counts.open), due or not")
+                        .transition(.opacity)
+                }
             }
         }
-        .animation(.snappy(duration: 0.25), value: practises)
+        .animation(.snappy(duration: 0.25), value: step)
     }
 }
 

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### iOS companion 1.9.1 (build 26)
+- Changed: Review, Study all and Practice again mean the same on every page and match the desktop. A lesson or subject used to count everything not mastered as "Review".
+- Added: the Review page counts mastered cards and can practice them, for any decks you select and for presets.
+
 ### iOS companion 1.9.0 (build 25)
 - Added: Practice again, for mistakes and flashcards you have mastered, as on the PC. It takes the place of Review once everything in a lesson or subject is mastered, and shows whenever you pick the Mastered filter. A right choice moves on by itself, a wrong one waits for Next, and a lesson with everything right is named with its chapter: "U1 · Grammar, by heart".
 - Added: every card shows how well you know it as a moon with a word beside it, and the moon of the card you just did shows for a moment in place of the counter.
@@ -18,6 +22,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### iOS companion 1.8.0 (build 24)
 - Added: a reminder before each session or event with a set time, 30 minutes ahead unless you pick another time in Notifications. Cancelled ones stay quiet, and moved ones remind at their new time.
+
+## [0.8.7] - 2026-12-28
+
+### Desktop
+- Changed: every page now counts the same way, and a button opens exactly the cards it names. "Review" is what is due today, "Study all" is everything not mastered yet, and "Practice again" is what you've mastered. Lesson and subject pages used to call everything not mastered "Review".
+- Added: when only some of a lesson or subject is due, a button beside Review studies all of it.
+- Added: the Review page shows how many cards are mastered, keeps decks that are fully mastered, and can practice them, for any selection and for presets.
+- Fixed: a lesson's mistakes button also brought in its flashcards, and a card with no review date was counted as due but never came up.
+
+## [0.8.6] - 2026-12-28
+
+### Desktop
+- Changed: the button at the end of a review leads back to the page you started it from, such as a subject, a lesson, Home or the calendar, and says so: "Back to English". It used to go to the Review page nearly every time.
 
 ## [0.8.5] - 2026-12-28
 
@@ -304,7 +321,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SwiftUI iPhone companion app with widgets, notifications, stats, RTL support, and sync.
 - Light and dark themes, interface zoom, color palettes, Mica/Acrylic/solid window materials, and Arabic-aware Markdown rendering.
 
-[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.5...HEAD
+[Unreleased]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.7...HEAD
+[0.8.7]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.6...v0.8.7
+[0.8.6]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/YoussefEltalyawy/Yex/compare/v0.8.2...v0.8.3

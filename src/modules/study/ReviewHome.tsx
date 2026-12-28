@@ -15,7 +15,7 @@ import {
 import { useMemo, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { addDays, formatDate, toDateStr, today } from "@/lib/dates";
-import { type LessonOutline, type Scheduled, useLessonOutline, useList, useReviewSchedule, useSetting } from "@/lib/query";
+import { type LessonOutline, type Scheduled, useLessonOutline, useList, useMastered, useReviewSchedule, useSetting } from "@/lib/query";
 import { navigate } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import type { Chapter, Subject } from "@/lib/types";
@@ -24,14 +24,24 @@ import { Button, Card, Empty, Icon, IconButton, Input } from "@/ui/core";
 import { SubjectBadge } from "@/ui/icons";
 import { CheckBox, Dialog, Menu, Segmented, usePopover } from "@/ui/overlay";
 import { FlashcardEditor } from "./flashcards";
+import { Moon } from "./Memory";
+import { type DeckCounts, isDue, nextStep, STEPS, type StepKind } from "./nextStep";
 
 /* ---------------- Model ---------------- */
 
-type Tally = { cardsDue: number; cards: number; mistakesDue: number; mistakes: number };
-const empty = (): Tally => ({ cardsDue: 0, cards: 0, mistakesDue: 0, mistakes: 0 });
-const isDue = (d: string | null | undefined, td: string) => !d || d.slice(0, 10) <= td;
+/** `cards` and `mistakes` are the ones not mastered yet. */
+type Tally = { cardsDue: number; cards: number; cardsMastered: number; mistakesDue: number; mistakes: number; mistakesMastered: number };
+const empty = (): Tally => ({ cardsDue: 0, cards: 0, cardsMastered: 0, mistakesDue: 0, mistakes: 0, mistakesMastered: 0 });
+const addTo = (t: Tally, x?: Tally) => {
+  if (x) for (const k of Object.keys(t) as (keyof Tally)[]) t[k] += x[k];
+};
 const due = (t?: Tally) => (t ? t.cardsDue + t.mistakesDue : 0);
 const open = (t?: Tally) => (t ? t.cards + t.mistakes : 0);
+const countsOf = (t: Tally, source: Source = "all"): DeckCounts => ({
+  due: source === "flashcards" ? t.cardsDue : source === "mistakes" ? t.mistakesDue : due(t),
+  open: source === "flashcards" ? t.cards : source === "mistakes" ? t.mistakes : open(t),
+  mastered: source === "flashcards" ? t.cardsMastered : source === "mistakes" ? t.mistakesMastered : t.cardsMastered + t.mistakesMastered,
+});
 
 type Source = "all" | "flashcards" | "mistakes";
 /** Saved deck group. Synced via settings (`review.presets`) so it follows you to other devices. */
@@ -43,8 +53,8 @@ export interface ReviewPreset {
   source?: Source;
 }
 
-type StartOpts = { source?: Source; subject?: string; lesson?: string; lessons?: string[]; chapters?: string[]; all?: boolean; label?: string };
-const start = ({ source, subject, lesson, lessons, chapters, all, label }: StartOpts) =>
+type StartOpts = { source?: Source; subject?: string; lesson?: string; lessons?: string[]; chapters?: string[]; step?: StepKind; label?: string };
+const start = ({ source, subject, lesson, lessons, chapters, step = "review", label }: StartOpts) =>
   navigate("review", {
     start: "1",
     ...(source && source !== "all" ? { source } : {}),
@@ -52,7 +62,7 @@ const start = ({ source, subject, lesson, lessons, chapters, all, label }: Start
     ...(lesson ? { lesson } : {}),
     ...(lessons?.length ? { lessons: lessons.join(",") } : {}),
     ...(chapters?.length ? { chapters: chapters.join(",") } : {}),
-    ...(all ? { all: "1" } : {}),
+    ...(step === "all" ? { all: "1" } : step === "practice" ? { practice: "1" } : {}),
     ...(label ? { label } : {}),
   });
 
@@ -78,6 +88,7 @@ function Tick({ state, onClick, label }: { state: "on" | "off" | "mixed"; onClic
 }
 
 function Counts({ t, compact }: { t: Tally; compact?: boolean }) {
+  const mastered = countsOf(t).mastered;
   return (
     <span className="flex shrink-0 items-center gap-2.5 text-xs tabular text-fg-3">
       {(!compact || t.cards > 0) && (
@@ -94,6 +105,12 @@ function Counts({ t, compact }: { t: Tally; compact?: boolean }) {
           <span className="text-fg-4">/{t.mistakes}</span>
         </span>
       )}
+      {mastered > 0 && (
+        <span className="flex items-center gap-1 text-fg-4" title="Mastered">
+          <Moon lit={1} size={11} />
+          {mastered}
+        </span>
+      )}
     </span>
   );
 }
@@ -101,7 +118,7 @@ function Counts({ t, compact }: { t: Tally; compact?: boolean }) {
 /** Plain-language summary for a deck row. */
 function DueText({ t }: { t: Tally }) {
   const parts = [t.mistakesDue && plural(t.mistakesDue, "mistake"), t.cardsDue && plural(t.cardsDue, "card")].filter(Boolean);
-  return <span className="text-sm text-fg-3 tabular">{parts.length ? `${parts.join(" · ")} due` : `Nothing due · ${open(t)} open`}</span>;
+  return <span className="text-sm text-fg-3 tabular">{parts.length ? `${parts.join(" · ")} due` : open(t) ? `Nothing due · ${open(t)} open` : `All ${countsOf(t).mastered} mastered`}</span>;
 }
 
 /** Items coming due over the next week; today is highlighted. */
@@ -130,6 +147,8 @@ export function ReviewHome() {
   const td = today();
   const { data: cards = [], isLoading: lc } = useReviewSchedule("flashcard");
   const { data: mistakes = [], isLoading: lm } = useReviewSchedule("mistake");
+  const { data: masteredCards = [] } = useMastered("flashcard");
+  const { data: masteredMistakes = [] } = useMastered("mistake");
   const { data: subjects = [] } = useList("subject");
   const { data: chapters = [] } = useList("chapter");
   const { data: lessons = [] } = useLessonOutline();
@@ -154,28 +173,34 @@ export function ReviewHome() {
     const days = forecast.map((_, i) => toDateStr(addDays(new Date(), i)));
     let reviewedToday = 0;
     const get = (m: Map<string, Tally>, k: string) => m.get(k) ?? m.set(k, empty()).get(k)!;
-    const add = (item: Scheduled, kind: "cards" | "mistakes") => {
+    const add = (item: Scheduled, kind: "cards" | "mistakes", mastered = false) => {
       const isNow = isDue(item.next_review_at, td);
       const targets = [total, item.subject_id ? get(bySubject, item.subject_id) : general];
       if (item.chapter_id) targets.push(get(byChapter, item.chapter_id));
       if (item.lesson_id) targets.push(get(byLesson, item.lesson_id));
       else if (item.chapter_id) targets.push(get(chapterOnly, item.chapter_id));
+      if (item.last_reviewed_at && toDateStr(new Date(item.last_reviewed_at)) === td) reviewedToday += 1;
       for (const t of targets) {
-        t[kind] += 1;
-        if (isNow) t[kind === "cards" ? "cardsDue" : "mistakesDue"] += 1;
+        if (mastered) t[kind === "cards" ? "cardsMastered" : "mistakesMastered"] += 1;
+        else {
+          t[kind] += 1;
+          if (isNow) t[kind === "cards" ? "cardsDue" : "mistakesDue"] += 1;
+        }
       }
+      if (mastered) return;
       const d = item.next_review_at?.slice(0, 10);
       if (!d || d <= td) forecast[0] += 1;
       else {
         const i = days.indexOf(d);
         if (i > 0) forecast[i] += 1;
       }
-      if (item.last_reviewed_at && toDateStr(new Date(item.last_reviewed_at)) === td) reviewedToday += 1;
     };
     cards.forEach((c) => add(c, "cards"));
     mistakes.forEach((m) => add(m, "mistakes"));
+    masteredCards.forEach((c) => add(c, "cards", true));
+    masteredMistakes.forEach((m) => add(m, "mistakes", true));
     return { total, bySubject, byChapter, byLesson, chapterOnly, general, reviewedToday, forecast };
-  }, [cards, mistakes, td]);
+  }, [cards, mistakes, masteredCards, masteredMistakes, td]);
 
   const subjectRows = subjects.filter((s: Subject) => bySubject.has(s.id));
   const chaptersOf = (sid: string) => chapters.filter((c: Chapter) => c.subject_id === sid && byChapter.has(c.id)).sort((a, b) => a.position - b.position);
@@ -238,20 +263,14 @@ export function ReviewHome() {
   };
   const selTally = useMemo(() => {
     const t = empty();
-    const addT = (x?: Tally) => {
-      if (!x) return;
-      t.cards += x.cards;
-      t.cardsDue += x.cardsDue;
-      t.mistakes += x.mistakes;
-      t.mistakesDue += x.mistakesDue;
-    };
-    selLessons.forEach((id) => addT(byLesson.get(id)));
-    selChapters.forEach((id) => addT(chapterOnly.get(id)));
+    selLessons.forEach((id) => addTo(t, byLesson.get(id)));
+    selChapters.forEach((id) => addTo(t, chapterOnly.get(id)));
     return t;
   }, [selLessons, selChapters, byLesson, chapterOnly]);
   const selCount = selLessons.size + selChapters.size;
-  const selDue = source === "flashcards" ? selTally.cardsDue : source === "mistakes" ? selTally.mistakesDue : due(selTally);
-  const selOpen = source === "flashcards" ? selTally.cards : source === "mistakes" ? selTally.mistakes : open(selTally);
+  const sel = countsOf(selTally, source);
+  const selStep = nextStep(sel);
+  const startSelection = (step: StepKind) => start({ ...selectionScope(), source, step, label: describe(selectionScope()) });
 
   const describe = (scope: { lessons: string[]; chapters: string[] }) => {
     const n = scope.lessons.length + scope.chapters.length;
@@ -264,29 +283,18 @@ export function ReviewHome() {
   const presetTally = (p: ReviewPreset) => {
     const t = empty();
     const seen = new Set<string>();
-    const addT = (x?: Tally) => {
-      if (!x) return;
-      t.cards += x.cards;
-      t.cardsDue += x.cardsDue;
-      t.mistakes += x.mistakes;
-      t.mistakesDue += x.mistakesDue;
-    };
     p.chapters.forEach((c) => {
       seen.add(c);
-      addT(byChapter.get(c));
+      addTo(t, byChapter.get(c));
     });
     p.lessons.forEach((l) => {
       const les = lessons.find((x) => x.id === l);
       if (les && seen.has(les.chapter_id)) return;
-      addT(byLesson.get(l));
+      addTo(t, byLesson.get(l));
     });
     return t;
   };
-  const startPreset = (p: ReviewPreset, all?: boolean) => {
-    const t = presetTally(p);
-    const d = p.source === "flashcards" ? t.cardsDue : p.source === "mistakes" ? t.mistakesDue : due(t);
-    start({ lessons: p.lessons, chapters: p.chapters, source: p.source, label: p.name, all: all || d === 0 });
-  };
+  const startPreset = (p: ReviewPreset, step: StepKind) => start({ lessons: p.lessons, chapters: p.chapters, source: p.source, label: p.name, step });
   const loadPreset = (p: ReviewPreset) => {
     const lessonIds = new Set(p.lessons);
     const chapterIds = new Set<string>();
@@ -374,7 +382,7 @@ export function ReviewHome() {
                       tally={presetTally(p)}
                       subject={subjectOf(lessons.find((l) => p.lessons.includes(l.id))?.subject_id ?? chapters.find((c) => p.chapters.includes(c.id))?.subject_id)}
                       active={editing?.id === p.id}
-                      onStart={(all) => startPreset(p, all)}
+                      onStart={(step) => startPreset(p, step)}
                       onEdit={() => loadPreset(p)}
                       onRename={() => setNaming({ id: p.id, name: p.name })}
                       onDelete={() => {
@@ -412,6 +420,8 @@ export function ReviewHome() {
               <Card className="divide-y divide-stroke px-2">
                 {subjectRows.map((s: Subject) => {
                   const t = bySubject.get(s.id)!;
+                  const counts = countsOf(t);
+                  const step = nextStep(counts)!;
                   const isOpen = expanded.has(s.id);
                   const sState = subjectState(s.id);
                   return (
@@ -427,14 +437,14 @@ export function ReviewHome() {
                             <DueText t={t} />
                           </span>
                         </button>
-                        <Button size="sm" variant="ghost" className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100" onClick={() => start({ subject: s.id, all: true, label: s.name })}>
-                          Study all
-                        </Button>
-                        {due(t) > 0 && (
-                          <Button size="sm" variant="solid" className="tabular" onClick={() => start({ subject: s.id, label: s.name })}>
-                            Review · {due(t)}
+                        {step.kind === "review" && counts.open > counts.due && (
+                          <Button size="sm" variant="ghost" title={STEPS.all(counts).title} className="tabular opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100" onClick={() => start({ subject: s.id, step: "all", label: s.name })}>
+                            {STEPS.all(counts).label}
                           </Button>
                         )}
+                        <Button key={step.kind} size="sm" variant={step.kind === "review" ? "solid" : "outline"} title={step.title} className="anim-fade tabular" onClick={() => start({ subject: s.id, step: step.kind, label: s.name })}>
+                          {step.label}
+                        </Button>
                         <IconButton icon={CaretRightIcon} size="sm" label={isOpen ? "Hide chapters" : "Show chapters"} onClick={() => toggleExpand(s.id)} className={cn("transition-transform", isOpen && "rotate-90")} />
                       </div>
 
@@ -442,6 +452,7 @@ export function ReviewHome() {
                         <div className="anim-rise pb-1 pl-[26px] pt-1">
                           {chaptersOf(s.id).map((c) => {
                             const ct = byChapter.get(c.id)!;
+                            const cs = nextStep(countsOf(ct))!;
                             const cOpen = expanded.has(c.id);
                             const ls = lessonsOf(c.id);
                             return (
@@ -458,18 +469,21 @@ export function ReviewHome() {
                                   <Counts t={ct} />
                                   <Button
                                     size="xs"
-                                    variant={due(ct) ? "subtle" : "ghost"}
+                                    variant={cs.kind === "review" ? "subtle" : "ghost"}
                                     icon={StackIcon}
-                                    title={due(ct) ? "Review what's due in this chapter" : "Practice the whole chapter"}
-                                    onClick={() => start({ chapters: [c.id], all: !due(ct), label: c.name })}
+                                    title={cs.title}
+                                    className="tabular"
+                                    onClick={() => start({ chapters: [c.id], step: cs.kind, label: c.name })}
                                   >
-                                    {due(ct) ? `Review chapter · ${due(ct)}` : "Practice chapter"}
+                                    {cs.label}
                                   </Button>
                                 </div>
                                 {cOpen && (
                                   <div className="mb-1 ml-[38px] border-l border-stroke pl-3">
                                     {ls.map((l) => {
                                       const lt = byLesson.get(l.id)!;
+                                      const step = nextStep(countsOf(lt))!;
+                                      const cardStep = nextStep(countsOf(lt, "flashcards"));
                                       return (
                                         <div key={l.id} className="group/l flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-hover">
                                           <Tick state={selLessons.has(l.id) ? "on" : "off"} label={`Select ${l.name}`} onClick={() => toggleLesson(l.id)} />
@@ -477,13 +491,13 @@ export function ReviewHome() {
                                             {l.name}
                                           </button>
                                           <Counts t={lt} compact />
-                                          {lt.cards > 0 && (
-                                            <Button size="xs" variant="ghost" icon={CardsIcon} className="opacity-0 group-hover/l:opacity-100" onClick={() => start({ lesson: l.id, source: "flashcards" })}>
+                                          {cardStep && (
+                                            <Button size="xs" variant="ghost" icon={CardsIcon} title={`${cardStep.label} (flashcards only)`} className="opacity-0 focus-visible:opacity-100 group-hover/l:opacity-100" onClick={() => start({ lesson: l.id, source: "flashcards", step: cardStep.kind })}>
                                               Cards
                                             </Button>
                                           )}
-                                          <Button size="xs" variant="ghost" icon={BrainIcon} onClick={() => start({ lesson: l.id })}>
-                                            {due(lt) ? `Review · ${due(lt)}` : "Practice"}
+                                          <Button size="xs" variant="ghost" icon={BrainIcon} title={step.title} className="tabular" onClick={() => start({ lesson: l.id, step: step.kind })}>
+                                            {step.label}
                                           </Button>
                                         </div>
                                       );
@@ -541,7 +555,7 @@ export function ReviewHome() {
               <div className="mr-1 min-w-0">
                 <div className="truncate text-sm font-semibold">{editing ? `Editing “${editing.name}”` : `${plural(selCount, "deck")} selected`}</div>
                 <div className="text-xs tabular text-fg-3">
-                  {selDue} due · {selOpen} open
+                  {[`${sel.due} due`, `${sel.open} open`, sel.mastered && `${sel.mastered} mastered`].filter(Boolean).join(" · ")}
                 </div>
               </div>
               <Segmented<Source>
@@ -563,11 +577,18 @@ export function ReviewHome() {
                   Save as preset
                 </Button>
               )}
-              <Button size="sm" variant="outline" disabled={!selOpen} onClick={() => start({ ...selectionScope(), source, all: true, label: describe(selectionScope()) })}>
-                Study all {selOpen}
-              </Button>
-              <Button size="sm" variant="solid" disabled={!selDue} onClick={() => start({ ...selectionScope(), source, label: describe(selectionScope()) })}>
-                Review · {selDue} due
+              {sel.mastered > 0 && selStep?.kind !== "practice" && (
+                <Button size="sm" variant="outline" className="anim-fade" title={STEPS.practice(sel).title} onClick={() => startSelection("practice")}>
+                  {STEPS.practice(sel).label}
+                </Button>
+              )}
+              {selStep?.kind === "review" && sel.open > sel.due && (
+                <Button size="sm" variant="outline" className="anim-fade tabular" title={STEPS.all(sel).title} onClick={() => startSelection("all")}>
+                  {STEPS.all(sel).label}
+                </Button>
+              )}
+              <Button key={selStep?.kind} size="sm" variant="solid" className="anim-fade tabular" title={selStep?.title} disabled={!selStep} onClick={() => selStep && startSelection(selStep.kind)}>
+                {selStep?.label ?? "Nothing here"}
               </Button>
               <IconButton icon={XIcon} label="Clear selection" size="sm" onClick={clearSelection} />
             </div>
@@ -591,7 +612,7 @@ export function ReviewHome() {
           <Input autoFocus placeholder="e.g. Physics — electricity unit" value={naming?.name ?? ""} onChange={(e) => setNaming((n) => (n ? { ...n, name: e.target.value } : n))} />
           {!naming?.id && (
             <p className="text-xs text-fg-3">
-              {plural(selCount, "deck")} · {selOpen} open items. Whole chapters stay whole: lessons you add to them later are included automatically.
+              {plural(selCount, "deck")} · {sel.open} open items. Whole chapters stay whole: lessons you add to them later are included automatically.
             </p>
           )}
           <div className="flex justify-end gap-2">
@@ -623,13 +644,15 @@ function PresetCard({
   tally: Tally;
   subject?: Subject;
   active: boolean;
-  onStart: (all?: boolean) => void;
+  onStart: (step: StepKind) => void;
   onEdit: () => void;
   onRename: () => void;
   onDelete: () => void;
 }) {
   const menu = usePopover();
-  const d = preset.source === "flashcards" ? tally.cardsDue : preset.source === "mistakes" ? tally.mistakesDue : due(tally);
+  const counts = countsOf(tally, preset.source);
+  const step = nextStep(counts);
+  const d = counts.due;
   const n = preset.lessons.length + preset.chapters.length;
   return (
     <Card className={cn("group relative flex flex-col gap-3 p-4 transition-shadow", active && "ring-2 ring-accent", subject && `tint-${subject.color}`)} onContextMenu={menu.openAt}>
@@ -654,10 +677,10 @@ function PresetCard({
       </div>
       <div className="flex items-center gap-2">
         <span className="flex-1 text-xs tabular text-fg-3">
-          <b className={cn("text-sm font-semibold", d ? "text-fg" : "text-fg-4")}>{d}</b> due · {open(tally)} open
+          <b className={cn("text-sm font-semibold", d ? "text-fg" : "text-fg-4")}>{d}</b> due · {counts.open} open
         </span>
-        <Button size="sm" variant={d ? "solid" : "outline"} disabled={!open(tally)} onClick={() => onStart()}>
-          {d ? "Review" : "Practice"}
+        <Button size="sm" variant={d ? "solid" : "outline"} disabled={!step} title={step?.title} className="tabular" onClick={() => step && onStart(step.kind)}>
+          {step?.label ?? "Nothing here"}
         </Button>
       </div>
       <Menu
@@ -667,7 +690,8 @@ function PresetCard({
         point={menu.point}
         align="end"
         items={[
-          { label: "Study all open items", icon: BrainIcon, onSelect: () => onStart(true) },
+          { label: "Study all open items", icon: BrainIcon, disabled: !counts.open, onSelect: () => onStart("all") },
+          { label: "Practice what's mastered", icon: BrainIcon, disabled: !counts.mastered, onSelect: () => onStart("practice") },
           { label: "Edit decks…", icon: StackIcon, onSelect: onEdit },
           { label: "Rename…", icon: PencilSimpleIcon, onSelect: onRename },
           { separator: true, label: "" },

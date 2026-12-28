@@ -1,16 +1,18 @@
-import { BrainIcon, CaretRightIcon, DotsThreeIcon, NoteIcon, PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { CaretRightIcon, DotsThreeIcon, NoteIcon, PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { countdown, today } from "@/lib/dates";
-import { useCreate, useList, useRemove, useRow, useUpdate } from "@/lib/query";
+import { type Scheduled, useCreate, useList, useMastered, useRemove, useReviewSchedule, useRow, useUpdate } from "@/lib/query";
 import { navigate } from "@/lib/store";
 import type { Chapter, Lesson, Mistake, Progress as P } from "@/lib/types";
 import { cn, EXAM_KINDS, groupBy, pct, plural } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
-import { BareInput, Button, Card, Empty, Icon, IconButton, Progress } from "@/ui/core";
+import { BareInput, Card, Empty, Icon, IconButton, Progress } from "@/ui/core";
 import { Menu, Select, usePopover } from "@/ui/overlay";
 import { PROGRESS_OPTIONS } from "./LessonPage";
 import { goToMistake, KIND_TINT } from "./mistakes";
+import { countDeck, isDue } from "./nextStep";
+import { StudyButtons } from "./StudyButtons";
 import { SubjectDialog } from "./SubjectDialog";
 import { SubjectBadge, subjectIcon } from "@/ui/icons";
 import { InlineMarkdown, previewLine } from "@/ui/Markdown";
@@ -158,6 +160,8 @@ export default function SubjectPage({ params }: PageProps) {
   const { data: chapters = [] } = useList("chapter", { filter: { subject_id: params.id } });
   const { data: lessons = [] } = useList("lesson", { filter: { subject_id: params.id } });
   const { data: mistakes = [] } = useList("mistake", { filter: { subject_id: params.id } });
+  const { data: openCards = [] } = useReviewSchedule("flashcard");
+  const { data: masteredCards = [] } = useMastered("flashcard");
   const { data: exams = [] } = useList("exam", { filter: { subject_id: params.id }, order_by: "date" });
   const createChapter = useCreate("chapter");
   const [editing, setEditing] = useState(false);
@@ -170,6 +174,14 @@ export default function SubjectPage({ params }: PageProps) {
 
   const done = lessons.filter((l) => l.status === "done" || l.status === "revised").length;
   const openMistakes = mistakes.filter((m) => m.status !== "mastered");
+  const mistakeCounts = countDeck(mistakes, today());
+  const own = (c: Scheduled) => c.subject_id === subject.id;
+  const dueCards = openCards.filter((c) => own(c) && isDue(c.next_review_at, today())).length;
+  const counts = {
+    due: mistakeCounts.due + dueCards,
+    open: mistakeCounts.open + openCards.filter(own).length,
+    mastered: mistakeCounts.mastered + masteredCards.filter(own).length,
+  };
   const upcoming = exams.filter((e) => e.status === "upcoming" && e.date >= today());
   const past = exams.filter((e) => e.status === "done" && e.score != null).slice(-5).reverse();
   const avg = past.length ? Math.round(past.reduce((a, e) => a + (pct(e.score, e.max_score) ?? 0), 0) / past.length) : null;
@@ -188,11 +200,7 @@ export default function SubjectPage({ params }: PageProps) {
         crumbs={[{ label: subject.name, lead: <SubjectBadge icon={subject.icon} color={subject.color} size={18} /> }]}
         actions={
           <>
-            {mistakes.length > 0 && (
-              <Button size="sm" variant="ghost" icon={BrainIcon} onClick={() => navigate("review", { subject: subject.id, ...(openMistakes.length ? {} : { practice: "1" }) })}>
-                {openMistakes.length ? "Review" : "Practice again"}
-              </Button>
-            )}
+            <StudyButtons counts={counts} scope={{ subject: subject.id }} />
             <IconButton icon={PencilSimpleIcon} label="Edit subject" onClick={() => setEditing(true)} />
           </>
         }
@@ -270,11 +278,9 @@ export default function SubjectPage({ params }: PageProps) {
               <Card className="anim-rise p-1.5" style={{ animationDelay: "90ms" }}>
                 <div className="flex h-9 items-center justify-between px-2.5 text-sm font-semibold">
                   Recent mistakes
-                  {mistakes.length > 0 && (
-                    <Button size="xs" variant="ghost" onClick={() => navigate("review", { subject: subject.id, ...(openMistakes.length ? {} : { practice: "1", source: "mistakes" }) })}>
-                      {openMistakes.length ? `Review · ${openMistakes.length}` : "Practice again"}
-                    </Button>
-                  )}
+                  <span className="flex items-center gap-1">
+                    <StudyButtons size="xs" counts={mistakeCounts} scope={{ subject: subject.id, source: "mistakes" }} />
+                  </span>
                 </div>
                 {mistakes.slice(0, 5).map((m) => (
                   <button key={m.id} onClick={() => goToMistake(m)} className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-hover">

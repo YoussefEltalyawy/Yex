@@ -8,7 +8,7 @@ enum ReviewQueue {
         let multi = scope.isMulti
         let lessonSet = Set(scope.lessons)
         let chapterSet = Set(scope.chapters)
-        let dueOnly = !scope.all && !scope.practice && (multi || scope.lesson == nil)
+        let dueOnly = !scope.all && !scope.practice
         func keep(_ r: Row) -> Bool {
             guard (r["status"] == "mastered") == scope.practice else { return false }
             if multi {
@@ -483,6 +483,11 @@ struct ReviewSession: View {
 
     /// Every unit has its Grammar, so a lesson says which one it is.
     private var scopeName: String {
+        if scope.isMulti {
+            if let label = scope.label, !label.isEmpty { return "\u{2068}\(label)\u{2069}" }
+            guard scope.lessons.isEmpty, scope.chapters.count == 1 else { return "" }
+            return model.row("chapter", scope.chapters[0]).map { "\u{2068}\($0["name"])\u{2069}" } ?? ""
+        }
         let lesson = model.row("lesson", scope.lesson ?? "")
         let names: [String] = lesson.map { [model.row("chapter", $0["chapter_id"])?["name"] ?? "", $0["name"]] } ?? [model.subject(scope.subject ?? "")?["name"] ?? ""]
         // Isolated, so an Arabic name and an English one keep their own directions on one line.
@@ -490,10 +495,12 @@ struct ReviewSession: View {
     }
     /// A lesson or subject is only known by heart when nothing in it was left out.
     private var nothingLeft: Bool {
-        guard scope.lesson != nil || scope.subject != nil else { return false }
+        guard scope.lesson != nil || scope.subject != nil || scope.isMulti else { return false }
         let rows = (scope.source == .mistakes ? [] : model.records("flashcard")) + (scope.source == .flashcards ? [] : model.records("mistake"))
         return !rows.contains { r in
-            r["status"] != "mastered" && (scope.lesson.map { r["lesson_id"] == $0 } ?? (r["subject_id"] == scope.subject))
+            guard r["status"] != "mastered" else { return false }
+            if scope.isMulti { return scope.lessons.contains(r["lesson_id"]) || scope.chapters.contains(r["chapter_id"]) }
+            return (scope.lesson.map { r["lesson_id"] == $0 } ?? (r["subject_id"] == scope.subject))
         }
     }
     private func practiceSummary(_ queue: [ReviewItem]) -> some View {

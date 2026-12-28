@@ -151,7 +151,7 @@ final class AppModel {
     var dueTotal: Int { dueReviews.count + dueCards.count }
     var dueReviews: [Row] {
         let today = Dates.day()
-        return records("mistake").filter { $0["status"] != "mastered" && !$0["next_review_at"].isEmpty && $0["next_review_at"] <= today }
+        return records("mistake").filter { $0["status"] != "mastered" && isReviewDue($0, today: today) }
     }
 
     func scene(_ isActive: Bool) {

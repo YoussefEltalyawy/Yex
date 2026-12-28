@@ -1,12 +1,13 @@
 import { ArrowCounterClockwiseIcon, BrainIcon, CaretRightIcon, CheckCircleIcon, EyeIcon, EyeSlashIcon, FireIcon, LeafIcon, ListNumbersIcon, MedalIcon, PlusIcon, ShuffleIcon, XCircleIcon } from "@phosphor-icons/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
+import { usePageMeta } from "@/app/pageMeta";
 import { backend } from "@/lib/backend";
 import { today } from "@/lib/dates";
 import { graded, type Memory, memoryOf } from "@/lib/memory";
 import { useLessonOutline, useList, useReview, useReviewFlashcard, useReviewSchedule, useRow, useUpdate } from "@/lib/query";
 import { play } from "@/lib/sound";
-import { navigate } from "@/lib/store";
+import { navigate, type Route, useApp } from "@/lib/store";
 import type { ReviewGrade } from "@/lib/types";
 import { cn, MISTAKE_KINDS, plural } from "@/lib/utils";
 import type { PageProps } from "@/modules/types";
@@ -73,9 +74,33 @@ const NEXT_MS = 1400;
 const ORDER_KEY = "yex-review-order";
 
 /** Bare /review opens the hub; a chosen deck (start/lesson/subject/source) runs a session. */
+const isSession = (p: Route["params"]) => !!(p.start || p.lesson || p.subject || p.source || p.lessons || p.chapters);
+
+/** Leads back to the page the review was started from, by its name. */
+function BackToStart({ params }: { params: Route["params"] }) {
+  const back = useApp((s) => s.back);
+  const last = back.at(-1);
+  // After a restart, or in a tab of its own, there is no page before it: the deck says where it belongs.
+  const from: Route =
+    [...back].reverse().find((r) => !(r.name === "review" && isSession(r.params))) ??
+    (params.lesson
+      ? { name: "lesson", params: { id: params.lesson, tab: params.source === "flashcards" ? "flashcards" : "mistakes" } }
+      : params.subject
+        ? { name: "subject", params: { id: params.subject } }
+        : { name: "review", params: {} });
+  const { title } = usePageMeta(from);
+  return (
+    <Button className="mt-8" variant="solid" onClick={() => (from === last ? useApp.getState().goBack() : navigate(from.name, from.params))}>
+      <span className="max-w-[320px] truncate">
+        Back to {from.name === "review" ? "review" : <bdi>{title}</bdi>}
+      </span>
+    </Button>
+  );
+}
+
 export default function ReviewPage(props: PageProps) {
   const p = props.params;
-  return p.start || p.lesson || p.subject || p.source || p.lessons || p.chapters ? <ReviewSession key={sessionOf(p).key} {...props} /> : <ReviewHome />;
+  return isSession(p) ? <ReviewSession key={sessionOf(p).key} {...props} /> : <ReviewHome />;
 }
 
 function ReviewSession({ params }: PageProps) {
@@ -97,7 +122,8 @@ function ReviewSession({ params }: PageProps) {
   const inSelection = (it: { lesson_id: string | null; chapter_id: string | null }) =>
     !multi || (!!it.lesson_id && lessonSet.has(it.lesson_id)) || (!!it.chapter_id && chapterSet.has(it.chapter_id));
   const scope = multi ? {} : params.lesson ? { lesson_id: params.lesson } : params.subject ? { subject_id: params.subject } : {};
-  const dueClause = all || practice || params.lesson ? {} : { next_review_at: { lte: today() } };
+  const dueOnly = !all && !practice;
+  const dueClause = dueOnly ? { next_review_at: { lte: today() } } : {};
 
   const status = practice ? "mastered" : { ne: "mastered" };
   const mistakeFilter = { ...scope, status, ...(format !== "all" ? { format } : {}), ...dueClause };
@@ -108,6 +134,9 @@ function ReviewSession({ params }: PageProps) {
 
   const { data: fetchedMistakes, isLoading: loadingM, isFetching: updatingM } = useList("mistake", { filter: mistakeFilter, order_by: "next_review_at, created_at" }, wantMistakes);
   const { data: fetchedCards, isLoading: loadingC, isFetching: updatingC } = useList("flashcard", { filter: cardFilter, order_by: "next_review_at, created_at" }, wantCards);
+  // A card with no date is counted as due, but no date is never "before today" to the database.
+  const { data: undatedMistakes, isFetching: updatingUM } = useList("mistake", { filter: { ...mistakeFilter, next_review_at: null }, order_by: "created_at" }, wantMistakes && dueOnly);
+  const { data: undatedCards, isFetching: updatingUC } = useList("flashcard", { filter: { ...cardFilter, next_review_at: null }, order_by: "created_at" }, wantCards && dueOnly);
   const { data: subjects = [] } = useList("subject");
   const { data: lessons = [] } = useLessonOutline();
   const { data: scopeLesson } = useRow("lesson", params.lesson);
@@ -166,14 +195,16 @@ function ReviewSession({ params }: PageProps) {
     if (queue !== null) return;
     if (wantMistakes && !fetchedMistakes) return;
     if (wantCards && !fetchedCards) return;
+    if (dueOnly && ((wantMistakes && !undatedMistakes) || (wantCards && !undatedCards))) return;
     // What is cached from the last session may be out of date, and the queue is built only once.
-    if (updatingM || updatingC) return;
+    if (updatingM || updatingC || updatingUM || updatingUC) return;
+    const undated = <T,>(items: T[] | undefined) => (dueOnly ? (items ?? []) : []);
     const next: QueueItem[] = [];
-    if (wantCards && fetchedCards) for (const item of fetchedCards) if (inSelection(item)) next.push({ kind: "flashcard", item });
-    if (wantMistakes && fetchedMistakes) for (const item of fetchedMistakes) if (inSelection(item)) next.push({ kind: "mistake", item });
+    if (wantCards && fetchedCards) for (const item of [...undated(undatedCards), ...fetchedCards]) if (inSelection(item)) next.push({ kind: "flashcard", item });
+    if (wantMistakes && fetchedMistakes) for (const item of [...undated(undatedMistakes), ...fetchedMistakes]) if (inSelection(item)) next.push({ kind: "mistake", item });
     baseOrder.current = next.map((q) => q.item.id);
     setQueue(shuffle ? shuffled(next) : next);
-  }, [fetchedMistakes, fetchedCards, updatingM, updatingC, wantMistakes, wantCards, queue]);
+  }, [fetchedMistakes, fetchedCards, undatedMistakes, undatedCards, updatingM, updatingC, updatingUM, updatingUC, dueOnly, wantMistakes, wantCards, queue]);
 
   useLayoutEffect(() => {
     session.saved = { source, all, format, shuffle, queue, order: baseOrder.current, idx, revealed, hintShown, picked, pickedBool, clozeInputs, clozeChecked, attempt, covered, tally, streak, celebrated: celebratedRef.current };
@@ -189,7 +220,7 @@ function ReviewSession({ params }: PageProps) {
       .then(([mistakes, cards]) => {
         const { queue: q, idx: at } = live.current;
         if (gone || !q) return;
-        const now = catchUp(q, at, new Map([...mistakes, ...cards].map((c) => [c.id, c])), all || practice || params.lesson ? null : today(), practice);
+        const now = catchUp(q, at, new Map([...mistakes, ...cards].map((c) => [c.id, c])), dueOnly ? today() : null, practice);
         setQueue(now.queue);
         if (now.changed) resetCard();
       })
@@ -422,7 +453,7 @@ function ReviewSession({ params }: PageProps) {
   const { data: openMistakes } = useReviewSchedule("mistake");
   const { data: openCards } = useReviewSchedule("flashcard");
   const rest = [...(wantMistakes ? (openMistakes ?? []) : []), ...(wantCards ? (openCards ?? []) : [])];
-  const byHeart = practice && !missed && !!scopeLabel && format === "all" && !!openMistakes && !!openCards && !rest.some((r) => (params.lesson ? r.lesson_id === params.lesson : r.subject_id === params.subject));
+  const byHeart = practice && !missed && !!scopeLabel && format === "all" && !!openMistakes && !!openCards && !rest.some((r) => (multi ? inSelection(r) : params.lesson ? r.lesson_id === params.lesson : r.subject_id === params.subject));
   const reviewed = Object.values(tally).reduce((a, b) => a + b, 0);
   const restart = (nextSource: SourceFilter, nextFormat: FormatFilter) => {
     setSource(nextSource);
@@ -497,7 +528,7 @@ function ReviewSession({ params }: PageProps) {
               }
               action={
                 <div className="flex items-center gap-2">
-                  {!params.lesson && !practice && (
+                  {dueOnly && (
                     <Button variant="outline" icon={BrainIcon} onClick={() => (setAll(true), setQueue(null), setIdx(0))}>
                       Study all open items
                     </Button>
@@ -912,15 +943,7 @@ function ReviewSession({ params }: PageProps) {
                   ))}
                 </div>
               )}
-              {practice && params.lesson ? (
-                <Button className="mt-8" variant="solid" onClick={() => navigate("lesson", { id: params.lesson, tab: params.source === "flashcards" ? "flashcards" : "mistakes" })}>
-                  Back to lesson
-                </Button>
-              ) : (
-                <Button className="mt-8" variant="solid" onClick={() => navigate("review")}>
-                  Back to review
-                </Button>
-              )}
+              <BackToStart params={params} />
             </div>
           )}
         </div>

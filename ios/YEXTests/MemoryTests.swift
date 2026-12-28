@@ -34,8 +34,20 @@ final class CardMemoryTests: XCTestCase {
             Row(data: r.data.merging(["id": .text("\(i)"), "lesson_id": .text("l"), "next_review_at": .text("2999-01-01")]) { _, new in new })
         }
         XCTAssertEqual(ReviewQueue.build(.practising(lesson: "l"), cards: rows, mistakes: [], today: "2026-12-28").map(\.id), ["0"])
-        XCTAssertEqual(ReviewQueue.build(.lesson("l"), cards: rows, mistakes: [], today: "2026-12-28").map(\.id), ["1"])
+        XCTAssertEqual(ReviewQueue.build(.lesson("l", all: true), cards: rows, mistakes: [], today: "2026-12-28").map(\.id), ["1"])
         XCTAssertEqual(ReviewQueue.build(.practising(lesson: "other"), cards: rows, mistakes: [], today: "2026-12-28"), [])
+    }
+}
+
+/// The same cases as src/modules/study/nextStep.test.ts.
+final class StudyStepTests: XCTestCase {
+    func testDueThenOpenThenPractice() {
+        XCTAssertEqual(StudyStep.next(DeckCounts(due: 3, open: 12, mastered: 16)), .review)
+        XCTAssertEqual(StudyStep.next(DeckCounts(due: 0, open: 12, mastered: 16)), .all)
+        XCTAssertEqual(StudyStep.next(DeckCounts(due: 0, open: 0, mastered: 16)), .practice)
+        XCTAssertNil(StudyStep.next(DeckCounts()))
+        XCTAssertEqual(StudyStep.next(DeckCounts(due: 3, open: 12, mastered: 1), onMastered: true), .practice)
+        XCTAssertEqual(StudyStep.all.label(DeckCounts(due: 0, open: 12, mastered: 16)), "Study all 12")
     }
 }
 

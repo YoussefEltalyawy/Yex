@@ -46,6 +46,13 @@ export function useReviewSchedule(entity: "flashcard" | "mistake") {
   return useList(entity, scheduleQuery) as { data?: Scheduled[]; isLoading: boolean };
 }
 
+const masteredQuery: ListQuery = { filter: { status: "mastered" }, fields: [...SCHEDULE_FIELDS] };
+
+/** The mastered cards or mistakes, without their text. */
+export function useMastered(entity: "flashcard" | "mistake") {
+  return useList(entity, masteredQuery) as { data?: Scheduled[]; isLoading: boolean };
+}
+
 /** Asks for what the first screen needs before React has even started. */
 export function prefetchFirstScreen() {
   const list = (entity: EntityName, query?: ListQuery) =>

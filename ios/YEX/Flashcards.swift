@@ -719,6 +719,17 @@ struct ReviewHome: View {
 
     struct Tally: Equatable {
         var cardsDue = 0, cards = 0, mistakesDue = 0, mistakes = 0
+        var cardsMastered = 0, mistakesMastered = 0
+        /// `cards` and `mistakes` are the ones not mastered yet.
+        func counts(for source: ReviewScope.Source = .all) -> DeckCounts {
+            let mastered = switch source { case .all: cardsMastered + mistakesMastered; case .flashcards: cardsMastered; case .mistakes: mistakesMastered }
+            return DeckCounts(due: due(for: source), open: open(for: source), mastered: mastered)
+        }
+        mutating func add(card: Bool, due: Bool, mastered: Bool) {
+            if mastered { if card { cardsMastered += 1 } else { mistakesMastered += 1 } }
+            else if card { cards += 1; if due { cardsDue += 1 } }
+            else { mistakes += 1; if due { mistakesDue += 1 } }
+        }
         var due: Int { cardsDue + mistakesDue }
         var open: Int { cards + mistakes }
         func due(for source: ReviewScope.Source) -> Int {
@@ -728,7 +739,8 @@ struct ReviewHome: View {
             switch source { case .all: open; case .flashcards: cards; case .mistakes: mistakes }
         }
         static func + (a: Tally, b: Tally) -> Tally {
-            Tally(cardsDue: a.cardsDue + b.cardsDue, cards: a.cards + b.cards, mistakesDue: a.mistakesDue + b.mistakesDue, mistakes: a.mistakes + b.mistakes)
+            Tally(cardsDue: a.cardsDue + b.cardsDue, cards: a.cards + b.cards, mistakesDue: a.mistakesDue + b.mistakesDue, mistakes: a.mistakes + b.mistakes,
+                  cardsMastered: a.cardsMastered + b.cardsMastered, mistakesMastered: a.mistakesMastered + b.mistakesMastered)
         }
     }
 
@@ -754,11 +766,9 @@ struct ReviewHome: View {
         var byDay: [String: Int] = [:]
         func add(_ r: Row, card: Bool) {
             if r["last_reviewed_at"].hasPrefix(today) { t.reviewedToday += 1 }
-            guard r["status"] != "mastered" else { return }
+            let mastered = r["status"] == "mastered"
             let due = isReviewDue(r, today: today)
-            func bump(_ x: inout Tally) {
-                if card { x.cards += 1; if due { x.cardsDue += 1 } } else { x.mistakes += 1; if due { x.mistakesDue += 1 } }
-            }
+            func bump(_ x: inout Tally) { x.add(card: card, due: due, mastered: mastered) }
             bump(&t.total)
             if r["subject_id"].isEmpty { bump(&t.general) } else { bump(&t.bySubject[r["subject_id"], default: Tally()]) }
             if !r["chapter_id"].isEmpty {
@@ -766,7 +776,7 @@ struct ReviewHome: View {
                 if r["lesson_id"].isEmpty { bump(&t.chapterOnly[r["chapter_id"], default: Tally()]) }
             }
             if !r["lesson_id"].isEmpty { bump(&t.byLesson[r["lesson_id"], default: Tally()]) }
-            if !due {
+            if !due && !mastered {
                 let d = String(r["next_review_at"].prefix(10))
                 if !d.isEmpty { byDay[d, default: 0] += 1 }
             }
@@ -792,12 +802,10 @@ struct ReviewHome: View {
         guard !lSet.isEmpty || !cSet.isEmpty else { return Tally() }
         var out = Tally()
         func add(_ r: Row, card: Bool) {
-            guard r["status"] != "mastered" else { return }
             let hit = (!r["lesson_id"].isEmpty && lSet.contains(r["lesson_id"]))
                 || (!r["chapter_id"].isEmpty && cSet.contains(r["chapter_id"]))
             guard hit else { return }
-            let due = isReviewDue(r, today: today)
-            if card { out.cards += 1; if due { out.cardsDue += 1 } } else { out.mistakes += 1; if due { out.mistakesDue += 1 } }
+            out.add(card: card, due: isReviewDue(r, today: today), mastered: r["status"] == "mastered")
         }
         cards.forEach { add($0, card: true) }
         mistakes.forEach { add($0, card: false) }
@@ -1011,6 +1019,8 @@ struct ReviewHome: View {
                     let src = p.source ?? .all
                     let due = pt.due(for: src)
                     let open = pt.open(for: src)
+                    let counts = pt.counts(for: src)
+                    let deck = ReviewScope.multi(lessons: p.lessons, chapters: p.chapters, source: src, label: p.name)
                     let firstSubject: Row? = {
                         if let lid = p.lessons.first, let l = lessonMap[lid] { return subjectMap[l["subject_id"]] }
                         if let cid = p.chapters.first, let c = chapterMap[cid] { return subjectMap[c["subject_id"]] }
@@ -1030,9 +1040,8 @@ struct ReviewHome: View {
                             }
                             Spacer(minLength: 4)
                             Menu {
-                                Button("Study all open (\(open))", systemImage: "books.vertical") {
-                                    router.review = .multi(lessons: p.lessons, chapters: p.chapters, all: true, source: src, label: p.name)
-                                }.disabled(open == 0)
+                                Button("Study all \(open)", systemImage: "books.vertical") { router.review = deck.step(.all) }.disabled(open == 0)
+                                Button("Practice again", systemImage: "moon.stars") { router.review = deck.step(.practice) }.disabled(counts.mastered == 0)
                                 Button("Edit decks", systemImage: "checklist") {
                                     loadPresetForEdit(p, chapters: chapterMap, lessonsByChapter: lessonsByChapter)
                                 }
@@ -1056,12 +1065,13 @@ struct ReviewHome: View {
                                     .foregroundStyle(theme.muted)
                             }
                             Spacer(minLength: 4)
-                            Button(due > 0 ? "Review \(due)" : "Practice") {
-                                router.review = .multi(lessons: p.lessons, chapters: p.chapters, all: due == 0, source: src, label: p.name)
+                            let step = StudyStep.next(counts)
+                            Button(step?.label(counts) ?? "Nothing here") {
+                                if let step { router.review = deck.step(step) }
                             }
                             .font(.subheadline.weight(.semibold)).monospacedDigit()
                             .yexButton(prominent: due > 0)
-                            .disabled(open == 0)
+                            .disabled(step == nil)
                         }
                     }
                     .padding(14)
@@ -1240,11 +1250,14 @@ struct ReviewHome: View {
         let due = tally.due(for: selSource)
         let open = tally.open(for: selSource)
         let editing = editingPresetID.flatMap { id in presets.first { $0.id == id } }
+        let counts = tally.counts(for: selSource)
+        let deck = ReviewScope.multi(lessons: scope.lessons, chapters: scope.chapters, source: selSource, label: editing?.name)
+        let step = StudyStep.next(counts)
         let emptyLabel: String = {
             switch selSource {
             case .flashcards: return "No flashcards in this selection"
             case .mistakes: return "No mistakes in this selection"
-            case .all: return "No open items in this selection"
+            case .all: return "Nothing in this selection"
             }
         }()
         return VStack(spacing: 12) {
@@ -1252,7 +1265,8 @@ struct ReviewHome: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(editing.map { "Editing “\($0.name)”" } ?? "\(deckCount) deck\(deckCount == 1 ? "" : "s") selected")
                         .font(.subheadline.weight(.semibold)).lineLimit(1)
-                    Text("\(due) due · \(open) open").font(.caption).monospacedDigit().foregroundStyle(theme.muted)
+                    Text("\(due) due · \(open) open" + (counts.mastered > 0 ? " · \(counts.mastered) mastered" : ""))
+                        .font(.caption).monospacedDigit().foregroundStyle(theme.muted).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 4)
                 if let editing {
@@ -1295,45 +1309,19 @@ struct ReviewHome: View {
             }
             .pickerStyle(.segmented)
 
-            if open == 0 {
+            if let step {
+                HStack(spacing: 10) {
+                    if step == .review && counts.open > counts.due { startButton(.all, counts, deck) }
+                    if step != .practice && counts.mastered > 0 { startButton(.practice, counts, deck) }
+                    startButton(step, counts, deck, main: true)
+                }
+                .animation(.snappy(duration: 0.25), value: step)
+            } else {
                 Text(emptyLabel)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(theme.muted)
                     .frame(maxWidth: .infinity).frame(height: 44)
                     .background(theme.ink.opacity(0.06), in: Capsule())
-            } else if due == 0 {
-                Button {
-                    router.review = .multi(lessons: scope.lessons, chapters: scope.chapters, all: true, source: selSource, label: editing?.name)
-                } label: {
-                    Text("Practice all (\(open))").font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
-                        .frame(maxWidth: .infinity).frame(height: 30)
-                }
-                .yexButton(prominent: true)
-            } else if due == open {
-                Button {
-                    router.review = .multi(lessons: scope.lessons, chapters: scope.chapters, all: false, source: selSource, label: editing?.name)
-                } label: {
-                    Text("Review \(due)").font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
-                        .frame(maxWidth: .infinity).frame(height: 30)
-                }
-                .yexButton(prominent: true)
-            } else {
-                HStack(spacing: 10) {
-                    Button {
-                        router.review = .multi(lessons: scope.lessons, chapters: scope.chapters, all: true, source: selSource, label: editing?.name)
-                    } label: {
-                        Text("Study all (\(open))").font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
-                            .frame(maxWidth: .infinity).frame(height: 30)
-                    }
-                    .yexButton()
-                    Button {
-                        router.review = .multi(lessons: scope.lessons, chapters: scope.chapters, all: false, source: selSource, label: editing?.name)
-                    } label: {
-                        Text("Review \(due)").font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
-                            .frame(maxWidth: .infinity).frame(height: 30)
-                    }
-                    .yexButton(prominent: true)
-                }
             }
         }
         .padding(16)
@@ -1347,6 +1335,15 @@ struct ReviewHome: View {
             .strokeBorder(theme.dark ? theme.accent.opacity(0.16) : theme.ink.opacity(0.10), lineWidth: 0.7))
         .shadow(color: .black.opacity(theme.dark ? 0.45 : 0.12), radius: 16, y: 6)
         .padding(.horizontal, 12).padding(.bottom, 8)
+    }
+
+    private func startButton(_ step: StudyStep, _ counts: DeckCounts, _ deck: ReviewScope, main: Bool = false) -> some View {
+        Button { router.review = deck.step(step) } label: {
+            Text(step.label(counts)).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity).frame(height: 30)
+        }
+        .yexButton(prominent: main)
+        .transition(.opacity)
     }
 
     // MARK: Tri-state selection helpers
@@ -1496,6 +1493,13 @@ struct ReviewHome: View {
             HStack(spacing: 10) {
                 part("rectangle.on.rectangle.angled", t.cardsDue, t.cards, "flashcards")
                 part("exclamationmark.circle", t.mistakesDue, t.mistakes, "mistakes")
+                let mastered = t.cardsMastered + t.mistakesMastered
+                if mastered > 0 {
+                    HStack(spacing: 3) { Moon(lit: 1, size: 9); Text("\(mastered)") }
+                        .lineLimit(1).fixedSize()
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(mastered) mastered")
+                }
             }
             .font(.caption).monospacedDigit().foregroundStyle(theme.muted)
             .environment(\.layoutDirection, .leftToRight)

@@ -55,6 +55,7 @@ After every change/version, run `npm run app:build` — it builds the installer 
 - `format`: `mcq` (choices[], correct_choice, my_choice — choice text may be empty when options are in a pasted image) or `essay` (my_answer, correct_answer = model answer, key_points[], marks/max_marks).
 - How well a card is known is a moon and a word (`src/lib/memory.ts`, drawn by `src/modules/study/Memory.tsx`), worked out from the review count and the last review, never stored. "Fading" is only a hint by time and must not make anything due.
 - The iPhone mirrors the moons and practice in `ios/YEX/Memory.swift` and `ReviewSession.swift`, and "Usually takes" in `ios/YEX/UsualTimes.swift`.
+- Every deck button follows one rule (`src/modules/study/nextStep.ts`, `StudyStep` in `ios/YEX/Memory.swift`): `Review · N` is due today, `Study all · N` is everything not mastered, `Practice again` is the mastered ones. A button must open exactly the cards it counts; never call anything else "Review" or "due".
 - Practice (`practice: "1"` on the review route) goes over mastered cards: "Got it" keeps them mastered, "Missed it" is an ordinary "Again". Never send its right answers through the review ladder, which would unmaster a card marked mastered by hand.
 - Review: MCQ is answered interactively (click / A–D); essays are attempted then self-checked against key points; both suggest a grade (Enter accepts).
 

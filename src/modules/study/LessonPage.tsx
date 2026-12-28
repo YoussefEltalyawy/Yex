@@ -1,8 +1,8 @@
-import { BrainIcon, CardsIcon, DotsThreeIcon, ImageIcon, PlusIcon, SidebarSimpleIcon, TargetIcon, TrashIcon } from "@phosphor-icons/react";
+import { CardsIcon, DotsThreeIcon, ImageIcon, PlusIcon, SidebarSimpleIcon, TargetIcon, TrashIcon } from "@phosphor-icons/react";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
-import { timeAgo } from "@/lib/dates";
+import { timeAgo, today } from "@/lib/dates";
 import { useList, useRemove, useRow, useUpdate } from "@/lib/query";
 import { navigate, useApp } from "@/lib/store";
 import type { Flashcard, FlashcardFormat, FlashcardStatus, MistakeStatus, Progress } from "@/lib/types";
@@ -15,6 +15,8 @@ import { RichEditor, type RichEditorHandle } from "@/ui/RichEditor";
 import { SubjectBadge } from "@/ui/icons";
 import { FlashcardCard, FlashcardEditor } from "./flashcards";
 import { MistakeCard, MistakeEditor } from "./mistakes";
+import { countDeck } from "./nextStep";
+import { StudyButtons } from "./StudyButtons";
 
 export const PROGRESS_OPTIONS = (Object.keys(PROGRESS_LABEL) as Progress[]).map((v) => ({
   value: v,
@@ -50,26 +52,6 @@ function Tabs({ value, onChange, mistakeCount, cardCount }: { value: string; onC
         </span>,
       )}
     </div>
-  );
-}
-
-/** Review while something is still open, practice once it is mastered or while looking at the mastered ones. */
-function ReviewOrPractice({ review, open, mastered, onMastered, lesson, source }: { review: string; open: number; mastered: number; onMastered: boolean; lesson: string; source: "mistakes" | "flashcards" }) {
-  if (!open && !mastered) return null;
-  const practice = mastered > 0 && (onMastered || !open);
-  return (
-    <Button
-      // A new button per state, so the one taking over fades in.
-      key={String(practice)}
-      className="anim-fade"
-      size="sm"
-      variant="ghost"
-      icon={BrainIcon}
-      title={practice ? "Go over what you've mastered" : undefined}
-      onClick={() => navigate("review", practice ? { practice: "1", lesson, source } : { lesson, ...(source === "flashcards" ? { source } : {}) })}
-    >
-      {practice ? "Practice again" : review}
-    </Button>
   );
 }
 
@@ -140,12 +122,12 @@ export default function LessonPage({ params }: PageProps) {
   }, [params.focus, mistakes.length]);
 
   const shown = useMemo(() => mistakes.filter((m) => (filter === "all" || m.status === filter) && (fmt === "all" || m.format === fmt)), [mistakes, filter, fmt]);
-  const due = mistakes.filter((m) => m.status !== "mastered").length;
+  const mistakeCounts = countDeck(mistakes, today());
+  const cardCounts = countDeck(flashcards, today());
   const shownCards = useMemo(
     () => flashcards.filter((c) => (cardStatus === "all" || c.status === cardStatus) && (cardFmt === "all" || c.format === cardFmt)),
     [flashcards, cardStatus, cardFmt],
   );
-  const studyableCards = flashcards.filter((c) => c.status !== "mastered").length;
 
   if (!lesson) return <PageHeader crumbs={[{ label: isLoading ? "" : "Lesson not found" }]} />;
 
@@ -249,7 +231,7 @@ export default function LessonPage({ params }: PageProps) {
                     ]}
                   />
                   <div className="ml-auto flex shrink-0 items-center gap-2">
-                    <ReviewOrPractice review={`Review · ${due}`} open={due} mastered={mistakes.length - due} onMastered={filter === "mastered"} lesson={lesson.id} source="mistakes" />
+                    <StudyButtons counts={mistakeCounts} onMastered={filter === "mastered"} scope={{ lesson: lesson.id, source: "mistakes" }} />
                     <Button size="sm" variant="solid" icon={PlusIcon} onClick={() => setAdding(true)}>
                       Log mistake
                     </Button>
@@ -302,7 +284,7 @@ export default function LessonPage({ params }: PageProps) {
                     ]}
                   />
                   <div className="ml-auto flex shrink-0 items-center gap-2">
-                    <ReviewOrPractice review={`Study ${studyableCards}`} open={studyableCards} mastered={flashcards.length - studyableCards} onMastered={cardStatus === "mastered"} lesson={lesson.id} source="flashcards" />
+                    <StudyButtons counts={cardCounts} onMastered={cardStatus === "mastered"} scope={{ lesson: lesson.id, source: "flashcards" }} />
                     <Button
                       size="sm"
                       variant="solid"
