@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### iOS companion 1.9.4 (build 29)
+- Fixed: widgets stayed on "Open YEX to load your countdown" when the app was installed with iLoader. The app and its widgets now find their shared storage whichever tool signed them.
+
 ### iOS companion 1.9.3 (build 28)
 - Changed: a chapter's Review, Study all and Practice again are only in its menu, which keeps the subject page calm.
 

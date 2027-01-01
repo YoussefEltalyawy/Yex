@@ -16,7 +16,7 @@ xcodebuild -project YEX.xcodeproj -scheme YEX -configuration Release -sdk iphone
 tail -n 3 "$LOG"
 APP="$BUILD/dd/Build/Products/Release-iphoneos/YEX.app"
 [ -x "$APP/YEX" ] || { echo "YEX.app was not produced" >&2; exit 1; }
-# No certificate: ad-hoc signatures only carry the App Group entitlement so SideStore
+# No certificate: ad-hoc signatures only carry the App Group entitlement so SideStore or iLoader
 # can create the group shared by the app and its widgets when it re-signs.
 codesign -f -s - --entitlements YEXWidgets/YEXWidgets.entitlements "$APP/PlugIns/YEXWidgets.appex"
 codesign -f -s - --entitlements YEX/YEX.entitlements "$APP"

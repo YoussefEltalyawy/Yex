@@ -538,6 +538,27 @@ final class WidgetTests: XCTestCase {
         XCTAssertEqual(WidgetSnapshot.load(from: dir2), s)
     }
 
+    func testWidgetGroupIsFoundHoweverTheAppWasSigned() {
+        let base = AppGroup.base, signed = base + ".TEAM123456"
+        // As built, and in the simulator.
+        XCTAssertEqual(AppGroup.names(alt: [], bundleID: "app.yex.companion", profile: nil), [base])
+        // SideStore lists the name.
+        XCTAssertEqual(AppGroup.names(alt: ["group.other", signed], bundleID: "app.yex.companion.TEAM123456", profile: nil), [signed, "group.other", base])
+        // iLoader doesn't: the app and its widgets must still agree.
+        XCTAssertEqual(AppGroup.names(alt: [], bundleID: "app.yex.companion.TEAM123456", profile: nil), [signed, base])
+        XCTAssertEqual(AppGroup.names(alt: [], bundleID: "app.yex.companion.TEAM123456.widgets", profile: nil), [signed, base])
+        // Any other signer: read from the profile, which has signature bytes around it.
+        let plist = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <plist version="1.0"><dict><key>Entitlements</key><dict>
+        <key>com.apple.security.application-groups</key><array><string>group.b</string><string>group.a</string></array>
+        </dict></dict></plist>
+        """
+        let profile = Data([0x30, 0x82, 0xFF, 0x00]) + Data(plist.utf8) + Data([0xA0, 0x82, 0x00])
+        XCTAssertEqual(AppGroup.names(alt: [], bundleID: "com.signer.app", profile: profile), ["group.com.signer.app", "group.a", "group.b", base])
+        XCTAssertEqual(AppGroup.groups(inProfile: Data("not a profile".utf8)), [])
+    }
+
     func testCountdownAfterExamIsOver() {
         var s = WidgetSnapshot()
         s.examDate = "2020-01-01"

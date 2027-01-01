@@ -26,10 +26,33 @@ func fmtMinutes(_ m: Double) -> String {
 /// Shared container between the app and its widget extension.
 enum AppGroup {
     static let base = "group.app.yex.companion"
-    /// SideStore/AltStore append the team ID to group IDs and list the real ones in `ALTAppGroups`.
-    static var identifiers: [String] {
+    /// Whoever signs the app renames the group. The app and its widgets must try the names in the same order.
+    static let identifiers: [String] = {
         let alt = (Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String]) ?? []
-        return alt.filter { $0.hasPrefix(base) } + alt.filter { !$0.hasPrefix(base) } + [base]
+        let profile = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision").flatMap { try? Data(contentsOf: $0) }
+        return AppGroup.names(alt: alt, bundleID: Bundle.main.bundleIdentifier, profile: profile)
+    }()
+    /// SideStore and AltStore list the real names in `ALTAppGroups`. iLoader only names the group after the app's
+    /// new bundle ID ("app.yex.companion.TEAMID"). Any other signer's names are in the profile it signed with.
+    static func names(alt: [String], bundleID: String?, profile: Data?) -> [String] {
+        var ids = alt.filter { $0.hasPrefix(base) } + alt.filter { !$0.hasPrefix(base) }
+        if let bundleID {
+            let widgets = ".widgets"
+            ids.append("group." + (bundleID.hasSuffix(widgets) ? String(bundleID.dropLast(widgets.count)) : bundleID))
+        }
+        ids += profile.map(groups(inProfile:)) ?? []
+        ids.append(base)
+        var seen = Set<String>()
+        return ids.filter { seen.insert($0).inserted }
+    }
+    /// A provisioning profile is a property list inside a signed envelope.
+    static func groups(inProfile data: Data) -> [String] {
+        guard let start = data.range(of: Data("<?xml".utf8)),
+              let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex),
+              let plist = try? PropertyListSerialization.propertyList(from: data.subdata(in: start.lowerBound..<end.upperBound), format: nil) as? [String: Any],
+              let entitlements = plist["Entitlements"] as? [String: Any],
+              let groups = entitlements["com.apple.security.application-groups"] as? [String] else { return [] }
+        return groups.sorted()
     }
     static var container: URL? {
         for id in identifiers {
